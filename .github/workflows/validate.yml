@@ -38,6 +38,9 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # The HACS default list requires an OSI-approved license. Dimensional
+          # Home is noncommercial, so it installs as a custom repository instead.
+          ignore: license
   browser-workflow:
     runs-on: ubuntu-latest
     steps:
