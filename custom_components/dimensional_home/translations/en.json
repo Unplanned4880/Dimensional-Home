@@ -1,0 +1,12 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Add Dimensional Home to draw your home in 2D and 3D and show it on your dashboards."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Dimensional Home is already configured."
+    }
+  }
+}

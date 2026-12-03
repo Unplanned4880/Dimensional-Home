@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in the editor or dashboard card does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. **Please do not attach a project export or screenshots of your real home** unless you are comfortable sharing them publicly: exports contain your floor plan and entity IDs. A fictional reproduction, such as the demo house, is ideal.
+  - type: input
+    id: version
+    attributes:
+      label: Dimensional Home version
+      description: Shown at the bottom of the card sidebar, for example v1.0.0.
+    validations:
+      required: true
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      description: Settings → About.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: For example "Windows 11, Chrome 131" or "Android tablet, Home Assistant app".
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Dashboard card
+        - Sidebar editor
+        - Installation or setup
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors
+      description: Browser console errors (F12 → Console) and relevant lines from Settings → System → Logs.
+      render: text

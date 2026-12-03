@@ -1,0 +1,46 @@
+name: Release
+
+# Push a tag such as v1.0.1 (matching manifest.json) to build the audited
+# ZIPs and publish a GitHub release with the matching CHANGELOG.md section.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Check the tag matches the manifest version
+        run: |
+          version=$(python -c "import json; print(json.load(open('custom_components/dimensional_home/manifest.json'))['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $version" >&2
+            exit 1
+          fi
+      - run: python -B tests/project_test.py
+      - run: python -B tests/privacy_test.py
+      - run: python -B tools/package-release.py --publishing --output-dir "$RUNNER_TEMP/dist"
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          python - "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md" <<'EOF'
+          import re, sys
+          version = sys.argv[1].removeprefix("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          match = re.search(rf"^## {re.escape(version)}\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+          if not match:
+              sys.exit(f"CHANGELOG.md has no section for {version}")
+          print(match.group(1).strip())
+          EOF
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: ${{ runner.temp }}/notes.md
+          files: |
+            ${{ runner.temp }}/dist/dimensional-home-*-install.zip
+            ${{ runner.temp }}/dist/dimensional-home-*-source.zip

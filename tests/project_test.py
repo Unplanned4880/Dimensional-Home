@@ -1,0 +1,240 @@
+"""Test revision storage and migration without a running Home Assistant."""
+
+import asyncio
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "custom_components" / "dimensional_home"))
+from project import InvalidProject, Project, RevisionConflict, validate
+
+
+class Store:
+    data = None
+    fail = False
+
+    async def async_save(self, data):
+        if self.fail:
+            raise OSError("disk full")
+        self.data = data
+
+
+class Projects(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.model = json.loads(
+            (
+                ROOT
+                / "custom_components"
+                / "dimensional_home"
+                / "frontend"
+                / "demo-model.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.store = Store()
+        self.project = Project(self.store, None)
+
+    async def test_racing_saves_restore_and_restart(self):
+        events = []
+        self.project.listeners.add(events.append)
+        result = await asyncio.gather(
+            self.project.commit(self.model, 0),
+            self.project.commit(self.model, 0),
+            return_exceptions=True,
+        )
+        self.assertEqual(sum(isinstance(x, RevisionConflict) for x in result), 1)
+        another = {**self.model, "name": "Another name"}
+        await self.project.commit(another, 1)
+        restarted = Project(self.store, self.store.data)
+        await restarted.commit(None, 2, restore=True)
+        self.assertEqual(restarted.snapshot()["model"], self.model)
+        self.assertEqual(events, [1, 2])
+
+    async def test_migrate_and_select_projects(self):
+        project = Project(
+            self.store, {"revision": 7, "model": self.model, "previous": self.model}
+        )
+        default = project.snapshot()
+        self.assertEqual(default["project_id"], "original")
+        self.assertTrue(default["can_restore"])
+        other = {**self.model, "name": "Second house"}
+        selected = await project.commit(other, 7, project_id="second")
+        self.assertEqual(selected["model"]["name"], "Second house")
+        self.assertEqual(project.snapshot()["model"], self.model)
+        self.assertEqual(project.snapshot()["project_revision"], 7)
+        await project.commit(other, 8, project_id="second", make_default=True)
+        self.assertEqual(
+            Project(self.store, self.store.data).snapshot()["project_id"], "second"
+        )
+        self.assertEqual(project.snapshot("original")["model"], self.model)
+        self.assertIsNone(project.snapshot("missing")["model"])
+
+    async def test_failed_storage_does_not_publish(self):
+        self.store.fail = True
+        with self.assertRaises(OSError):
+            await self.project.commit(self.model, 0)
+        self.assertEqual(self.project.revision, 0)
+
+    async def test_reference_image_is_retained_but_excluded_from_dashboard(self):
+        floor = self.model["floors"][0]
+        reference = {
+            "src": "data:image/jpeg;base64,/9j/2Q==",
+            "origin": [2, 3],
+            "width": 10,
+            "depth": 8,
+            "rotation": 5,
+            "opacity": 0.55,
+            "locked": True,
+        }
+        floor["reference_image"] = reference
+        await self.project.commit(self.model, 0)
+        restarted = Project(self.store, self.store.data)
+        dashboard = restarted.snapshot()["model"]["floors"][0]
+        self.assertNotIn("reference_image", dashboard)
+        self.assertEqual(dashboard["walls"], floor["walls"])
+        editor = restarted.snapshot(include_reference_images=True)["model"]["floors"][0]
+        self.assertEqual(editor["reference_image"], reference)
+        for unsafe in ("https://example.com/plan.png", "data:image/svg+xml;base64,AAAA"):
+            reference["src"] = unsafe
+            with self.assertRaises(InvalidProject):
+                validate(self.model)
+
+    async def test_fixture_solar_and_weather_round_trip(self):
+        floor = self.model["floors"][0]
+        floor["markers"].extend(
+            [
+                {
+                    "id": "test-lamp",
+                    "kind": "light",
+                    "fixture": "strip",
+                    "entity": "light.test_lamp",
+                    "position": [2, 3],
+                },
+                {
+                    "id": "test-station",
+                    "kind": "weather",
+                    "entity": "weather.test_station",
+                    "weather_entities": {
+                        "rain_entity": "binary_sensor.test_rain",
+                        "wind_speed_entity": "sensor.test_wind",
+                    },
+                    "position": [8, 4],
+                },
+            ]
+        )
+        floor.setdefault("site", {})["panels"] = [
+            {
+                "kind": "pv",
+                "position": [8, 6],
+                "entity": "sensor.test_power",
+                "tilt": 28,
+            },
+        ]
+        await self.project.commit(self.model, 0)
+        restarted = Project(self.store, self.store.data)
+        self.assertEqual(restarted.snapshot()["model"], self.model)
+        floor["markers"][-1]["weather_entities"]["rain_entity"] = "light.test_lamp"
+        with self.assertRaises(InvalidProject):
+            validate(self.model)
+
+    async def test_drafts_survive_restart_without_publication(self):
+        events = []
+        self.project.listeners.add(events.append)
+        saved = await self.project.save_draft("admin", "first", self.model, 0, 0)
+        self.assertEqual(events, [])
+        self.assertIsNone(self.project.snapshot("first")["model"])
+        self.assertEqual(self.project.draft_snapshot("other")["drafts"], [])
+        restarted = Project(self.store, self.store.data)
+        draft = restarted.draft_snapshot("admin", "first")["draft"]
+        self.assertEqual(draft["model"], self.model)
+        await restarted.commit(
+            self.model,
+            0,
+            project_id="first",
+            owner="admin",
+            draft_revision=saved["draft"]["revision"],
+        )
+        self.assertIsNone(restarted.draft_snapshot("admin", "first")["draft"])
+        self.assertEqual(restarted.snapshot("first")["model"], self.model)
+
+    async def test_draft_race_and_failed_save(self):
+        saved = await self.project.save_draft("admin", "first", self.model, 0, 0)
+        revision = saved["draft"]["revision"]
+        results = await asyncio.gather(
+            self.project.save_draft("admin", "first", self.model, revision, 0),
+            self.project.save_draft("admin", "first", self.model, revision, 0),
+            return_exceptions=True,
+        )
+        self.assertEqual(
+            sum(isinstance(result, RevisionConflict) for result in results), 1
+        )
+        with self.assertRaises(RevisionConflict):
+            await self.project.commit(
+                self.model,
+                0,
+                project_id="first",
+                owner="admin",
+                draft_revision=revision,
+            )
+        before = self.project.draft_snapshot("admin", "first")
+        self.store.fail = True
+        with self.assertRaises(OSError):
+            await self.project.save_draft(
+                "admin", "first", self.model, before["draft"]["revision"], 0
+            )
+        self.assertEqual(self.project.draft_snapshot("admin", "first"), before)
+
+    async def test_drafts_isolate_users_and_survive_other_publication(self):
+        await self.project.save_draft("admin", "first", self.model, 0, 0)
+        await self.project.save_draft("another", "first", self.model, 0, 0)
+        await self.project.commit(self.model, 0, project_id="second")
+        self.assertIsNotNone(self.project.draft_snapshot("another", "first")["draft"])
+        self.assertNotIn("drafts", self.project.snapshot())
+        revision = self.project.draft_snapshot("admin", "first")["draft"]["revision"]
+        await self.project.delete_draft("admin", "first", revision)
+        saved = await self.project.save_draft("admin", "first", self.model, 0, 1)
+        self.assertGreater(saved["draft"]["revision"], revision)
+        with self.assertRaises(RevisionConflict):
+            await self.project.save_draft("admin", "first", self.model, revision, 1)
+
+    async def test_different_projects_publish_independently(self):
+        await self.project.commit(self.model, 0, project_id="first")
+        await self.project.commit(
+            self.model, 0, project_id="second", expected_project_revision=0
+        )
+        self.assertEqual(self.project.revision, 2)
+        with self.assertRaises(RevisionConflict):
+            await self.project.commit(
+                self.model, 2, project_id="first", expected_project_revision=0
+            )
+        await self.project.commit(
+            self.model, 0, project_id="first", expected_project_revision=1
+        )
+
+    def test_roof_validation(self):
+        invalid = json.loads(json.dumps(self.model))
+        invalid["floors"][-1]["roof"]["slope"] = 3
+        with self.assertRaises(InvalidProject):
+            validate(invalid)
+
+    async def test_north_bearing_persists_and_validates(self):
+        validate(self.model)
+        model = {**self.model, "north_angle": 359.5}
+        await self.project.commit(model, 0)
+        restarted = Project(self.store, self.store.data)
+        self.assertEqual(restarted.snapshot()["model"]["north_angle"], 359.5)
+        for angle in (-1, 360, "90", True, None):
+            with self.subTest(angle=angle), self.assertRaisesRegex(
+                InvalidProject, "Invalid north bearing"
+            ):
+                validate({**self.model, "north_angle": angle})
+
+    def test_existing_model_and_reject_invalid(self):
+        self.model["floors"][0]["walls"][0]["from_"] = ["bad", 0]
+        with self.assertRaises(InvalidProject):
+            validate(self.model)
+
+
+if __name__ == "__main__":
+    unittest.main()

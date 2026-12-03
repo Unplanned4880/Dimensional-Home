@@ -1,0 +1,498 @@
+import { outdoorItems } from './outdoor-objects.js';
+import { areaLabelPoint, areasFor, areaNames, areaSize } from './area-data.js';
+import {
+  boxFor,
+  distance,
+  openingPoint,
+  rectangle,
+  startOf,
+  wallDimensions,
+} from './editor-model.js';
+
+import { roofHeight } from './roof-data.js';
+import { geometrySnap, referenceCorners } from './floor-reference.js';
+
+export const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+export const meters = (n) => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 2 });
+const attrs = (collection, id) => 'data-kind="' + collection + '" data-id="' + esc(id) + '"';
+const line = (a, b, extra = '') =>
+  '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" ' + extra + '/>';
+const circle = (p, r, extra = '') =>
+  '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + r + '" ' + extra + '/>';
+const polygon = (points, extra = '') =>
+  '<polygon points="' + points.map((p) => p.join(',')).join(' ') + '" ' + extra + '/>';
+const text = (p, s, extra = '') =>
+  '<text x="' + p[0] + '" y="' + p[1] + '" ' + extra + '>' + esc(s) + '</text>';
+const selected = (selection, k, item) =>
+  selection?.kind === k && selection.id === item.id ? ' selected' : '';
+const roundPoint = (point, snap = 0.01) => point.map((n) => Math.round(n / snap) * snap);
+
+export class FloorPlan {
+  constructor(svg) {
+    this.svg = svg;
+    svg.innerHTML =
+      '<image class="plan-reference" pointer-events="none" hidden/>' +
+      '<g class="plan-content"></g><g class="snap-mark" pointer-events="none"></g>';
+    this.reference = svg.querySelector('.plan-reference');
+    this.content = svg.querySelector('.plan-content');
+    this.snapMark = svg.querySelector('.snap-mark');
+  }
+  fit(floor, minPadding = 0.9, exterior = false) {
+    const areas = areasFor(floor).filter((area) => exterior || !area.outdoor);
+    const outdoor = exterior
+      ? outdoorItems(floor).flatMap((item) =>
+          item.end ? [item.position, item.end] : [item.position],
+        )
+      : [];
+    const points = [
+      ...floor.footprint,
+      ...floor.rooms.flatMap((room) => room.polygon || rectangle(room.rect)),
+      ...(floor.reference_image ? referenceCorners(floor.reference_image) : []),
+      ...areas.flatMap((area) => area.polygon),
+      ...floor.walls.flatMap((w) => [startOf(w), w.to]),
+      ...outdoor,
+    ];
+    const [x, z, w, d] = boxFor(points);
+    const pad = Math.max(minPadding, Math.max(w, d) * 0.14);
+    this.bounds = [x - pad, z - pad, w + pad * 2, d + pad * 2];
+  }
+  closeTo(event, point) {
+    const p = new DOMPoint(...point).matrixTransform(this.svg.getScreenCTM());
+    return Math.hypot(p.x - event.clientX, p.y - event.clientY) < 15;
+  }
+  rawPoint(event) {
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      this.svg.getScreenCTM().inverse(),
+    );
+    return [p.x, p.y];
+  }
+  point(event, snap) {
+    return roundPoint(this.rawPoint(event), snap || 0.01);
+  }
+  snapToGeometry(event, segments, anchor, snap) {
+    const scale = this.svg.getScreenCTM()?.a;
+    if (!scale) return null;
+    const raw = this.rawPoint(event);
+    const point = geometrySnap(raw, segments, 10 / scale, anchor, roundPoint(raw, snap));
+    this.showSnap(point);
+    return point;
+  }
+  showSnap(point) {
+    const scale = this.svg.getScreenCTM()?.a || 1;
+    this.snapMark.innerHTML = point ? circle(point, 5 / scale) : '';
+  }
+  renderReference(reference) {
+    this.reference.toggleAttribute('hidden', !reference);
+    if (!reference) {
+      this.reference.removeAttribute('href');
+      return;
+    }
+    const [x, z] = reference.origin;
+    const attributes = {
+      href: reference.src,
+      x,
+      y: z,
+      width: reference.width,
+      height: reference.depth,
+      opacity: reference.opacity,
+      transform: 'rotate(' + [reference.rotation, x, z].join(' ') + ')',
+    };
+    for (const [name, value] of Object.entries(attributes))
+      if (this.reference.getAttribute(name) !== String(value)) this.reference.setAttribute(name, value);
+  }
+  snapToPoint(event, points) {
+    const matrix = this.svg.getScreenCTM();
+    if (!matrix) return null;
+    let nearest = null,
+      best = 10;
+    for (const point of points) {
+      const p = new DOMPoint(...point).matrixTransform(matrix),
+        gap = Math.hypot(event.clientX - p.x, event.clientY - p.y);
+      if (gap < best) {
+        best = gap;
+        nearest = point;
+      }
+    }
+    return nearest && [...nearest];
+  }
+  translationTargets(kind, id) {
+    return [...this.svg.querySelectorAll('[data-kind][data-id]')]
+      .filter((node) => node.dataset.kind === kind && node.dataset.id === id)
+      .map((node) => (kind === 'furniture' || kind === 'stairs' ? node.parentElement : node))
+      .map((node) => [node, node.getAttribute('transform')]);
+  }
+  pan(dx, dy) {
+    const scale = this.svg.getScreenCTM()?.a || 1;
+    this.bounds[0] -= dx / scale;
+    this.bounds[1] -= dy / scale;
+    this.svg.setAttribute('viewBox', this.bounds.join(' '));
+  }
+  zoom(event) {
+    const p = this.point(event, 0),
+      [x, z, w, d] = this.bounds;
+    const factor = event.deltaY > 0 ? 1.12 : 1 / 1.12;
+    if (w * factor < 1 || (factor > 1 && w * factor > 1000)) return;
+    this.bounds = [p[0] + (x - p[0]) * factor, p[1] + (z - p[1]) * factor, w * factor, d * factor];
+    this.svg.setAttribute('viewBox', this.bounds.join(' '));
+  }
+  render(floor, layers, selection, snap, exterior = false) {
+    if (!this.bounds) this.fit(floor, 0.9, exterior);
+    this.svg.toggleAttribute('data-rooms-unlocked', !layers.walls.locked);
+    this.svg.setAttribute('viewBox', this.bounds.join(' '));
+    this.renderReference(floor.reference_image);
+    const size = snap || 0.25;
+    const defs =
+      '<defs><pattern id="small-grid" width="' +
+      size +
+      '" height="' +
+      size +
+      '" patternUnits="userSpaceOnUse"><path d="M ' +
+      size +
+      ' 0 H 0 V ' +
+      size +
+      '" fill="none" stroke="#adcbd51a" stroke-width=".75" vector-effect="non-scaling-stroke"/></pattern><pattern id="meter-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M 1 0 H 0 V 1" fill="none" stroke="#adcbd537" stroke-width="1" vector-effect="non-scaling-stroke"/></pattern></defs>';
+    const grid = ['small-grid', 'meter-grid']
+      .map(
+        (id) =>
+          '<rect x="-500" y="-500" width="1000" height="1000" fill="url(#' +
+          id +
+          ')" pointer-events="none"/>',
+      )
+      .join('');
+    const shape = (collection, item, points, cls) =>
+      polygon(
+        points,
+        'class="' + cls + selected(selection, collection, item) + '" ' + attrs(collection, item.id),
+      );
+    const roomLabels = [];
+    const rooms = layers.walls.hidden
+      ? ''
+      : floor.rooms
+          .map((room) => {
+            const points = room.polygon || rectangle(room.rect),
+              [x, z] = areaLabelPoint({ polygon: points });
+            roomLabels.push(
+              text([x, z - 0.08], room.name, 'class="room-label" ' + attrs('rooms', room.id)),
+              text([x, z + 0.16], meters(areaSize(points)) + ' m²', 'class="measure"'),
+            );
+            return shape('rooms', room, points, 'room');
+          })
+          .join('');
+    const architecture = layers.walls.hidden
+      ? ''
+      : floor.stairs
+          .filter((s) => exterior || !s.exterior)
+          .map((s) => {
+            const [x, z, w, d] = s.rect,
+              center = [x + w / 2, z + d / 2];
+            return (
+              '<g transform="rotate(' +
+              -(s.rotation || 0) +
+              ' ' +
+              center.join(' ') +
+              ')">' +
+              shape('stairs', s, rectangle(s.rect), 'stair') +
+              Array.from({ length: 9 }, (_, i) =>
+                line([x, z + (d * i) / 9], [x + w, z + (d * i) / 9], 'class="step"'),
+              ).join('') +
+              text(center, '↟') +
+              '</g>'
+            );
+          })
+          .join('') +
+        floor.walls
+          .map((w) => {
+            const a = startOf(w),
+              b = w.to,
+              mid = a.map((v, i) => (v + b[i]) / 2);
+            const active = selected(selection, 'walls', w);
+            return (
+              line(
+                a,
+                b,
+                'class="wall' +
+                  (w.glass_partition ? ' glass-wall' : '') +
+                  active +
+                  '" ' +
+                  attrs('walls', w.id),
+              ) +
+              text([mid[0], mid[1] - 0.15], meters(distance(a, b)) + ' m', 'class="measure"') +
+              (active && !layers.walls.locked
+                ? [
+                    ['start', a],
+                    ['to', b],
+                  ]
+                    .map(([end, p]) =>
+                      circle(
+                        p,
+                        0.11,
+                        'class="handle" data-end="' + end + '" ' + attrs('walls', w.id),
+                      ),
+                    )
+                    .join('')
+                : '')
+            );
+          })
+          .join('') +
+        floor.openings
+          .map((o) => {
+            const wall = floor.walls.find((w) => w.id === o.wall),
+              a = startOf(wall),
+              p = openingPoint(floor, o);
+            const half = wall.to.map((v, i) => ((v - a[i]) * o.width) / (2 * distance(a, wall.to)));
+            return line(
+              p.map((v, i) => v - half[i]),
+              p.map((v, i) => v + half[i]),
+              'class="opening' +
+                selected(selection, 'openings', o) +
+                '" ' +
+                attrs('openings', o.id),
+            );
+          })
+          .join('');
+    const areaItems = areasFor(floor).filter((area) => exterior || !area.outdoor),
+      names = areaNames(areaItems);
+    const areas = layers.areas.hidden
+      ? ''
+      : areaItems
+          .map((area, i) => {
+            const [x, z, w, d] = boxFor(area.polygon),
+              active = selected(selection, 'areas', area);
+            return (
+              shape('areas', area, area.polygon, area.outdoor ? 'outdoor-area' : 'indoor-area') +
+              text([x + w / 2, z + d / 2], names[i]) +
+              (active
+                ? text(
+                    [x + w / 2, z + d / 2 + 0.22],
+                    meters(areaSize(area.polygon)) + ' m²',
+                    'class="measure"',
+                  )
+                : '')
+            );
+          })
+          .join('');
+    const activeArea = areaItems.find((area) => selected(selection, 'areas', area));
+    const scale = Math.max(0.01, this.svg.getScreenCTM()?.a || 1);
+    const handles =
+      !layers.areas.hidden && !layers.areas.locked && activeArea
+        ? activeArea.polygon
+            .map((p, i) =>
+              circle(
+                p,
+                Math.max(0.1, 8 / scale),
+                'class="handle area-handle" data-vertex="' +
+                  i +
+                  '" ' +
+                  attrs('areas', activeArea.id),
+              ),
+            )
+            .join('')
+        : '';
+    const furniture = layers.furniture.hidden
+      ? ''
+      : floor.furniture
+          .filter((item) => exterior || !Number.isFinite(item.base_height))
+          .map((item) => {
+            const [x, z] = item.position,
+              [w, d] = item.size;
+            return (
+              '<g transform="rotate(' +
+              -(item.rotation || 0) +
+              ' ' +
+              item.position.join(' ') +
+              ')">' +
+              shape('furniture', item, rectangle([x - w / 2, z - d / 2, w, d]), 'furniture') +
+              '</g>'
+            );
+          })
+          .join('');
+    const devices = layers.devices.hidden
+      ? ''
+      : floor.markers
+          .filter(
+            (item) => exterior || (item.kind !== 'weather' && !Number.isFinite(item.base_height)),
+          )
+          .map((item) =>
+            circle(
+              item.position,
+              0.14,
+              'class="device' +
+                selected(selection, 'markers', item) +
+                '" ' +
+                attrs('markers', item.id),
+            ),
+          )
+          .join('');
+    const outdoor =
+      exterior && !layers.areas.hidden
+        ? outdoorItems(floor)
+            .map((item) => {
+              const active = selected(selection, 'outdoor', item),
+                id = attrs('outdoor', item.id);
+              if (!item.end)
+                return circle(
+                  item.position,
+                  item.kind === 'tree' ? 0.32 : 0.2,
+                  'class="outdoor-object ' + item.kind + active + '" ' + id,
+                );
+              return (
+                line(
+                  item.position,
+                  item.end,
+                  'class="outdoor-segment ' + item.kind + active + '" ' + id,
+                ) +
+                (active && !layers.areas.locked
+                  ? circle(
+                      item.end,
+                      Math.max(0.12, 8 / scale),
+                      'class="handle" data-end="to" ' + id,
+                    )
+                  : '')
+              );
+            })
+            .join('')
+        : '';
+    let roof = '';
+    if (selection?.kind === 'roof' && floor.roof && !layers.walls.hidden) {
+      const {
+          center: [x, z],
+          width,
+          depth,
+          type,
+        } = floor.roof,
+        corners = rectangle([x - width / 2, z - depth / 2, width, depth]);
+      const target = attrs('roof', 'roof');
+      roof =
+        polygon(corners, 'class="roof-plan" ' + target) +
+        (type === 'gable'
+          ? line([x - width / 2, z], [x + width / 2, z], 'class="roof-ridge"')
+          : '') +
+        text([x, z - 0.23], meters(width) + ' × ' + meters(depth) + ' m', 'class="measure"') +
+        (layers.walls.locked
+          ? ''
+          : corners
+              .map((p, i) =>
+                circle(
+                  p,
+                  Math.max(0.11, 8 / scale),
+                  'class="handle roof-handle" data-vertex="' + i + '" ' + target,
+                ),
+              )
+              .join(''));
+    }
+    this.content.innerHTML =
+      defs +
+      grid +
+      rooms +
+      areas +
+      roomLabels.join('') +
+      architecture +
+      furniture +
+      devices +
+      outdoor +
+      handles +
+      roof +
+      '<g class="guide" pointer-events="none"></g>';
+  }
+  outlineGuide(points, { closed = false, cursor = null } = {}) {
+    const target = this.svg.querySelector('.guide');
+    if (!target) return;
+    const preview = cursor ? [...points, cursor] : points;
+    const outline =
+      closed || preview.length >= 3
+        ? polygon(preview)
+        : preview.length === 2
+          ? line(...preview)
+          : '';
+    target.innerHTML =
+      outline +
+      points.map((p, i) => circle(p, i === 0 ? 0.12 : 0.075)).join('') +
+      (closed
+        ? text(
+            preview[0],
+            meters(areaSize(preview)) + ' m²',
+            'class="measure" transform="translate(0,-.25)"',
+          )
+        : '');
+  }
+  guide(start, end, tool) {
+    const target = this.svg.querySelector('.guide');
+    if (!target) return;
+    if (!start || !end) {
+      target.replaceChildren();
+      return;
+    }
+    const rect = boxFor([start, end]),
+      length = distance(start, end);
+    target.classList.toggle('measure-guide', tool === 'measure');
+    target.innerHTML =
+      (['room', 'area', 'outdoor'].includes(tool) ? polygon(rectangle(rect)) : line(start, end)) +
+      circle(start, 0.07) +
+      circle(end, 0.07) +
+      text(
+        [end[0], end[1] - 0.18],
+        ['room', 'area', 'outdoor'].includes(tool)
+          ? meters(rect[2]) + ' × ' + meters(rect[3]) + ' m'
+          : meters(length) + ' m',
+      );
+  }
+}
+
+export function wallProfile(model, floor, wall) {
+  const { length } = wallDimensions(wall);
+  const z = startOf(wall)[1],
+    dz = wall.to[1] - z;
+  const higherFloor = model.floors
+    .filter((item) => item.elevation > floor.elevation)
+    .sort((a, b) => a.elevation - b.elevation)[0];
+  const height = higherFloor ? higherFloor.elevation - floor.elevation - 0.18 : 3.1;
+  const topAt = (offset) =>
+    Math.max(0.1, floor.roof ? roofHeight(floor.roof, z + (dz * offset) / length) - 0.14 : height);
+  const ridge =
+    floor.roof?.type === 'gable' && dz ? ((floor.roof.center[1] - z) * length) / dz : -1;
+  const top = [0, ...(ridge > 0 && ridge < length ? [ridge] : []), length].map((offset) => [
+    offset,
+    -topAt(offset),
+  ]);
+  return { length, top, topAt, height: -Math.min(...top.map((point) => point[1])) };
+}
+
+export function renderWallElevation(svg, floor, wall, profile, selectedId) {
+  const { length, height, top } = profile;
+  svg.setAttribute('viewBox', [-0.35, -height - 0.35, length + 0.7, height + 0.8].join(' '));
+  svg.innerHTML =
+    polygon([[0, 0], ...top, [length, 0]], 'class="elevation-wall"') +
+    floor.openings
+      .filter((opening) => opening.wall === wall.id)
+      .map((opening) => {
+        const sill = opening.kind === 'window' ? (opening.sill ?? 0.85) : 0;
+        const openingHeight = opening.height ?? (opening.kind === 'window' ? 1.1 : 2.05);
+        const left = opening.offset - opening.width / 2;
+        const name = opening.name || opening.kind;
+        return (
+          '<rect class="elevation-opening' +
+          (opening.id === selectedId ? ' selected' : '') +
+          '" x="' +
+          left +
+          '" y="' +
+          (-sill - openingHeight) +
+          '" width="' +
+          opening.width +
+          '" height="' +
+          openingHeight +
+          '" role="button" tabindex="0" data-wall-opening="' +
+          esc(opening.id) +
+          '" aria-label="' +
+          esc(name) +
+          '"/>'
+        );
+      })
+      .join('') +
+    line([0, 0.12], [length, 0.12], 'class="elevation-dimension"') +
+    text([length / 2, 0.34], meters(length) + ' m') +
+    text([0, 0.34], '0', 'text-anchor="start"');
+}

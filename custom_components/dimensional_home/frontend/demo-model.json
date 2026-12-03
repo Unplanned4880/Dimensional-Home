@@ -1,0 +1,2684 @@
+{
+ "schema": 1,
+ "id": "dimensional-home-demo",
+ "name": "Demo House",
+ "default_floor": "ground",
+ "default_view": "house",
+ "floors": [
+  {
+   "id": "ground",
+   "name": "Ground floor",
+   "elevation": 0,
+   "width": 11,
+   "depth": 8.5,
+   "footprint": [
+    [
+     0,
+     0
+    ],
+    [
+     11,
+     0
+    ],
+    [
+     11,
+     8.5
+    ],
+    [
+     0,
+     8.5
+    ]
+   ],
+   "rooms": [
+    {
+     "id": "utility",
+     "name": "Utility room",
+     "rect": [
+      0,
+      0,
+      2.5,
+      3.8
+     ],
+     "material": "tile"
+    },
+    {
+     "id": "guest-wc",
+     "name": "Guest WC",
+     "rect": [
+      2.5,
+      0,
+      1.1,
+      2.2
+     ],
+     "material": "tile"
+    },
+    {
+     "id": "hallway",
+     "name": "Hallway",
+     "rect": [
+      2.5,
+      0,
+      4.9,
+      3.8
+     ],
+     "polygon": [
+      [
+       3.6,
+       0
+      ],
+      [
+       7.4,
+       0
+      ],
+      [
+       7.4,
+       3.8
+      ],
+      [
+       2.5,
+       3.8
+      ],
+      [
+       2.5,
+       2.2
+      ],
+      [
+       3.6,
+       2.2
+      ]
+     ],
+     "material": "stone"
+    },
+    {
+     "id": "kitchen",
+     "name": "Kitchen",
+     "rect": [
+      7.4,
+      0,
+      3.6,
+      3.8
+     ],
+     "material": "tile"
+    },
+    {
+     "id": "living",
+     "name": "Living room",
+     "rect": [
+      0,
+      3.8,
+      6,
+      4.7
+     ],
+     "material": "wood"
+    },
+    {
+     "id": "dining",
+     "name": "Dining room",
+     "rect": [
+      6,
+      3.8,
+      5,
+      4.7
+     ],
+     "material": "wood"
+    }
+   ],
+   "walls": [
+    {
+     "id": "g-north",
+     "from_": [
+      -0.12,
+      0
+     ],
+     "to": [
+      11.12,
+      0
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "g-east",
+     "from_": [
+      11,
+      0.12
+     ],
+     "to": [
+      11,
+      8.38
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "g-south",
+     "from_": [
+      -0.12,
+      8.5
+     ],
+     "to": [
+      11.12,
+      8.5
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "g-west",
+     "from_": [
+      0,
+      0.12
+     ],
+     "to": [
+      0,
+      8.38
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "g-utility-east",
+     "from_": [
+      2.5,
+      0.12
+     ],
+     "to": [
+      2.5,
+      3.74
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "g-wc-east",
+     "from_": [
+      3.6,
+      0.12
+     ],
+     "to": [
+      3.6,
+      2.26
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "g-wc-south",
+     "from_": [
+      2.56,
+      2.2
+     ],
+     "to": [
+      3.54,
+      2.2
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "g-hall-south",
+     "from_": [
+      0.12,
+      3.8
+     ],
+     "to": [
+      7.46,
+      3.8
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "g-kitchen-west",
+     "from_": [
+      7.4,
+      0.12
+     ],
+     "to": [
+      7.4,
+      3.74
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    }
+   ],
+   "openings": [
+    {
+     "id": "g-front-door",
+     "kind": "door",
+     "wall": "g-north",
+     "offset": 5.72,
+     "width": 1.1,
+     "sill": 0,
+     "height": 2.2,
+     "room": "hallway"
+    },
+    {
+     "id": "g-front-sidelight",
+     "kind": "window",
+     "wall": "g-north",
+     "offset": 6.6,
+     "width": 0.42,
+     "sill": 0.1,
+     "height": 2.1,
+     "room": "hallway"
+    },
+    {
+     "id": "g-utility-window",
+     "kind": "window",
+     "wall": "g-north",
+     "offset": 1.37,
+     "width": 0.9,
+     "sill": 1.2,
+     "height": 1,
+     "room": "utility"
+    },
+    {
+     "id": "g-wc-window",
+     "kind": "window",
+     "wall": "g-north",
+     "offset": 3.17,
+     "width": 0.5,
+     "sill": 1.5,
+     "height": 0.7,
+     "room": "guest-wc"
+    },
+    {
+     "id": "g-kitchen-window",
+     "kind": "window",
+     "wall": "g-north",
+     "offset": 9.27,
+     "width": 1.4,
+     "sill": 1.05,
+     "height": 1.2,
+     "room": "kitchen"
+    },
+    {
+     "id": "g-kitchen-east-window",
+     "kind": "window",
+     "wall": "g-east",
+     "offset": 1.78,
+     "width": 1.2,
+     "sill": 1.05,
+     "height": 1.2,
+     "room": "kitchen"
+    },
+    {
+     "id": "g-dining-window",
+     "kind": "window",
+     "wall": "g-east",
+     "offset": 6.03,
+     "width": 2.2,
+     "sill": 0.45,
+     "height": 1.85,
+     "room": "dining"
+    },
+    {
+     "id": "g-living-window",
+     "kind": "window",
+     "wall": "g-south",
+     "offset": 1.62,
+     "width": 1.8,
+     "sill": 0.45,
+     "height": 1.85,
+     "room": "living"
+    },
+    {
+     "id": "g-living-terrace-door",
+     "kind": "sliding",
+     "wall": "g-south",
+     "offset": 4.42,
+     "width": 2.4,
+     "sill": 0,
+     "height": 2.3,
+     "room": "living"
+    },
+    {
+     "id": "g-dining-terrace-door",
+     "kind": "sliding",
+     "wall": "g-south",
+     "offset": 8.42,
+     "width": 2.6,
+     "sill": 0,
+     "height": 2.3,
+     "room": "dining"
+    },
+    {
+     "id": "g-utility-door",
+     "kind": "door",
+     "wall": "g-west",
+     "offset": 2.93,
+     "width": 0.9,
+     "sill": 0,
+     "height": 2.1,
+     "room": "utility"
+    },
+    {
+     "id": "g-living-west-window",
+     "kind": "window",
+     "wall": "g-west",
+     "offset": 6.48,
+     "width": 1.4,
+     "sill": 0.6,
+     "height": 1.6,
+     "room": "living"
+    },
+    {
+     "id": "g-wc-door",
+     "kind": "door",
+     "wall": "g-wc-east",
+     "offset": 1.18,
+     "width": 0.75,
+     "sill": 0,
+     "height": 2.05
+    },
+    {
+     "id": "g-utility-inner-door",
+     "kind": "door",
+     "wall": "g-utility-east",
+     "offset": 2.88,
+     "width": 0.8,
+     "sill": 0,
+     "height": 2.05
+    },
+    {
+     "id": "g-living-door",
+     "kind": "door",
+     "wall": "g-hall-south",
+     "offset": 3.38,
+     "width": 1,
+     "sill": 0,
+     "height": 2.1,
+     "glazed": true
+    },
+    {
+     "id": "g-kitchen-door",
+     "kind": "door",
+     "wall": "g-kitchen-west",
+     "offset": 1.18,
+     "width": 0.8,
+     "sill": 0,
+     "height": 2.05
+    }
+   ],
+   "stairs": [
+    {
+     "id": "stairs",
+     "rect": [
+      4.95,
+      1.35,
+      1.94,
+      2.84
+     ],
+     "rise": 3,
+     "rotation": -90
+    }
+   ],
+   "markers": [],
+   "furniture": [
+    {
+     "id": "utility-washer",
+     "kind": "washer",
+     "position": [
+      0.46,
+      0.6
+     ],
+     "size": [
+      0.6,
+      0.62
+     ],
+     "rotation": 90,
+     "asset": "kenney-washer",
+     "name": "Washer",
+     "height": 0.86
+    },
+    {
+     "id": "utility-dryer",
+     "kind": "washer",
+     "position": [
+      0.46,
+      1.25
+     ],
+     "size": [
+      0.6,
+      0.62
+     ],
+     "rotation": 90,
+     "asset": "kenney-dryer",
+     "name": "Dryer",
+     "height": 0.86
+    },
+    {
+     "id": "utility-sink",
+     "kind": "kitchen",
+     "position": [
+      0.46,
+      1.9
+     ],
+     "size": [
+      0.6,
+      0.62
+     ],
+     "rotation": 90,
+     "asset": "kenney-kitchensink",
+     "name": "Kitchen sink",
+     "height": 0.98
+    },
+    {
+     "id": "utility-shelf",
+     "kind": "cabinet",
+     "position": [
+      2.2,
+      1.15
+     ],
+     "size": [
+      1.5,
+      0.42
+     ],
+     "rotation": 270,
+     "asset": "kenney-bookcaseclosedwide",
+     "name": "Wide closed bookcase",
+     "height": 1.75
+    },
+    {
+     "id": "utility-boxes",
+     "kind": "cabinet",
+     "position": [
+      1.95,
+      2.25
+     ],
+     "size": [
+      0.45,
+      0.45
+     ],
+     "rotation": 15,
+     "asset": "kenney-cardboardboxclosed",
+     "name": "Closed cardboard box",
+     "height": 0.5
+    },
+    {
+     "id": "wc-toilet",
+     "kind": "sink",
+     "position": [
+      2.83,
+      0.45
+     ],
+     "size": [
+      0.42,
+      0.6
+     ],
+     "rotation": 0,
+     "asset": "kenney-toiletsquare",
+     "name": "Square toilet",
+     "height": 0.8
+    },
+    {
+     "id": "wc-sink",
+     "kind": "sink",
+     "position": [
+      3.27,
+      0.35
+     ],
+     "size": [
+      0.44,
+      0.4
+     ],
+     "rotation": 0,
+     "asset": "kenney-bathroomsink",
+     "name": "Bathroom sink",
+     "height": 0.88
+    },
+    {
+     "id": "hall-mat",
+     "kind": "cabinet",
+     "position": [
+      5.6,
+      0.445
+     ],
+     "size": [
+      1,
+      0.55
+     ],
+     "rotation": 0,
+     "asset": "kenney-rugdoormat",
+     "name": "Doormat",
+     "height": 0.015,
+     "color": "#7d6a55"
+    },
+    {
+     "id": "hall-shoe-cabinet",
+     "kind": "cabinet",
+     "position": [
+      4.35,
+      0.36
+     ],
+     "size": [
+      1.1,
+      0.42
+     ],
+     "rotation": 0,
+     "asset": "kenney-sidetabledrawers",
+     "name": "Side table with drawers",
+     "height": 0.82
+    },
+    {
+     "id": "hall-coat-rack",
+     "kind": "cabinet",
+     "position": [
+      7,
+      0.5
+     ],
+     "size": [
+      0.5,
+      0.5
+     ],
+     "rotation": 0,
+     "asset": "kenney-coatrackstanding",
+     "name": "Standing coat rack",
+     "height": 1.75
+    },
+    {
+     "id": "kitchen-fridge",
+     "kind": "kitchen",
+     "position": [
+      7.79,
+      0.46
+     ],
+     "size": [
+      0.61,
+      0.62
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchenfridgebuiltin",
+     "name": "Built-in refrigerator",
+     "height": 2.05
+    },
+    {
+     "id": "kitchen-drawers",
+     "kind": "kitchen",
+     "position": [
+      8.41,
+      0.46
+     ],
+     "size": [
+      0.61,
+      0.62
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchencabinetdrawer",
+     "name": "Kitchen drawer cabinet",
+     "height": 0.92
+    },
+    {
+     "id": "kitchen-sink",
+     "kind": "kitchen",
+     "position": [
+      9.12,
+      0.46
+     ],
+     "size": [
+      0.79,
+      0.62
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchensink",
+     "name": "Kitchen sink",
+     "height": 0.98
+    },
+    {
+     "id": "kitchen-cabinet",
+     "kind": "kitchen",
+     "position": [
+      9.83,
+      0.46
+     ],
+     "size": [
+      0.61,
+      0.62
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchencabinet",
+     "name": "Kitchen cabinet",
+     "height": 0.92
+    },
+    {
+     "id": "kitchen-stove",
+     "kind": "kitchen",
+     "position": [
+      10.45,
+      0.46
+     ],
+     "size": [
+      0.61,
+      0.62
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchenstoveelectric",
+     "name": "Electric range",
+     "height": 0.92
+    },
+    {
+     "id": "kitchen-corner",
+     "kind": "kitchen",
+     "position": [
+      10.54,
+      1.12
+     ],
+     "size": [
+      0.62,
+      0.62
+     ],
+     "rotation": 270,
+     "asset": "kenney-kitchencabinet",
+     "name": "Kitchen cabinet",
+     "height": 0.92
+    },
+    {
+     "id": "kitchen-island-a",
+     "kind": "kitchen",
+     "position": [
+      8.625,
+      2.55
+     ],
+     "size": [
+      0.94,
+      0.55
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchenbar",
+     "name": "Breakfast bar",
+     "height": 0.95
+    },
+    {
+     "id": "kitchen-island-b",
+     "kind": "kitchen",
+     "position": [
+      9.575,
+      2.55
+     ],
+     "size": [
+      0.94,
+      0.55
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchenbar",
+     "name": "Breakfast bar",
+     "height": 0.95
+    },
+    {
+     "id": "kitchen-island-end",
+     "kind": "kitchen",
+     "position": [
+      10.175,
+      2.55
+     ],
+     "size": [
+      0.24,
+      0.55
+     ],
+     "rotation": 0,
+     "asset": "kenney-kitchenbarend",
+     "name": "Breakfast bar end",
+     "height": 0.95
+    },
+    {
+     "id": "kitchen-stool-1",
+     "kind": "chair",
+     "position": [
+      8.45,
+      3.2
+     ],
+     "size": [
+      0.38,
+      0.38
+     ],
+     "rotation": 180,
+     "asset": "kenney-stoolbarsquare",
+     "name": "Square bar stool",
+     "height": 0.78,
+     "color": "#4f5b63"
+    },
+    {
+     "id": "kitchen-stool-2",
+     "kind": "chair",
+     "position": [
+      9.15,
+      3.2
+     ],
+     "size": [
+      0.38,
+      0.38
+     ],
+     "rotation": 180,
+     "asset": "kenney-stoolbarsquare",
+     "name": "Square bar stool",
+     "height": 0.78,
+     "color": "#4f5b63"
+    },
+    {
+     "id": "kitchen-stool-3",
+     "kind": "chair",
+     "position": [
+      9.85,
+      3.2
+     ],
+     "size": [
+      0.38,
+      0.38
+     ],
+     "rotation": 180,
+     "asset": "kenney-stoolbarsquare",
+     "name": "Square bar stool",
+     "height": 0.78,
+     "color": "#4f5b63"
+    },
+    {
+     "id": "living-rug",
+     "kind": "cabinet",
+     "position": [
+      2.15,
+      5.85
+     ],
+     "size": [
+      2.9,
+      1.8
+     ],
+     "rotation": 0,
+     "asset": "kenney-rugrounded",
+     "name": "Rounded rectangle rug",
+     "height": 0.015,
+     "color": "#cdbfa6"
+    },
+    {
+     "id": "living-tv-unit",
+     "kind": "tv",
+     "position": [
+      1.55,
+      4.12
+     ],
+     "size": [
+      1.8,
+      0.46
+     ],
+     "rotation": 0,
+     "asset": "kenney-cabinettelevisiondoors",
+     "name": "TV cabinet with doors",
+     "height": 0.52
+    },
+    {
+     "id": "living-tv",
+     "kind": "tv",
+     "position": [
+      1.55,
+      4.11
+     ],
+     "size": [
+      1.3,
+      0.2
+     ],
+     "rotation": 0,
+     "asset": "kenney-televisionmodern",
+     "name": "Flat-screen television",
+     "height": 1.2
+    },
+    {
+     "id": "living-sofa",
+     "kind": "sofa",
+     "position": [
+      2.15,
+      7
+     ],
+     "size": [
+      2.5,
+      0.92
+     ],
+     "rotation": 180,
+     "asset": "kenney-loungedesignsofa",
+     "name": "Modern sofa",
+     "height": 0.82,
+     "color": "#5f7f86",
+     "material": "fabric"
+    },
+    {
+     "id": "living-armchair",
+     "kind": "sofa",
+     "position": [
+      4.1,
+      5.8
+     ],
+     "size": [
+      0.9,
+      0.8
+     ],
+     "rotation": 270,
+     "asset": "kenney-loungechair",
+     "name": "Lounge chair",
+     "height": 0.82,
+     "color": "#c79a6b",
+     "material": "fabric"
+    },
+    {
+     "id": "living-coffee-table",
+     "kind": "table",
+     "position": [
+      2.15,
+      5.8
+     ],
+     "size": [
+      1.15,
+      0.68
+     ],
+     "rotation": 0,
+     "asset": "kenney-tablecoffeeglass",
+     "name": "Glass coffee table",
+     "height": 0.42
+    },
+    {
+     "id": "living-floor-lamp",
+     "kind": "stool",
+     "position": [
+      0.5,
+      7.6
+     ],
+     "size": [
+      0.36,
+      0.42
+     ],
+     "rotation": 0,
+     "asset": "kenney-lamproundfloor",
+     "name": "Round floor lamp",
+     "height": 1.65
+    },
+    {
+     "id": "living-bookcase",
+     "kind": "cabinet",
+     "position": [
+      0.36,
+      4.85
+     ],
+     "size": [
+      1.1,
+      0.42
+     ],
+     "rotation": 90,
+     "asset": "kenney-bookcasecloseddoors",
+     "name": "Bookcase with doors",
+     "height": 1.75
+    },
+    {
+     "id": "living-plant",
+     "kind": "cabinet",
+     "position": [
+      5.75,
+      7.95
+     ],
+     "size": [
+      0.45,
+      0.5
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.3
+    },
+    {
+     "id": "dining-rug",
+     "kind": "cabinet",
+     "position": [
+      8.55,
+      6.1
+     ],
+     "size": [
+      2.7,
+      2.2
+     ],
+     "rotation": 0,
+     "asset": "kenney-rugrectangle",
+     "name": "Rectangular rug",
+     "height": 0.015,
+     "color": "#a9a49a"
+    },
+    {
+     "id": "dining-table",
+     "kind": "table",
+     "position": [
+      8.55,
+      6.1
+     ],
+     "size": [
+      1.9,
+      0.96
+     ],
+     "rotation": 0,
+     "asset": "kenney-table",
+     "name": "Table",
+     "height": 0.76
+    },
+    {
+     "id": "dining-chair-n1",
+     "kind": "chair",
+     "position": [
+      7.9,
+      5.32
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 0,
+     "asset": "kenney-chairmoderncushion",
+     "name": "Modern cushioned chair",
+     "height": 0.88
+    },
+    {
+     "id": "dining-chair-s1",
+     "kind": "chair",
+     "position": [
+      7.9,
+      6.88
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 180,
+     "asset": "kenney-chairmoderncushion",
+     "name": "Modern cushioned chair",
+     "height": 0.88
+    },
+    {
+     "id": "dining-chair-n2",
+     "kind": "chair",
+     "position": [
+      8.55,
+      5.32
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 0,
+     "asset": "kenney-chairmoderncushion",
+     "name": "Modern cushioned chair",
+     "height": 0.88
+    },
+    {
+     "id": "dining-chair-s2",
+     "kind": "chair",
+     "position": [
+      8.55,
+      6.88
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 180,
+     "asset": "kenney-chairmoderncushion",
+     "name": "Modern cushioned chair",
+     "height": 0.88
+    },
+    {
+     "id": "dining-chair-n3",
+     "kind": "chair",
+     "position": [
+      9.2,
+      5.32
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 0,
+     "asset": "kenney-chairmoderncushion",
+     "name": "Modern cushioned chair",
+     "height": 0.88
+    },
+    {
+     "id": "dining-chair-s3",
+     "kind": "chair",
+     "position": [
+      9.2,
+      6.88
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 180,
+     "asset": "kenney-chairmoderncushion",
+     "name": "Modern cushioned chair",
+     "height": 0.88
+    },
+    {
+     "id": "dining-sideboard",
+     "kind": "cabinet",
+     "position": [
+      10.625,
+      4.45
+     ],
+     "size": [
+      1,
+      0.45
+     ],
+     "rotation": 270,
+     "asset": "kenney-sidetabledrawers",
+     "name": "Side table with drawers",
+     "height": 0.82
+    },
+    {
+     "id": "dining-plant",
+     "kind": "cabinet",
+     "position": [
+      10.45,
+      8
+     ],
+     "size": [
+      0.45,
+      0.5
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.3
+    },
+    {
+     "id": "terrace-table",
+     "kind": "table",
+     "position": [
+      8.4,
+      10.05
+     ],
+     "size": [
+      1.6,
+      0.9
+     ],
+     "rotation": 0,
+     "asset": "kenney-tableglass",
+     "name": "Glass table",
+     "height": 0.75,
+     "base_height": 0,
+     "material": "metal"
+    },
+    {
+     "id": "terrace-chair-1",
+     "kind": "chair",
+     "position": [
+      7.95,
+      9.37
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 0,
+     "asset": "kenney-chairmodernframecushion",
+     "name": "Modern frame chair",
+     "height": 0.86,
+     "base_height": 0
+    },
+    {
+     "id": "terrace-chair-2",
+     "kind": "chair",
+     "position": [
+      8.85,
+      9.37
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 0,
+     "asset": "kenney-chairmodernframecushion",
+     "name": "Modern frame chair",
+     "height": 0.86,
+     "base_height": 0
+    },
+    {
+     "id": "terrace-chair-3",
+     "kind": "chair",
+     "position": [
+      7.95,
+      10.73
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 180,
+     "asset": "kenney-chairmodernframecushion",
+     "name": "Modern frame chair",
+     "height": 0.86,
+     "base_height": 0
+    },
+    {
+     "id": "terrace-chair-4",
+     "kind": "chair",
+     "position": [
+      8.85,
+      10.73
+     ],
+     "size": [
+      0.46,
+      0.48
+     ],
+     "rotation": 180,
+     "asset": "kenney-chairmodernframecushion",
+     "name": "Modern frame chair",
+     "height": 0.86,
+     "base_height": 0
+    },
+    {
+     "id": "terrace-lounger-1",
+     "kind": "sofa",
+     "position": [
+      4,
+      10.45
+     ],
+     "size": [
+      0.72,
+      1
+     ],
+     "rotation": 0,
+     "asset": "kenney-loungechairrelax",
+     "name": "Reclining lounge chair",
+     "height": 0.95,
+     "base_height": 0,
+     "color": "#e8e2d6"
+    },
+    {
+     "id": "terrace-lounger-2",
+     "kind": "sofa",
+     "position": [
+      5,
+      10.45
+     ],
+     "size": [
+      0.72,
+      1
+     ],
+     "rotation": 0,
+     "asset": "kenney-loungechairrelax",
+     "name": "Reclining lounge chair",
+     "height": 0.95,
+     "base_height": 0,
+     "color": "#e8e2d6"
+    },
+    {
+     "id": "terrace-plant-1",
+     "kind": "cabinet",
+     "position": [
+      2.95,
+      9
+     ],
+     "size": [
+      0.5,
+      0.55
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.25,
+     "base_height": 0
+    },
+    {
+     "id": "terrace-plant-2",
+     "kind": "cabinet",
+     "position": [
+      10.6,
+      11.2
+     ],
+     "size": [
+      0.5,
+      0.55
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.25,
+     "base_height": 0
+    },
+    {
+     "id": "driveway-car",
+     "kind": "car",
+     "position": [
+      12.6,
+      -0.6
+     ],
+     "size": [
+      1.85,
+      4.4
+     ],
+     "rotation": 0,
+     "base_height": 0,
+     "color": "#3f6075"
+    }
+   ],
+   "builtins": [
+    {
+     "id": "dining-fireplace",
+     "kind": "fireplace",
+     "rect": [
+      6.1,
+      3.86,
+      1.2,
+      0.48
+     ]
+    }
+   ],
+   "areas": [
+    {
+     "id": "terrace",
+     "name": "Terrace",
+     "outdoor": true,
+     "material": "deck",
+     "level": 0,
+     "show_in_floor": false,
+     "polygon": [
+      [
+       2.6,
+       8.5
+      ],
+      [
+       11,
+       8.5
+      ],
+      [
+       11,
+       11.6
+      ],
+      [
+       2.6,
+       11.6
+      ]
+     ]
+    },
+    {
+     "id": "driveway",
+     "name": "Driveway",
+     "outdoor": true,
+     "material": "concrete",
+     "level": 0,
+     "show_in_floor": false,
+     "polygon": [
+      [
+       4.8,
+       -1.4
+      ],
+      [
+       11,
+       -1.4
+      ],
+      [
+       11,
+       -4
+      ],
+      [
+       14.5,
+       -4
+      ],
+      [
+       14.5,
+       3.2
+      ],
+      [
+       11,
+       3.2
+      ],
+      [
+       11,
+       0
+      ],
+      [
+       4.8,
+       0
+      ]
+     ]
+    },
+    {
+     "id": "garden",
+     "name": "Garden",
+     "outdoor": true,
+     "material": "grass",
+     "level": 0,
+     "polygon": [
+      [
+       -2.5,
+       -4
+      ],
+      [
+       11,
+       -4
+      ],
+      [
+       11,
+       -1.4
+      ],
+      [
+       4.8,
+       -1.4
+      ],
+      [
+       4.8,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       8.5
+      ],
+      [
+       2.6,
+       8.5
+      ],
+      [
+       2.6,
+       11.6
+      ],
+      [
+       11,
+       11.6
+      ],
+      [
+       11,
+       3.2
+      ],
+      [
+       14.5,
+       3.2
+      ],
+      [
+       14.5,
+       15
+      ],
+      [
+       -2.5,
+       15
+      ]
+     ]
+    }
+   ],
+   "site": {
+    "property_outline": [
+     [
+      -2.5,
+      -4
+     ],
+     [
+      14.5,
+      -4
+     ],
+     [
+      14.5,
+      15
+     ],
+     [
+      -2.5,
+      15
+     ]
+    ],
+    "fences": [
+     {
+      "from_": [
+       -2.5,
+       -4
+      ],
+      "to": [
+       10.85,
+       -4
+      ],
+      "level": 0,
+      "end_level": 0,
+      "height": 1
+     },
+     {
+      "from_": [
+       14.5,
+       -4
+      ],
+      "to": [
+       14.5,
+       15
+      ],
+      "level": 0,
+      "end_level": 0,
+      "height": 1
+     },
+     {
+      "from_": [
+       14.5,
+       15
+      ],
+      "to": [
+       -2.5,
+       15
+      ],
+      "level": 0,
+      "end_level": 0,
+      "height": 1
+     },
+     {
+      "from_": [
+       -2.5,
+       15
+      ],
+      "to": [
+       -2.5,
+       -4
+      ],
+      "level": 0,
+      "end_level": 0,
+      "height": 1
+     }
+    ],
+    "trees": [
+     [
+      -1.3,
+      13.5
+     ],
+     [
+      13.1,
+      13.6
+     ],
+     [
+      -1.3,
+      -2.7
+     ],
+     [
+      13.3,
+      6.9
+     ],
+     [
+      6.6,
+      13.8
+     ]
+    ],
+    "shrubs": [
+     [
+      -1.9,
+      0.6
+     ],
+     [
+      -1.9,
+      2.4
+     ],
+     [
+      -1.9,
+      4.4
+     ],
+     [
+      -1.9,
+      6.3
+     ],
+     [
+      -1.9,
+      9.9
+     ],
+     [
+      -1.8,
+      11.5
+     ],
+     [
+      0.9,
+      14.3
+     ],
+     [
+      2.5,
+      14.35
+     ],
+     [
+      9.6,
+      14.3
+     ],
+     [
+      11.2,
+      14.35
+     ],
+     [
+      13.9,
+      10
+     ],
+     [
+      13.85,
+      11.6
+     ],
+     [
+      11.75,
+      9.4
+     ],
+     [
+      1.3,
+      9.6
+     ],
+     [
+      3.6,
+      -3.35
+     ],
+     [
+      8.9,
+      -3.35
+     ],
+     [
+      12.2,
+      4.2
+     ]
+    ],
+    "beds": [
+     {
+      "id": "bed-terrace-west",
+      "rect": [
+       0.15,
+       8.75,
+       2.2,
+       2.6
+      ],
+      "level": 0,
+      "density": 0.9
+     },
+     {
+      "id": "bed-garden-south",
+      "rect": [
+       3.4,
+       12.3,
+       4.6,
+       1.6
+      ],
+      "level": 0,
+      "density": 1
+     },
+     {
+      "id": "bed-front",
+      "rect": [
+       0.3,
+       -3.1,
+       3.8,
+       1.5
+      ],
+      "level": 0,
+      "density": 0.8
+     }
+    ]
+   },
+   "exterior_walls": [
+    "g-north",
+    "g-east",
+    "g-south",
+    "g-west"
+   ]
+  },
+  {
+   "id": "upper",
+   "name": "First floor",
+   "elevation": 3,
+   "width": 11,
+   "depth": 8.5,
+   "footprint": [
+    [
+     0,
+     0
+    ],
+    [
+     11,
+     0
+    ],
+    [
+     11,
+     8.5
+    ],
+    [
+     0,
+     8.5
+    ]
+   ],
+   "rooms": [
+    {
+     "id": "bathroom",
+     "name": "Bathroom",
+     "rect": [
+      0,
+      0,
+      3.6,
+      4.6
+     ],
+     "material": "tile"
+    },
+    {
+     "id": "landing",
+     "name": "Landing",
+     "rect": [
+      3.6,
+      0,
+      3.8,
+      4.6
+     ],
+     "material": "wood"
+    },
+    {
+     "id": "office",
+     "name": "Home office",
+     "rect": [
+      7.4,
+      0,
+      3.6,
+      4.6
+     ],
+     "material": "wood"
+    },
+    {
+     "id": "kids",
+     "name": "Kids room",
+     "rect": [
+      0,
+      4.6,
+      5.2,
+      3.9
+     ],
+     "material": "wood"
+    },
+    {
+     "id": "bedroom",
+     "name": "Bedroom",
+     "rect": [
+      5.2,
+      4.6,
+      5.8,
+      3.9
+     ],
+     "material": "wood"
+    }
+   ],
+   "walls": [
+    {
+     "id": "u-north",
+     "from_": [
+      -0.12,
+      0
+     ],
+     "to": [
+      11.12,
+      0
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "u-east",
+     "from_": [
+      11,
+      0.12
+     ],
+     "to": [
+      11,
+      8.38
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "u-south",
+     "from_": [
+      -0.12,
+      8.5
+     ],
+     "to": [
+      11.12,
+      8.5
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "u-west",
+     "from_": [
+      0,
+      0.12
+     ],
+     "to": [
+      0,
+      8.38
+     ],
+     "height": 1.2,
+     "thickness": 0.24
+    },
+    {
+     "id": "u-bath-east",
+     "from_": [
+      3.6,
+      0.12
+     ],
+     "to": [
+      3.6,
+      4.54
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "u-office-west",
+     "from_": [
+      7.4,
+      0.12
+     ],
+     "to": [
+      7.4,
+      4.54
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "u-bedrooms-north",
+     "from_": [
+      0.12,
+      4.6
+     ],
+     "to": [
+      10.88,
+      4.6
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "u-bedrooms-split",
+     "from_": [
+      5.2,
+      4.66
+     ],
+     "to": [
+      5.2,
+      8.38
+     ],
+     "height": 1.2,
+     "thickness": 0.12
+    },
+    {
+     "id": "u-rail-north",
+     "from_": [
+      4.46,
+      1.77
+     ],
+     "to": [
+      7.34,
+      1.77
+     ],
+     "height": 1,
+     "thickness": 0.05,
+     "glass_partition": true
+    },
+    {
+     "id": "u-rail-west",
+     "from_": [
+      4.47,
+      1.745
+     ],
+     "to": [
+      4.47,
+      2.72
+     ],
+     "height": 1,
+     "thickness": 0.05,
+     "glass_partition": true
+    },
+    {
+     "id": "u-rail-south",
+     "from_": [
+      4.75,
+      3.77
+     ],
+     "to": [
+      7.34,
+      3.77
+     ],
+     "height": 1,
+     "thickness": 0.05,
+     "glass_partition": true
+    }
+   ],
+   "openings": [
+    {
+     "id": "u-bath-window",
+     "kind": "window",
+     "wall": "u-north",
+     "offset": 1.72,
+     "width": 1,
+     "sill": 1.25,
+     "height": 0.85,
+     "room": "bathroom"
+    },
+    {
+     "id": "u-landing-window",
+     "kind": "window",
+     "wall": "u-north",
+     "offset": 5.72,
+     "width": 1.2,
+     "sill": 0.9,
+     "height": 1.2,
+     "room": "landing"
+    },
+    {
+     "id": "u-office-window",
+     "kind": "window",
+     "wall": "u-north",
+     "offset": 9.27,
+     "width": 1.4,
+     "sill": 0.95,
+     "height": 1.15,
+     "room": "office"
+    },
+    {
+     "id": "u-office-east-window",
+     "kind": "window",
+     "wall": "u-east",
+     "offset": 2.18,
+     "width": 1.2,
+     "sill": 0.9,
+     "height": 1.3,
+     "room": "office"
+    },
+    {
+     "id": "u-bedroom-east-window",
+     "kind": "window",
+     "wall": "u-east",
+     "offset": 6.43,
+     "width": 1.4,
+     "sill": 0.9,
+     "height": 1.3,
+     "room": "bedroom"
+    },
+    {
+     "id": "u-kids-window",
+     "kind": "window",
+     "wall": "u-south",
+     "offset": 2.72,
+     "width": 1.8,
+     "sill": 0.85,
+     "height": 1.2,
+     "room": "kids"
+    },
+    {
+     "id": "u-bedroom-window",
+     "kind": "window",
+     "wall": "u-south",
+     "offset": 8.32,
+     "width": 2.2,
+     "sill": 0.6,
+     "height": 1.45,
+     "room": "bedroom"
+    },
+    {
+     "id": "u-bath-west-window",
+     "kind": "window",
+     "wall": "u-west",
+     "offset": 1.88,
+     "width": 0.9,
+     "sill": 1.25,
+     "height": 0.85,
+     "room": "bathroom"
+    },
+    {
+     "id": "u-kids-west-window",
+     "kind": "window",
+     "wall": "u-west",
+     "offset": 6.43,
+     "width": 1.2,
+     "sill": 0.9,
+     "height": 1.3,
+     "room": "kids"
+    },
+    {
+     "id": "u-bath-door",
+     "kind": "door",
+     "wall": "u-bath-east",
+     "offset": 3.78,
+     "width": 0.85,
+     "sill": 0,
+     "height": 2.05
+    },
+    {
+     "id": "u-office-door",
+     "kind": "door",
+     "wall": "u-office-west",
+     "offset": 1.08,
+     "width": 0.85,
+     "sill": 0,
+     "height": 2.05
+    },
+    {
+     "id": "u-kids-door",
+     "kind": "door",
+     "wall": "u-bedrooms-north",
+     "offset": 3.98,
+     "width": 0.8,
+     "sill": 0,
+     "height": 2.05
+    },
+    {
+     "id": "u-bedroom-door",
+     "kind": "door",
+     "wall": "u-bedrooms-north",
+     "offset": 6.28,
+     "width": 0.9,
+     "sill": 0,
+     "height": 2.05
+    }
+   ],
+   "stairs": [
+    {
+     "id": "stairs",
+     "rect": [
+      4.95,
+      1.35,
+      1.94,
+      2.84
+     ],
+     "rise": 3,
+     "rotation": -90,
+     "base": -3,
+     "descending": true
+    }
+   ],
+   "markers": [],
+   "furniture": [
+    {
+     "id": "bath-tub",
+     "kind": "sink",
+     "position": [
+      0.55,
+      2
+     ],
+     "size": [
+      1.75,
+      0.8
+     ],
+     "rotation": 90,
+     "asset": "kenney-bathtub",
+     "name": "Bathtub",
+     "height": 0.6
+    },
+    {
+     "id": "bath-shower",
+     "kind": "shower",
+     "position": [
+      3.035,
+      0.625
+     ],
+     "size": [
+      0.95,
+      0.95
+     ],
+     "rotation": 90,
+     "height": 1.95
+    },
+    {
+     "id": "bath-toilet",
+     "kind": "sink",
+     "position": [
+      1.85,
+      0.45
+     ],
+     "size": [
+      0.42,
+      0.6
+     ],
+     "rotation": 0,
+     "asset": "kenney-toiletsquare",
+     "name": "Square toilet",
+     "height": 0.8
+    },
+    {
+     "id": "bath-sink-1",
+     "kind": "sink",
+     "position": [
+      0.95,
+      4.26
+     ],
+     "size": [
+      0.7,
+      0.5
+     ],
+     "rotation": 180
+    },
+    {
+     "id": "bath-sink-2",
+     "kind": "sink",
+     "position": [
+      1.68,
+      4.26
+     ],
+     "size": [
+      0.7,
+      0.5
+     ],
+     "rotation": 180
+    },
+    {
+     "id": "bath-cabinet",
+     "kind": "cabinet",
+     "position": [
+      2.35,
+      4.31
+     ],
+     "size": [
+      0.55,
+      0.4
+     ],
+     "rotation": 180
+    },
+    {
+     "id": "bath-rug",
+     "kind": "cabinet",
+     "position": [
+      1.3,
+      3.55
+     ],
+     "size": [
+      1.1,
+      0.6
+     ],
+     "rotation": 0,
+     "asset": "kenney-rugdoormat",
+     "name": "Doormat",
+     "height": 0.015,
+     "color": "#b9c9c9"
+    },
+    {
+     "id": "bath-plant",
+     "kind": "cabinet",
+     "position": [
+      3.25,
+      2.6
+     ],
+     "size": [
+      0.3,
+      0.3
+     ],
+     "rotation": 0,
+     "asset": "kenney-plantsmall2",
+     "name": "Small plant 2",
+     "height": 0.45
+    },
+    {
+     "id": "landing-chair",
+     "kind": "sofa",
+     "position": [
+      4.17,
+      0.62
+     ],
+     "size": [
+      0.85,
+      0.75
+     ],
+     "rotation": 0,
+     "asset": "kenney-loungechair",
+     "name": "Lounge chair",
+     "height": 0.8,
+     "color": "#b9876a",
+     "material": "fabric"
+    },
+    {
+     "id": "landing-shelf",
+     "kind": "cabinet",
+     "position": [
+      5.95,
+      0.35
+     ],
+     "size": [
+      0.9,
+      0.4
+     ],
+     "rotation": 0,
+     "asset": "kenney-sidetabledrawers",
+     "name": "Side table with drawers",
+     "height": 0.8
+    },
+    {
+     "id": "landing-plant",
+     "kind": "cabinet",
+     "position": [
+      7.12,
+      4.27
+     ],
+     "size": [
+      0.4,
+      0.45
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.1
+    },
+    {
+     "id": "office-desk",
+     "kind": "desk",
+     "position": [
+      9.15,
+      0.51
+     ],
+     "size": [
+      1.5,
+      0.72
+     ],
+     "rotation": 0,
+     "color": "#c8b49a"
+    },
+    {
+     "id": "office-chair",
+     "kind": "chair",
+     "position": [
+      9.15,
+      1.4
+     ],
+     "size": [
+      0.62,
+      0.58
+     ],
+     "rotation": 180,
+     "asset": "kenney-chairdesk",
+     "name": "Desk chair",
+     "height": 1,
+     "color": "#4f5b63"
+    },
+    {
+     "id": "office-cabinet",
+     "kind": "cabinet",
+     "position": [
+      7.95,
+      0.36
+     ],
+     "size": [
+      0.85,
+      0.42
+     ],
+     "rotation": 0,
+     "asset": "kenney-bookcasecloseddoors",
+     "name": "Bookcase with doors",
+     "height": 1.9
+    },
+    {
+     "id": "office-lamp",
+     "kind": "stool",
+     "position": [
+      10.55,
+      0.31
+     ],
+     "size": [
+      0.32,
+      0.32
+     ],
+     "rotation": 0,
+     "asset": "kenney-lampsquarefloor",
+     "name": "Square floor lamp",
+     "height": 1.55
+    },
+    {
+     "id": "office-sofa",
+     "kind": "sofa",
+     "position": [
+      9.6,
+      4.06
+     ],
+     "size": [
+      2,
+      0.9
+     ],
+     "rotation": 180,
+     "asset": "kenney-loungesofa",
+     "name": "Sofa",
+     "height": 0.85,
+     "color": "#7d8fa3",
+     "material": "fabric"
+    },
+    {
+     "id": "office-rug",
+     "kind": "cabinet",
+     "position": [
+      9.3,
+      3
+     ],
+     "size": [
+      2.2,
+      1.35
+     ],
+     "rotation": 0,
+     "asset": "kenney-rugrectangle",
+     "name": "Rectangular rug",
+     "height": 0.015,
+     "color": "#c3b7a2"
+    },
+    {
+     "id": "office-plant",
+     "kind": "cabinet",
+     "position": [
+      7.85,
+      4.15
+     ],
+     "size": [
+      0.45,
+      0.5
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.2
+    },
+    {
+     "id": "kids-bed",
+     "kind": "bed",
+     "position": [
+      1.175,
+      6.4
+     ],
+     "size": [
+      1,
+      2.05
+     ],
+     "rotation": 90,
+     "asset": "kenney-bedsingle",
+     "name": "Single bed",
+     "height": 0.75,
+     "color": "#9cc3d5"
+    },
+    {
+     "id": "kids-nightstand",
+     "kind": "cabinet",
+     "position": [
+      0.36,
+      7.17
+     ],
+     "size": [
+      0.42,
+      0.42
+     ],
+     "rotation": 90,
+     "asset": "kenney-cabinetbed",
+     "name": "Nightstand",
+     "height": 0.5
+    },
+    {
+     "id": "kids-wardrobe",
+     "kind": "cabinet",
+     "position": [
+      0.45,
+      5.24
+     ],
+     "size": [
+      1.1,
+      0.6
+     ],
+     "rotation": 90,
+     "asset": "kenney-bookcasecloseddoors",
+     "name": "Bookcase with doors",
+     "height": 2
+    },
+    {
+     "id": "kids-desk",
+     "kind": "desk",
+     "position": [
+      2.6,
+      8
+     ],
+     "size": [
+      1.3,
+      0.7
+     ],
+     "rotation": 180,
+     "asset": "kenney-desk",
+     "name": "Desk",
+     "height": 0.74
+    },
+    {
+     "id": "kids-desk-chair",
+     "kind": "chair",
+     "position": [
+      2.6,
+      7.15
+     ],
+     "size": [
+      0.6,
+      0.56
+     ],
+     "rotation": 0,
+     "asset": "kenney-chairdesk",
+     "name": "Desk chair",
+     "height": 1
+    },
+    {
+     "id": "kids-shelf",
+     "kind": "cabinet",
+     "position": [
+      4.9,
+      6.2
+     ],
+     "size": [
+      0.9,
+      0.42
+     ],
+     "rotation": 270,
+     "asset": "kenney-sidetabledrawers",
+     "name": "Side table with drawers",
+     "height": 0.8
+    },
+    {
+     "id": "kids-rug",
+     "kind": "cabinet",
+     "position": [
+      3.4,
+      5.95
+     ],
+     "size": [
+      1.6,
+      1.6
+     ],
+     "rotation": 0,
+     "asset": "kenney-ruground",
+     "name": "Round rug",
+     "height": 0.015,
+     "color": "#e3c370"
+    },
+    {
+     "id": "kids-pouf",
+     "kind": "sofa",
+     "position": [
+      3.15,
+      6
+     ],
+     "size": [
+      0.6,
+      0.6
+     ],
+     "rotation": 0,
+     "asset": "kenney-loungesofaottoman",
+     "name": "Ottoman",
+     "height": 0.38,
+     "color": "#e08f6b"
+    },
+    {
+     "id": "kids-toybox",
+     "kind": "cabinet",
+     "position": [
+      0.55,
+      8.14
+     ],
+     "size": [
+      0.7,
+      0.42
+     ],
+     "rotation": 0,
+     "asset": "kenney-cardboardboxopen",
+     "name": "Open cardboard box",
+     "height": 0.45
+    },
+    {
+     "id": "bedroom-bed",
+     "kind": "bed",
+     "position": [
+      9,
+      5.74
+     ],
+     "size": [
+      1.8,
+      2.1
+     ],
+     "rotation": 0,
+     "color": "#8fa3ad"
+    },
+    {
+     "id": "bedroom-nightstand-1",
+     "kind": "cabinet",
+     "position": [
+      7.78,
+      4.9
+     ],
+     "size": [
+      0.5,
+      0.42
+     ],
+     "rotation": 0,
+     "asset": "kenney-cabinetbeddrawer",
+     "name": "Nightstand with drawer",
+     "height": 0.55
+    },
+    {
+     "id": "bedroom-nightstand-2",
+     "kind": "cabinet",
+     "position": [
+      10.22,
+      4.9
+     ],
+     "size": [
+      0.5,
+      0.42
+     ],
+     "rotation": 0,
+     "asset": "kenney-cabinetbeddrawer",
+     "name": "Nightstand with drawer",
+     "height": 0.55
+    },
+    {
+     "id": "bedroom-dresser",
+     "kind": "cabinet",
+     "position": [
+      5.53,
+      6
+     ],
+     "size": [
+      1.3,
+      0.48
+     ],
+     "rotation": 90,
+     "asset": "kenney-sidetabledrawers",
+     "name": "Side table with drawers",
+     "height": 0.85
+    },
+    {
+     "id": "bedroom-rug",
+     "kind": "cabinet",
+     "position": [
+      9,
+      7.3
+     ],
+     "size": [
+      2.4,
+      1.4
+     ],
+     "rotation": 0,
+     "asset": "kenney-rugrectangle",
+     "name": "Rectangular rug",
+     "height": 0.015,
+     "color": "#b5bcc0"
+    },
+    {
+     "id": "bedroom-armchair",
+     "kind": "sofa",
+     "position": [
+      6.1,
+      7.75
+     ],
+     "size": [
+      0.85,
+      0.75
+     ],
+     "rotation": 135,
+     "asset": "kenney-loungechair",
+     "name": "Lounge chair",
+     "height": 0.8,
+     "color": "#8ea08a",
+     "material": "fabric"
+    },
+    {
+     "id": "bedroom-plant",
+     "kind": "cabinet",
+     "position": [
+      10.55,
+      8
+     ],
+     "size": [
+      0.45,
+      0.5
+     ],
+     "rotation": 0,
+     "asset": "kenney-pottedplant",
+     "name": "Potted plant",
+     "height": 1.25
+    }
+   ],
+   "roof": {
+    "type": "gable",
+    "center": [
+     5.5,
+     4.25
+    ],
+    "width": 12,
+    "depth": 9.5,
+    "north_height": 2.45,
+    "slope": 0.6,
+    "overhang": 0.5,
+    "material": "timber-metal"
+   },
+   "site": {
+    "panels": [
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       3.05,
+       5.75
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       4.16,
+       5.75
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       5.27,
+       5.75
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       6.38,
+       5.75
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       7.49,
+       5.75
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       3.05,
+       7.4
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       4.16,
+       7.4
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       5.27,
+       7.4
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       6.38,
+       7.4
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     },
+     {
+      "kind": "pv",
+      "mount": "roof",
+      "position": [
+       7.49,
+       7.4
+      ],
+      "width": 1.05,
+      "length": 1.7,
+      "tilt": 30.964,
+      "rotation": 180,
+      "level": -0.447
+     }
+    ]
+   },
+   "exterior_walls": [
+    "u-north",
+    "u-east",
+    "u-south",
+    "u-west"
+   ]
+  }
+ ]
+}

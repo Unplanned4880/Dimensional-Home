@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.zip
+node_modules/
+.env
+.env.*
+.storage/
+config/
+exports/
+private/
+*.log

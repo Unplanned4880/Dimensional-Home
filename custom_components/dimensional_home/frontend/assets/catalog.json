@@ -1,0 +1,1682 @@
+[
+  {
+    "id": "kenney-bathroomcabinet",
+    "asset": "kenney-bathroomcabinet",
+    "label": "Bathroom cabinet",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.46,
+      0.26
+    ],
+    "height": 0.78
+  },
+  {
+    "id": "kenney-bathroomcabinetdrawer",
+    "asset": "kenney-bathroomcabinetdrawer",
+    "label": "Bathroom drawer cabinet",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.8,
+      0.5
+    ],
+    "height": 0.85
+  },
+  {
+    "id": "kenney-bathroommirror",
+    "asset": "kenney-bathroommirror",
+    "label": "Bathroom mirror",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.6,
+      0.29
+    ],
+    "height": 0.87
+  },
+  {
+    "id": "kenney-bathroomsink",
+    "asset": "kenney-bathroomsink",
+    "label": "Bathroom sink",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.62,
+      0.51
+    ],
+    "height": 0.88
+  },
+  {
+    "id": "kenney-bathroomsinksquare",
+    "asset": "kenney-bathroomsinksquare",
+    "label": "Square bathroom sink",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.7,
+      0.5
+    ],
+    "height": 0.88
+  },
+  {
+    "id": "kenney-bathtub",
+    "asset": "kenney-bathtub",
+    "label": "Bathtub",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      1.72,
+      0.75
+    ],
+    "height": 0.58
+  },
+  {
+    "id": "kenney-bear",
+    "asset": "kenney-bear",
+    "label": "Bear",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.78,
+      0.49
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-bedbunk",
+    "asset": "kenney-bedbunk",
+    "label": "Bunk bed",
+    "category": "Bedroom",
+    "kind": "bed",
+    "size": [
+      1.0,
+      2.05
+    ],
+    "height": 1.7
+  },
+  {
+    "id": "kenney-beddouble",
+    "asset": "kenney-beddouble",
+    "label": "Double bed",
+    "category": "Bedroom",
+    "kind": "bed",
+    "size": [
+      1.8,
+      2.05
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-bedsingle",
+    "asset": "kenney-bedsingle",
+    "label": "Single bed",
+    "category": "Bedroom",
+    "kind": "bed",
+    "size": [
+      1.0,
+      2.05
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-bench",
+    "asset": "kenney-bench",
+    "label": "Bench",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      0.8,
+      0.4
+    ],
+    "height": 0.94
+  },
+  {
+    "id": "kenney-benchcushion",
+    "asset": "kenney-benchcushion",
+    "label": "Cushioned bench",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      0.8,
+      0.4
+    ],
+    "height": 0.92
+  },
+  {
+    "id": "kenney-benchcushionlow",
+    "asset": "kenney-benchcushionlow",
+    "label": "Low cushioned bench",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      0.84,
+      0.44
+    ],
+    "height": 0.4
+  },
+  {
+    "id": "kenney-bookcaseclosed",
+    "asset": "kenney-bookcaseclosed",
+    "label": "Closed bookcase",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.8,
+      0.35
+    ],
+    "height": 1.8
+  },
+  {
+    "id": "kenney-bookcasecloseddoors",
+    "asset": "kenney-bookcasecloseddoors",
+    "label": "Bookcase with doors",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.8,
+      0.35
+    ],
+    "height": 1.8
+  },
+  {
+    "id": "kenney-bookcaseclosedwide",
+    "asset": "kenney-bookcaseclosedwide",
+    "label": "Wide closed bookcase",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      1.6,
+      0.35
+    ],
+    "height": 1.6
+  },
+  {
+    "id": "kenney-bookcaseopen",
+    "asset": "kenney-bookcaseopen",
+    "label": "Open bookcase",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.8,
+      0.35
+    ],
+    "height": 1.8
+  },
+  {
+    "id": "kenney-bookcaseopenlow",
+    "asset": "kenney-bookcaseopenlow",
+    "label": "Low open bookcase",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.8,
+      0.35
+    ],
+    "height": 0.8
+  },
+  {
+    "id": "kenney-books",
+    "asset": "kenney-books",
+    "label": "Books",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.3,
+      0.19
+    ],
+    "height": 0.21
+  },
+  {
+    "id": "kenney-cabinetbed",
+    "asset": "kenney-cabinetbed",
+    "label": "Nightstand",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.48,
+      0.42
+    ],
+    "height": 0.55
+  },
+  {
+    "id": "kenney-cabinetbeddrawer",
+    "asset": "kenney-cabinetbeddrawer",
+    "label": "Nightstand with drawer",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.48,
+      0.42
+    ],
+    "height": 0.6
+  },
+  {
+    "id": "kenney-cabinetbeddrawertable",
+    "asset": "kenney-cabinetbeddrawertable",
+    "label": "Nightstand with shelf",
+    "category": "Storage",
+    "kind": "cabinet",
+    "size": [
+      0.48,
+      0.42
+    ],
+    "height": 0.6
+  },
+  {
+    "id": "kenney-cabinettelevision",
+    "asset": "kenney-cabinettelevision",
+    "label": "TV cabinet",
+    "category": "Television",
+    "kind": "tv",
+    "size": [
+      1.6,
+      0.5
+    ],
+    "height": 0.62
+  },
+  {
+    "id": "kenney-cabinettelevisiondoors",
+    "asset": "kenney-cabinettelevisiondoors",
+    "label": "TV cabinet with doors",
+    "category": "Television",
+    "kind": "tv",
+    "size": [
+      1.6,
+      0.52
+    ],
+    "height": 0.62
+  },
+  {
+    "id": "kenney-cardboardboxclosed",
+    "asset": "kenney-cardboardboxclosed",
+    "label": "Closed cardboard box",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.42,
+      0.42
+    ],
+    "height": 0.56
+  },
+  {
+    "id": "kenney-cardboardboxopen",
+    "asset": "kenney-cardboardboxopen",
+    "label": "Open cardboard box",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.74,
+      0.42
+    ],
+    "height": 0.56
+  },
+  {
+    "id": "kenney-ceilingfan",
+    "asset": "kenney-ceilingfan",
+    "label": "Ceiling fan",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.91,
+      1.05
+    ],
+    "height": 0.27
+  },
+  {
+    "id": "kenney-chair",
+    "asset": "kenney-chair",
+    "label": "Chair",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.46,
+      0.46
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-chaircushion",
+    "asset": "kenney-chaircushion",
+    "label": "Cushioned chair",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.46,
+      0.46
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-chairdesk",
+    "asset": "kenney-chairdesk",
+    "label": "Desk chair",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.65,
+      0.67
+    ],
+    "height": 1.05
+  },
+  {
+    "id": "kenney-chairmoderncushion",
+    "asset": "kenney-chairmoderncushion",
+    "label": "Modern cushioned chair",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.46,
+      0.46
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-chairmodernframecushion",
+    "asset": "kenney-chairmodernframecushion",
+    "label": "Modern frame chair",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.46,
+      0.46
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-chairrounded",
+    "asset": "kenney-chairrounded",
+    "label": "Rounded chair",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.46,
+      0.46
+    ],
+    "height": 0.9
+  },
+  {
+    "id": "kenney-coatrack",
+    "asset": "kenney-coatrack",
+    "label": "Coat rack",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.9,
+      0.27
+    ],
+    "height": 0.56
+  },
+  {
+    "id": "kenney-coatrackstanding",
+    "asset": "kenney-coatrackstanding",
+    "label": "Standing coat rack",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.55,
+      0.55
+    ],
+    "height": 1.54
+  },
+  {
+    "id": "kenney-computerkeyboard",
+    "asset": "kenney-computerkeyboard",
+    "label": "Computer keyboard",
+    "category": "Office",
+    "kind": "desk",
+    "size": [
+      0.56,
+      0.24
+    ],
+    "height": 0.06
+  },
+  {
+    "id": "kenney-computermouse",
+    "asset": "kenney-computermouse",
+    "label": "Computer mouse",
+    "category": "Office",
+    "kind": "desk",
+    "size": [
+      0.1,
+      0.17
+    ],
+    "height": 0.05
+  },
+  {
+    "id": "kenney-computerscreen",
+    "asset": "kenney-computerscreen",
+    "label": "Computer monitor",
+    "category": "Office",
+    "kind": "desk",
+    "size": [
+      0.79,
+      0.21
+    ],
+    "height": 0.59
+  },
+  {
+    "id": "kenney-desk",
+    "asset": "kenney-desk",
+    "label": "Desk",
+    "category": "Office",
+    "kind": "desk",
+    "size": [
+      1.42,
+      0.72
+    ],
+    "height": 0.75
+  },
+  {
+    "id": "kenney-deskcorner",
+    "asset": "kenney-deskcorner",
+    "label": "Corner desk",
+    "category": "Office",
+    "kind": "desk",
+    "size": [
+      1.6,
+      1.6
+    ],
+    "height": 0.75
+  },
+  {
+    "id": "kenney-doorway",
+    "asset": "kenney-doorway",
+    "label": "Doorway",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.97,
+      0.23
+    ],
+    "height": 2.02
+  },
+  {
+    "id": "kenney-doorwayfront",
+    "asset": "kenney-doorwayfront",
+    "label": "Front doorway",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.97,
+      0.23
+    ],
+    "height": 2.02
+  },
+  {
+    "id": "kenney-doorwayopen",
+    "asset": "kenney-doorwayopen",
+    "label": "Open doorway",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.97,
+      0.18
+    ],
+    "height": 2.02
+  },
+  {
+    "id": "kenney-dryer",
+    "asset": "kenney-dryer",
+    "label": "Dryer",
+    "category": "Laundry",
+    "kind": "washer",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.85
+  },
+  {
+    "id": "kenney-floorcorner",
+    "asset": "kenney-floorcorner",
+    "label": "Floor corner",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.1,
+      1.1
+    ],
+    "height": 0.1
+  },
+  {
+    "id": "kenney-floorcornerround",
+    "asset": "kenney-floorcornerround",
+    "label": "Rounded floor corner",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.1,
+      1.1
+    ],
+    "height": 0.1
+  },
+  {
+    "id": "kenney-floorfull",
+    "asset": "kenney-floorfull",
+    "label": "Full floor tile",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      2.0,
+      2.0
+    ],
+    "height": 0.1
+  },
+  {
+    "id": "kenney-floorhalf",
+    "asset": "kenney-floorhalf",
+    "label": "Half floor tile",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.0,
+      2.0
+    ],
+    "height": 0.1
+  },
+  {
+    "id": "kenney-hoodlarge",
+    "asset": "kenney-hoodlarge",
+    "label": "Large range hood",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.5
+    ],
+    "height": 0.74
+  },
+  {
+    "id": "kenney-hoodmodern",
+    "asset": "kenney-hoodmodern",
+    "label": "Modern range hood",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.5
+    ],
+    "height": 0.8
+  },
+  {
+    "id": "kenney-kitchenbar",
+    "asset": "kenney-kitchenbar",
+    "label": "Breakfast bar",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.86,
+      0.42
+    ],
+    "height": 0.84
+  },
+  {
+    "id": "kenney-kitchenbarend",
+    "asset": "kenney-kitchenbarend",
+    "label": "Breakfast bar end",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.2,
+      0.42
+    ],
+    "height": 0.84
+  },
+  {
+    "id": "kenney-kitchenblender",
+    "asset": "kenney-kitchenblender",
+    "label": "Blender",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.27,
+      0.22
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-kitchencabinet",
+    "asset": "kenney-kitchencabinet",
+    "label": "Kitchen cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-kitchencabinetcornerinner",
+    "asset": "kenney-kitchencabinetcornerinner",
+    "label": "Inside corner cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.9,
+      0.9
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-kitchencabinetcornerround",
+    "asset": "kenney-kitchencabinetcornerround",
+    "label": "Rounded corner cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.9,
+      0.9
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-kitchencabinetdrawer",
+    "asset": "kenney-kitchencabinetdrawer",
+    "label": "Kitchen drawer cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-kitchencabinetupper",
+    "asset": "kenney-kitchencabinetupper",
+    "label": "Wall cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.35
+    ],
+    "height": 0.72
+  },
+  {
+    "id": "kenney-kitchencabinetuppercorner",
+    "asset": "kenney-kitchencabinetuppercorner",
+    "label": "Corner wall cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.43,
+      0.35
+    ],
+    "height": 0.72
+  },
+  {
+    "id": "kenney-kitchencabinetupperdouble",
+    "asset": "kenney-kitchencabinetupperdouble",
+    "label": "Double wall cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      1.2,
+      0.35
+    ],
+    "height": 0.72
+  },
+  {
+    "id": "kenney-kitchencabinetupperlow",
+    "asset": "kenney-kitchencabinetupperlow",
+    "label": "Low wall cabinet",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.35
+    ],
+    "height": 0.4
+  },
+  {
+    "id": "kenney-kitchencoffeemachine",
+    "asset": "kenney-kitchencoffeemachine",
+    "label": "Coffee machine",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.38,
+      0.48
+    ],
+    "height": 0.35
+  },
+  {
+    "id": "kenney-kitchenfridge",
+    "asset": "kenney-kitchenfridge",
+    "label": "Refrigerator",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.66,
+      0.68
+    ],
+    "height": 1.84
+  },
+  {
+    "id": "kenney-kitchenfridgebuiltin",
+    "asset": "kenney-kitchenfridgebuiltin",
+    "label": "Built-in refrigerator",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 1.8
+  },
+  {
+    "id": "kenney-kitchenfridgelarge",
+    "asset": "kenney-kitchenfridgelarge",
+    "label": "Large refrigerator",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      1.0,
+      0.75
+    ],
+    "height": 1.84
+  },
+  {
+    "id": "kenney-kitchenfridgesmall",
+    "asset": "kenney-kitchenfridgesmall",
+    "label": "Small refrigerator",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 1.2
+  },
+  {
+    "id": "kenney-kitchenmicrowave",
+    "asset": "kenney-kitchenmicrowave",
+    "label": "Microwave",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.58,
+      0.46
+    ],
+    "height": 0.36
+  },
+  {
+    "id": "kenney-kitchensink",
+    "asset": "kenney-kitchensink",
+    "label": "Kitchen sink",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-kitchenstove",
+    "asset": "kenney-kitchenstove",
+    "label": "Stove",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-kitchenstoveelectric",
+    "asset": "kenney-kitchenstoveelectric",
+    "label": "Electric range",
+    "category": "Kitchen",
+    "kind": "kitchen",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-lamproundfloor",
+    "asset": "kenney-lamproundfloor",
+    "label": "Round floor lamp",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.3,
+      0.35
+    ],
+    "height": 1.72
+  },
+  {
+    "id": "kenney-lamproundtable",
+    "asset": "kenney-lamproundtable",
+    "label": "Round table lamp",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.3,
+      0.35
+    ],
+    "height": 0.63
+  },
+  {
+    "id": "kenney-lampsquareceiling",
+    "asset": "kenney-lampsquareceiling",
+    "label": "Square ceiling light",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.24,
+      0.24
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-lampsquarefloor",
+    "asset": "kenney-lampsquarefloor",
+    "label": "Square floor lamp",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.24,
+      0.24
+    ],
+    "height": 1.72
+  },
+  {
+    "id": "kenney-lampsquaretable",
+    "asset": "kenney-lampsquaretable",
+    "label": "Square table lamp",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.24,
+      0.24
+    ],
+    "height": 0.58
+  },
+  {
+    "id": "kenney-lampwall",
+    "asset": "kenney-lampwall",
+    "label": "Wall light",
+    "category": "Lighting",
+    "kind": "stool",
+    "size": [
+      0.45,
+      0.3
+    ],
+    "height": 0.19
+  },
+  {
+    "id": "kenney-laptop",
+    "asset": "kenney-laptop",
+    "label": "Laptop",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.53,
+      0.48
+    ],
+    "height": 0.32
+  },
+  {
+    "id": "kenney-loungechair",
+    "asset": "kenney-loungechair",
+    "label": "Lounge chair",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      0.98,
+      0.82
+    ],
+    "height": 0.92
+  },
+  {
+    "id": "kenney-loungechairrelax",
+    "asset": "kenney-loungechairrelax",
+    "label": "Reclining lounge chair",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      0.98,
+      1.35
+    ],
+    "height": 1.26
+  },
+  {
+    "id": "kenney-loungedesignchair",
+    "asset": "kenney-loungedesignchair",
+    "label": "Modern lounge chair",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      1.46,
+      0.82
+    ],
+    "height": 0.8
+  },
+  {
+    "id": "kenney-loungedesignsofa",
+    "asset": "kenney-loungedesignsofa",
+    "label": "Modern sofa",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      2.24,
+      0.82
+    ],
+    "height": 0.8
+  },
+  {
+    "id": "kenney-loungedesignsofacorner",
+    "asset": "kenney-loungedesignsofacorner",
+    "label": "Modern corner sofa",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      2.7,
+      2.7
+    ],
+    "height": 0.8
+  },
+  {
+    "id": "kenney-loungesofa",
+    "asset": "kenney-loungesofa",
+    "label": "Sofa",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      1.96,
+      0.82
+    ],
+    "height": 0.92
+  },
+  {
+    "id": "kenney-loungesofacorner",
+    "asset": "kenney-loungesofacorner",
+    "label": "Corner sofa",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      1.96,
+      1.96
+    ],
+    "height": 0.92
+  },
+  {
+    "id": "kenney-loungesofalong",
+    "asset": "kenney-loungesofalong",
+    "label": "Chaise sofa",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      1.96,
+      1.64
+    ],
+    "height": 0.92
+  },
+  {
+    "id": "kenney-loungesofaottoman",
+    "asset": "kenney-loungesofaottoman",
+    "label": "Ottoman",
+    "category": "Seating",
+    "kind": "sofa",
+    "size": [
+      0.88,
+      0.9
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-paneling",
+    "asset": "kenney-paneling",
+    "label": "Paneling",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.0,
+      0.06
+    ],
+    "height": 1.19
+  },
+  {
+    "id": "kenney-pillow",
+    "asset": "kenney-pillow",
+    "label": "Pillow",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.46,
+      0.18
+    ],
+    "height": 0.44
+  },
+  {
+    "id": "kenney-pillowblue",
+    "asset": "kenney-pillowblue",
+    "label": "Blue cushion",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.46,
+      0.13
+    ],
+    "height": 0.26
+  },
+  {
+    "id": "kenney-pillowbluelong",
+    "asset": "kenney-pillowbluelong",
+    "label": "Long blue cushion",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.03,
+      0.18
+    ],
+    "height": 0.44
+  },
+  {
+    "id": "kenney-pillowlong",
+    "asset": "kenney-pillowlong",
+    "label": "Long cushion",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.77,
+      0.18
+    ],
+    "height": 0.44
+  },
+  {
+    "id": "kenney-plantsmall1",
+    "asset": "kenney-plantsmall1",
+    "label": "Small plant 1",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.19,
+      0.19
+    ],
+    "height": 0.28
+  },
+  {
+    "id": "kenney-plantsmall2",
+    "asset": "kenney-plantsmall2",
+    "label": "Small plant 2",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.19,
+      0.19
+    ],
+    "height": 0.28
+  },
+  {
+    "id": "kenney-plantsmall3",
+    "asset": "kenney-plantsmall3",
+    "label": "Small plant 3",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.2,
+      0.17
+    ],
+    "height": 0.29
+  },
+  {
+    "id": "kenney-pottedplant",
+    "asset": "kenney-pottedplant",
+    "label": "Potted plant",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.42,
+      0.48
+    ],
+    "height": 1.31
+  },
+  {
+    "id": "kenney-radio",
+    "asset": "kenney-radio",
+    "label": "Radio",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.63,
+      0.2
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-rugdoormat",
+    "asset": "kenney-rugdoormat",
+    "label": "Doormat",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.86,
+      0.47
+    ],
+    "height": 0.02
+  },
+  {
+    "id": "kenney-rugrectangle",
+    "asset": "kenney-rugrectangle",
+    "label": "Rectangular rug",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      3.14,
+      1.84
+    ],
+    "height": 0.02
+  },
+  {
+    "id": "kenney-ruground",
+    "asset": "kenney-ruground",
+    "label": "Round rug",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.84,
+      1.84
+    ],
+    "height": 0.02
+  },
+  {
+    "id": "kenney-rugrounded",
+    "asset": "kenney-rugrounded",
+    "label": "Rounded rectangle rug",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      3.14,
+      1.84
+    ],
+    "height": 0.02
+  },
+  {
+    "id": "kenney-rugsquare",
+    "asset": "kenney-rugsquare",
+    "label": "Square rug",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.81,
+      1.84
+    ],
+    "height": 0.02
+  },
+  {
+    "id": "kenney-shower",
+    "asset": "kenney-shower",
+    "label": "Shower",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      1.0,
+      1.0
+    ],
+    "height": 2.1
+  },
+  {
+    "id": "kenney-showerround",
+    "asset": "kenney-showerround",
+    "label": "Rounded shower",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      1.0,
+      1.0
+    ],
+    "height": 2.1
+  },
+  {
+    "id": "kenney-sidetable",
+    "asset": "kenney-sidetable",
+    "label": "Side table",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.07,
+      0.44
+    ],
+    "height": 0.77
+  },
+  {
+    "id": "kenney-sidetabledrawers",
+    "asset": "kenney-sidetabledrawers",
+    "label": "Side table with drawers",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.07,
+      0.44
+    ],
+    "height": 0.77
+  },
+  {
+    "id": "kenney-speaker",
+    "asset": "kenney-speaker",
+    "label": "Speaker",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.3,
+      0.3
+    ],
+    "height": 1.27
+  },
+  {
+    "id": "kenney-speakersmall",
+    "asset": "kenney-speakersmall",
+    "label": "Small speaker",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.3,
+      0.27
+    ],
+    "height": 0.6
+  },
+  {
+    "id": "kenney-stairs",
+    "asset": "kenney-stairs",
+    "label": "Stairs",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      3.65,
+      1.58
+    ],
+    "height": 2.68
+  },
+  {
+    "id": "kenney-stairscorner",
+    "asset": "kenney-stairscorner",
+    "label": "Corner stairs",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      3.55,
+      2.85
+    ],
+    "height": 2.68
+  },
+  {
+    "id": "kenney-stairsopen",
+    "asset": "kenney-stairsopen",
+    "label": "Open stairs",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      3.65,
+      1.58
+    ],
+    "height": 2.68
+  },
+  {
+    "id": "kenney-stairsopensingle",
+    "asset": "kenney-stairsopensingle",
+    "label": "Single open stair",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      3.65,
+      1.58
+    ],
+    "height": 2.68
+  },
+  {
+    "id": "kenney-stoolbar",
+    "asset": "kenney-stoolbar",
+    "label": "Bar stool",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.53,
+      0.46
+    ],
+    "height": 0.87
+  },
+  {
+    "id": "kenney-stoolbarsquare",
+    "asset": "kenney-stoolbarsquare",
+    "label": "Square bar stool",
+    "category": "Chairs",
+    "kind": "chair",
+    "size": [
+      0.31,
+      0.3
+    ],
+    "height": 0.81
+  },
+  {
+    "id": "kenney-table",
+    "asset": "kenney-table",
+    "label": "Table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.62,
+      0.89
+    ],
+    "height": 0.76
+  },
+  {
+    "id": "kenney-tablecloth",
+    "asset": "kenney-tablecloth",
+    "label": "Dining table with cloth",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.62,
+      0.89
+    ],
+    "height": 0.76
+  },
+  {
+    "id": "kenney-tablecoffee",
+    "asset": "kenney-tablecoffee",
+    "label": "Coffee table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.32,
+      0.8
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-tablecoffeeglass",
+    "asset": "kenney-tablecoffeeglass",
+    "label": "Glass coffee table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.32,
+      0.8
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-tablecoffeeglasssquare",
+    "asset": "kenney-tablecoffeeglasssquare",
+    "label": "Square glass coffee table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      0.8,
+      0.8
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-tablecoffeesquare",
+    "asset": "kenney-tablecoffeesquare",
+    "label": "Square coffee table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      0.8,
+      0.8
+    ],
+    "height": 0.46
+  },
+  {
+    "id": "kenney-tablecross",
+    "asset": "kenney-tablecross",
+    "label": "Cross-leg table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.7,
+      0.89
+    ],
+    "height": 0.76
+  },
+  {
+    "id": "kenney-tablecrosscloth",
+    "asset": "kenney-tablecrosscloth",
+    "label": "Cross-leg table with cloth",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.7,
+      0.89
+    ],
+    "height": 0.76
+  },
+  {
+    "id": "kenney-tableglass",
+    "asset": "kenney-tableglass",
+    "label": "Glass table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.62,
+      0.89
+    ],
+    "height": 0.76
+  },
+  {
+    "id": "kenney-tableround",
+    "asset": "kenney-tableround",
+    "label": "Round table",
+    "category": "Tables",
+    "kind": "table",
+    "size": [
+      1.39,
+      1.6
+    ],
+    "height": 0.73
+  },
+  {
+    "id": "kenney-televisionantenna",
+    "asset": "kenney-televisionantenna",
+    "label": "Antenna television",
+    "category": "Television",
+    "kind": "tv",
+    "size": [
+      0.53,
+      0.16
+    ],
+    "height": 0.21
+  },
+  {
+    "id": "kenney-televisionmodern",
+    "asset": "kenney-televisionmodern",
+    "label": "Flat-screen television",
+    "category": "Television",
+    "kind": "tv",
+    "size": [
+      1.37,
+      0.26
+    ],
+    "height": 0.91
+  },
+  {
+    "id": "kenney-televisionvintage",
+    "asset": "kenney-televisionvintage",
+    "label": "Vintage television",
+    "category": "Television",
+    "kind": "tv",
+    "size": [
+      0.82,
+      0.54
+    ],
+    "height": 0.54
+  },
+  {
+    "id": "kenney-toaster",
+    "asset": "kenney-toaster",
+    "label": "Toaster",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.38,
+      0.2
+    ],
+    "height": 0.26
+  },
+  {
+    "id": "kenney-toilet",
+    "asset": "kenney-toilet",
+    "label": "Toilet",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.4,
+      0.68
+    ],
+    "height": 0.8
+  },
+  {
+    "id": "kenney-toiletsquare",
+    "asset": "kenney-toiletsquare",
+    "label": "Square toilet",
+    "category": "Bathroom",
+    "kind": "sink",
+    "size": [
+      0.43,
+      0.67
+    ],
+    "height": 0.78
+  },
+  {
+    "id": "kenney-trashcan",
+    "asset": "kenney-trashcan",
+    "label": "Waste bin",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      0.42,
+      0.47
+    ],
+    "height": 0.86
+  },
+  {
+    "id": "kenney-wall",
+    "asset": "kenney-wall",
+    "label": "Wall",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      2.0,
+      0.1
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-wallcorner",
+    "asset": "kenney-wallcorner",
+    "label": "Wall corner",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.1,
+      1.1
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-wallcornerrond",
+    "asset": "kenney-wallcornerrond",
+    "label": "Rounded wall corner",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.1,
+      1.1
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-walldoorway",
+    "asset": "kenney-walldoorway",
+    "label": "Wall with doorway",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      2.0,
+      0.18
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-walldoorwaywide",
+    "asset": "kenney-walldoorwaywide",
+    "label": "Wall with wide doorway",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      2.0,
+      0.18
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-wallhalf",
+    "asset": "kenney-wallhalf",
+    "label": "Half-height wall",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      1.0,
+      0.1
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-wallwindow",
+    "asset": "kenney-wallwindow",
+    "label": "Wall with window",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      2.0,
+      0.18
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-wallwindowslide",
+    "asset": "kenney-wallwindowslide",
+    "label": "Wall with sliding window",
+    "category": "Decor",
+    "kind": "cabinet",
+    "size": [
+      2.0,
+      0.18
+    ],
+    "height": 2.58
+  },
+  {
+    "id": "kenney-washer",
+    "asset": "kenney-washer",
+    "label": "Washer",
+    "category": "Laundry",
+    "kind": "washer",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 0.85
+  },
+  {
+    "id": "kenney-washerdryerstacked",
+    "asset": "kenney-washerdryerstacked",
+    "label": "Stacked washer and dryer",
+    "category": "Laundry",
+    "kind": "washer",
+    "size": [
+      0.6,
+      0.62
+    ],
+    "height": 1.75
+  }
+]

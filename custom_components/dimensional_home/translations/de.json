@@ -1,0 +1,12 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Füge Dimensional Home hinzu, um dein Haus in 2D und 3D zu zeichnen und auf deinen Dashboards anzuzeigen."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Dimensional Home ist bereits eingerichtet."
+    }
+  }
+}

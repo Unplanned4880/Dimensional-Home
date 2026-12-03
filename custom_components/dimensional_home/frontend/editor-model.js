@@ -1,0 +1,664 @@
+import { areaContains, surfaceLevel, validateAreaPolygon } from './area-data.js';
+import { validateReference } from './floor-reference.js';
+import { FURNITURE, validateModel } from './state-model.js';
+import { VERSION } from './version.js';
+
+export const layers = {
+  walls: 'Walls & openings',
+  furniture: 'Furniture',
+  devices: 'Devices',
+  areas: 'Areas',
+};
+export const layerFor = {
+  walls: 'walls',
+  rooms: 'walls',
+  openings: 'walls',
+  stairs: 'walls',
+  furniture: 'furniture',
+  markers: 'devices',
+  areas: 'areas',
+};
+export const startOf = (wall) => wall.from_ || wall.from;
+export const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const same = (a, b) => distance(a, b) < 0.0001;
+const id = (type) =>
+  type +
+  '-' +
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+export const rectangle = ([x, z, w, d]) => [
+  [x, z],
+  [x + w, z],
+  [x + w, z + d],
+  [x, z + d],
+];
+export const boxFor = (points) => {
+  const x = points.map((p) => p[0]),
+    z = points.map((p) => p[1]);
+  return [
+    Math.min(...x),
+    Math.min(...z),
+    Math.max(...x) - Math.min(...x),
+    Math.max(...z) - Math.min(...z),
+  ];
+};
+const round = (n) => Math.round(n * 1000) / 1000;
+
+export function nearestWall(floor, point) {
+  return floor.walls
+    .map((wall) => {
+      const [x, z] = startOf(wall),
+        length = distance([x, z], wall.to);
+      const dx = (wall.to[0] - x) / length,
+        dz = (wall.to[1] - z) / length;
+      const offset = Math.min(length, Math.max(0, (point[0] - x) * dx + (point[1] - z) * dz));
+      return { wall, offset, length, gap: distance(point, [x + offset * dx, z + offset * dz]) };
+    })
+    .sort((a, b) => a.gap - b.gap)[0];
+}
+
+export function openingPoint(floor, opening) {
+  const wall = floor.walls.find((w) => w.id === opening.wall);
+  const [x, z] = startOf(wall),
+    length = distance([x, z], wall.to);
+  const t = opening.offset / length;
+  return [x + (wall.to[0] - x) * t, z + (wall.to[1] - z) * t];
+}
+
+function freshFloor(name, elevation = 0) {
+  return {
+    id: id('floor'),
+    name,
+    elevation,
+    width: 10,
+    depth: 8,
+    footprint: rectangle([0, 0, 10, 8]),
+    rooms: [],
+    walls: [],
+    openings: [],
+    stairs: [],
+    furniture: [],
+    markers: [],
+    editor_generated: true,
+  };
+}
+
+export function blankModel() {
+  const floor = freshFloor('Ground floor');
+  return {
+    schema: 1,
+    version: VERSION,
+    id: id('house'),
+    name: 'New home',
+    default_floor: floor.id,
+    default_view: 'house',
+    floors: [floor],
+  };
+}
+
+export function readModel(value) {
+  const model = validateModel(structuredClone(value?.model ?? value));
+  if (model.floors.length > 32) throw Error('A project can have up to 32 floors.');
+  for (const f of model.floors) {
+    validateReference(f.reference_image);
+    if (
+      f.roof &&
+      (!Array.isArray(f.roof.center) ||
+        f.roof.center.length !== 2 ||
+        !f.roof.center.every(Number.isFinite) ||
+        !['width', 'depth', 'north_height', 'slope'].every((key) => Number.isFinite(f.roof[key])) ||
+        f.roof.width < 0.25 ||
+        f.roof.depth < 0.25)
+    )
+      throw Error('Invalid roof geometry.');
+    if (
+      f.id === 'house' ||
+      typeof f.name !== 'string' ||
+      !Number.isFinite(f.elevation) ||
+      !Array.isArray(f.footprint) ||
+      f.footprint.length < 3 ||
+      !f.footprint.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))
+    ) {
+      throw Error('A floor needs a valid footprint and elevation.');
+    }
+  }
+  return model;
+}
+
+function updateFootprint(floor) {
+  if (!floor.editor_generated) return;
+  const points = [
+    ...floor.walls.flatMap((w) => [startOf(w), w.to]),
+    ...floor.rooms.flatMap((r) => r.polygon || rectangle(r.rect)),
+  ];
+  if (!points.length) return;
+  const [x, z, w, d] = boxFor(points);
+  floor.width = Math.max(1, w);
+  floor.depth = Math.max(1, d);
+  const polygon = floor.rooms.length === 1 ? floor.rooms[0].polygon : null;
+  floor.footprint =
+    polygon && points.every((point) => areaContains({ polygon }, point))
+      ? polygon.map((point) => [...point])
+      : rectangle([x, z, floor.width, floor.depth]);
+}
+
+export function addFloor(model) {
+  if (model.floors.length >= 32) throw Error('A project can have up to 32 floors.');
+  const next = freshFloor(
+    'Floor ' + (model.floors.length + 1),
+    Math.max(...model.floors.map((f) => f.elevation)) + 3,
+  );
+  model.floors.push(next);
+  return next;
+}
+
+export function addWall(floor, a, b, glass = false) {
+  const length = distance(a, b);
+  if (length < 0.1) throw Error('The wall is too short.');
+  // Leave existing collinear segments and their openings intact.
+  const direction = b.map((v, i) => (v - a[i]) / length);
+  const scalar = (p) => (p[0] - a[0]) * direction[0] + (p[1] - a[1]) * direction[1];
+  const side = (p) => (p[0] - a[0]) * direction[1] - (p[1] - a[1]) * direction[0];
+  const intervals = floor.walls
+    .filter((w) => Math.abs(side(startOf(w))) < 0.0011 && Math.abs(side(w.to)) < 0.0011)
+    .map((w) => [scalar(startOf(w)), scalar(w.to)].sort((x, y) => x - y))
+    .filter(([low, high]) => high > 0 && low < length)
+    .map(([low, high]) => [Math.max(0, low), Math.min(length, high)])
+    .sort((x, y) => x[0] - y[0]);
+  const at = (offset) => a.map((v, i) => round(v + offset * direction[i]));
+  let cursor = 0,
+    last;
+  for (const [low, high] of [...intervals, [length, length]]) {
+    if (low - cursor >= 0.1) {
+      last = {
+        id: id('wall'),
+        from_: at(cursor),
+        to: at(low),
+        height: 1.15,
+        thickness: glass ? 0.08 : 0.14,
+        ...(glass ? { glass_partition: true } : {}),
+      };
+      floor.walls.push(last);
+    }
+    cursor = Math.max(cursor, high);
+  }
+  updateFootprint(floor);
+  return last;
+}
+
+export function addRoom(floor, a, b) {
+  const rect = boxFor([a, b]);
+  if (Math.min(...rect.slice(2)) < 0.5) throw Error('A room must be at least 0.5 m wide and deep.');
+  return buildRoom(floor, rectangle(rect), rect);
+}
+
+export function addPolygonRoom(floor, corners) {
+  validateAreaPolygon(corners);
+  const rect = boxFor(corners);
+  if (Math.min(...rect.slice(2)) < 0.5) throw Error('A room must be at least 0.5 m wide and deep.');
+  return buildRoom(floor, corners, rect, true);
+}
+
+function buildRoom(floor, corners, rect, freeform = false) {
+  const room = {
+    id: id('room'),
+    name: 'Room ' + (floor.rooms.length + 1),
+    rect,
+    material: 'wood',
+    editor_generated: true,
+  };
+  if (freeform) room.polygon = corners.map((point) => [...point]);
+  floor.rooms.push(room);
+  for (let i = 0; i < corners.length; i++)
+    addWall(floor, corners[i], corners[(i + 1) % corners.length]);
+  return room;
+}
+
+const along = (start, end, t) =>
+  start.map((coordinate, i) => coordinate + (end[i] - coordinate) * t);
+
+function segmentRatio(point, start, end) {
+  const length = distance(start, end);
+  if (length < 0.0001) return null;
+  const t =
+    ((point[0] - start[0]) * (end[0] - start[0]) + (point[1] - start[1]) * (end[1] - start[1])) /
+    length ** 2;
+  return t >= -1e-7 && t <= 1 + 1e-7 && distance(point, along(start, end, t)) < 0.0011
+    ? Math.max(0, Math.min(1, t))
+    : null;
+}
+
+function roomOutline(room) {
+  return room.polygon || rectangle(room.rect);
+}
+
+function boundarySpans(start, end, polygon) {
+  const length = distance(start, end);
+  const unit = end.map((n, i) => (n - start[i]) / length);
+  const offset = ([x, z]) => (x - start[0]) * unit[0] + (z - start[1]) * unit[1];
+  const gap = ([x, z]) => Math.abs((x - start[0]) * unit[1] - (z - start[1]) * unit[0]);
+  const spans = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+    if (gap(a) >= 0.0011 || gap(b) >= 0.0011) continue;
+    const [first, last] = [offset(a), offset(b)].sort((x, y) => x - y);
+    const low = Math.max(0, first), high = Math.min(length, last);
+    if (high - low > 0.0011) spans.push([low, high]);
+  }
+  const joined = [];
+  for (const [low, high] of spans.sort((a, b) => a[0] - b[0])) {
+    const last = joined.at(-1);
+    if (last && low - last[1] < 0.0011) last[1] = Math.max(last[1], high);
+    else joined.push([low, high]);
+  }
+  return joined;
+}
+
+function matchesBoundary(start, end, polygon) {
+  const spans = boundarySpans(start, end, polygon);
+  return spans.length === 1 && spans[0][0] < 0.0011 &&
+    distance(start, end) - spans[0][1] < 0.0011;
+}
+
+function roomContainsWall(start, end, polygon) {
+  const side = (a, b, p) =>
+    (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const across = (a, b, p, q) => side(a, b, p) * side(a, b, q) < -1e-9;
+  if (![start, along(start, end, 0.5), end].every((point) => areaContains({ polygon }, point)))
+    return false;
+  return polygon.every((a, i) => {
+    const b = polygon[(i + 1) % polygon.length];
+    return !across(a, b, start, end) || !across(start, end, a, b);
+  });
+}
+
+export function moveRoom(floor, room, delta) {
+  if (delta.every((n) => Math.abs(n) < 1e-9)) return;
+  const polygon = roomOutline(room);
+  const neighbors = floor.rooms.filter((item) => item !== room).map(roomOutline);
+  const translated = (point) => point.map((n, i) => {
+    const coordinate = n + delta[i];
+    if (!Number.isFinite(coordinate) || Math.abs(coordinate) > 500)
+      throw Error('The room is outside the allowed coordinates.');
+    return coordinate;
+  });
+  const ownsPoint = (item, point) => item.room
+    ? item.room === room.id
+    : areaContains({ polygon }, point) &&
+      !neighbors.some((other) => areaContains({ polygon: other }, point));
+  const newOutline = polygon.map(translated);
+  const newRect = [...translated(room.rect.slice(0, 2)), ...room.rect.slice(2)];
+  const linkedOpenings = new Map();
+  for (const opening of floor.openings) {
+    if (!linkedOpenings.has(opening.wall)) linkedOpenings.set(opening.wall, []);
+    linkedOpenings.get(opening.wall).push(opening);
+  }
+  const stationary = [], moving = [];
+  for (const wall of floor.walls) {
+    const start = startOf(wall), end = wall.to, length = distance(start, end);
+    const spans = boundarySpans(start, end, polygon);
+    const contained = roomContainsWall(start, end, polygon);
+    if (!contained && !spans.length) {
+      stationary.push(wall);
+      continue;
+    }
+    const shared = neighbors.some((other) => boundarySpans(start, end, other).length > 0 ||
+      roomContainsWall(start, end, other));
+    const key = wall.from_ ? 'from_' : 'from';
+    const openings = linkedOpenings.get(wall.id) || [];
+    if (!shared && contained) {
+      moving.push({ wall: { ...wall, [key]: translated(start), to: translated(end) }, openings });
+      continue;
+    }
+    stationary.push(wall);
+    // Keep the original axis and unassigned openings on a stationary shared wall.
+    for (const [low, high] of spans) {
+      if (high - low < 0.05) continue;
+      const copy = {
+        ...wall,
+        id: id('wall'),
+        [key]: translated(along(start, end, low / length)),
+        to: translated(along(start, end, high / length)),
+      };
+      const ownOpenings = openings.filter((opening) => opening.room === room.id &&
+        opening.offset - opening.width / 2 >= low - 0.0011 &&
+        opening.offset + opening.width / 2 <= high + 0.0011);
+      moving.push({ wall: copy, openings: ownOpenings, offset: low, sourceId: wall.id });
+    }
+  }
+  const exterior = floor.exterior_walls && new Set(floor.exterior_walls);
+  const updates = new Map();
+  for (const entry of moving) {
+    const { wall, openings, offset = 0, sourceId } = entry;
+    // Rooms can meet at the same wall. Reuse equivalent geometry when doing so preserves
+    // opening placement and the direction needed for door swings and blind offsets.
+    const existing = stationary.find((other) => {
+      if (openings.length && !same(startOf(wall), startOf(other))) return false;
+      const matching = (same(startOf(wall), startOf(other)) && same(wall.to, other.to)) ||
+        (same(startOf(wall), other.to) && same(wall.to, startOf(other)));
+      if (!matching) return false;
+      const props = ['height', 'thickness', 'glass_partition', 'color', 'continuous_finish', 'name'];
+      if (props.some((key) => wall[key] !== other[key])) return false;
+      return !openings.length || !linkedOpenings.get(other.id)?.length;
+    });
+    const wallId = existing?.id || wall.id;
+    if (!existing) stationary.push(wall);
+    if (exterior?.has(sourceId || wall.id)) exterior.add(wallId);
+    if (existing) exterior?.delete(wall.id);
+    for (const opening of openings) {
+      if (opening.wall === wallId && !offset) continue;
+      updates.set(opening, { wall: wallId, offset: opening.offset - offset });
+    }
+    if (openings.length) linkedOpenings.set(wallId, openings);
+  }
+
+  const items = [...floor.furniture, ...floor.markers]
+    .filter((item) => ownsPoint(item, item.position))
+    .map((item) => [item, { position: translated(item.position) }]);
+  for (const stair of floor.stairs) {
+    const [x, z, width, depth] = stair.rect;
+    if (stair.exterior && stair.room !== room.id) continue;
+    if (!ownsPoint(stair, [x + width / 2, z + depth / 2])) continue;
+    const rect = [...translated([x, z]), width, depth];
+    const dimensions = Number.isFinite(stair.enclosed_max_x)
+      ? { rect, enclosed_max_x: stair.enclosed_max_x + delta[0] }
+      : { rect };
+    items.push([stair, dimensions]);
+  }
+  const followsRoom = !floor.editor_generated && !neighbors.length &&
+    floor.footprint.every((a, i, points) => matchesBoundary(a, points[(i + 1) % points.length], polygon)) &&
+    polygon.every((a, i) => matchesBoundary(a, polygon[(i + 1) % polygon.length], floor.footprint));
+  const remaining = new Map(stationary.map((wall) => [wall.id, wall]));
+  const walls = [
+    ...floor.walls.map((wall) => {
+      const next = remaining.get(wall.id);
+      remaining.delete(wall.id);
+      return next;
+    }).filter(Boolean),
+    ...remaining.values(),
+  ];
+  const newRoom = { ...room, rect: newRect, ...(room.polygon ? { polygon: newOutline } : {}) };
+  const nextFloor = {
+    ...floor,
+    footprint: followsRoom ? floor.footprint.map(translated) : floor.footprint,
+    rooms: floor.rooms.map((other) => other === room ? newRoom : other),
+    walls,
+  };
+  updateFootprint(nextFloor);
+  if (nextFloor.width > 200 || nextFloor.depth > 200 ||
+    nextFloor.footprint.some((point) => point.some((n) => Math.abs(n) > 500)))
+    throw Error('The room move would put the floor outside the allowed dimensions.');
+
+  Object.assign(room, newRoom);
+  const { footprint, width, depth } = nextFloor;
+  Object.assign(floor, { footprint, width, depth, walls });
+  if (exterior) floor.exterior_walls = [...exterior];
+  for (const [opening, values] of updates) Object.assign(opening, values);
+  for (const [item, values] of items) Object.assign(item, values);
+}
+
+export function wallDimensions(wall) {
+  const start = startOf(wall),
+    dx = wall.to[0] - start[0],
+    dz = wall.to[1] - start[1];
+  return { length: Math.hypot(dx, dz), angle: (Math.atan2(dz, dx) * 180) / Math.PI };
+}
+
+export function setWallDimensions(floor, wall, length, angle) {
+  if (!Number.isFinite(length) || length < 0.1 || length > 200)
+    throw Error('Enter a wall length between 0.1 and 200 m.');
+  if (!Number.isFinite(angle) || Math.abs(angle) > 360)
+    throw Error('Enter an angle between −360° and 360°.');
+  const [x, z] = startOf(wall),
+    radians = (angle * Math.PI) / 180;
+  setWallPoint(floor, wall, 'to', [
+    round(x + length * Math.cos(radians)),
+    round(z + length * Math.sin(radians)),
+  ]);
+}
+
+export function setWallPoint(floor, wall, key, point) {
+  if (point.some((n) => !Number.isFinite(n) || Math.abs(n) > 500))
+    throw Error('Invalid wall coordinates.');
+  const start = startOf(wall),
+    end = wall.to;
+  const nextStart = key === 'to' ? start : point,
+    nextEnd = key === 'to' ? point : end;
+  const moved = (p) => {
+    const ratio = segmentRatio(p, start, end);
+    return ratio === null ? p : along(nextStart, nextEnd, ratio).map(round);
+  };
+  for (const adjacent of floor.walls) {
+    const oldStart = startOf(adjacent),
+      oldEnd = adjacent.to;
+    const newStart = moved(oldStart),
+      newEnd = moved(oldEnd);
+    if (same(oldStart, newStart) && same(oldEnd, newEnd)) continue;
+    const oldLength = distance(oldStart, oldEnd),
+      newLength = distance(newStart, newEnd);
+    if (newLength < 0.05) throw Error('The wall is too short.');
+    adjacent[adjacent.from_ ? 'from_' : 'from'] = newStart;
+    adjacent.to = newEnd;
+    for (const opening of floor.openings.filter((item) => item.wall === adjacent.id)) {
+      if (opening.width > newLength + 0.002) throw Error('The wall is too short for this opening.');
+      opening.offset = round(
+        Math.max(
+          opening.width / 2,
+          Math.min(newLength - opening.width / 2, (opening.offset * newLength) / oldLength),
+        ),
+      );
+    }
+  }
+  for (const room of floor.rooms.filter((item) => item.editor_generated)) {
+    const before = room.polygon || rectangle(room.rect),
+      polygon = before.map(moved);
+    if (polygon.every((p, i) => same(p, before[i]))) continue;
+    validateAreaPolygon(polygon);
+    room.rect = boxFor(polygon);
+    if (room.polygon || !polygon.every((p, i) => same(p, rectangle(room.rect)[i])))
+      room.polygon = polygon;
+  }
+  updateFootprint(floor);
+}
+
+export function splitWall(floor, wall, offset) {
+  const { length } = wallDimensions(wall);
+  if (!Number.isFinite(offset) || offset < 0.1 || length - offset < 0.1)
+    throw Error('Leave at least 0.1 m of wall on both sides.');
+  const openings = floor.openings.filter((item) => item.wall === wall.id);
+  if (
+    openings.some(
+      (item) =>
+        offset > item.offset - item.width / 2 + 0.002 &&
+        offset < item.offset + item.width / 2 - 0.002,
+    )
+  )
+    throw Error('Choose a split point outside doors and windows.');
+  const start = startOf(wall),
+    end = wall.to,
+    point = along(start, end, offset / length).map(round);
+  const second = { ...structuredClone(wall), id: id('wall'), to: [...end] };
+  second[second.from_ ? 'from_' : 'from'] = point;
+  wall.to = point;
+  floor.walls.splice(floor.walls.indexOf(wall) + 1, 0, second);
+  for (const opening of openings.filter((item) => item.offset > offset)) {
+    opening.wall = second.id;
+    opening.offset = round(opening.offset - offset);
+  }
+  if (floor.exterior_walls?.includes(wall.id)) floor.exterior_walls.push(second.id);
+  for (const room of floor.rooms.filter((item) => item.editor_generated)) {
+    const polygon = room.polygon || rectangle(room.rect);
+    const edge = polygon.findIndex((a, i) => {
+      const b = polygon[(i + 1) % polygon.length];
+      if (
+        segmentRatio(a, start, end) === null &&
+        segmentRatio(b, start, end) === null &&
+        segmentRatio(start, a, b) === null &&
+        segmentRatio(end, a, b) === null
+      )
+        return false;
+      const ratio = segmentRatio(point, a, b);
+      return ratio !== null && ratio > 1e-6 && ratio < 1 - 1e-6;
+    });
+    if (edge >= 0)
+      room.polygon = [...polygon.slice(0, edge + 1), [...point], ...polygon.slice(edge + 1)];
+  }
+  updateFootprint(floor);
+  return second;
+}
+
+export function saveWallOpening(floor, wall, values, openingId) {
+  const existing = floor.openings.find((item) => item.id === openingId && item.wall === wall.id);
+  const kind = existing?.kind || values.kind;
+  if (!['door', 'window', 'sliding', 'garage'].includes(kind))
+    throw Error('Choose an opening type.');
+  const { offset, width, height } = values,
+    sill = kind === 'window' ? values.sill : 0;
+  if (
+    ![offset, width, height, sill].every(Number.isFinite) ||
+    width <= 0.12 ||
+    width > 30 ||
+    height < 0.15 ||
+    height > 6 ||
+    sill < 0 ||
+    sill > 6
+  )
+    throw Error('Enter valid opening dimensions.');
+  const length = wallDimensions(wall).length;
+  if (offset - width / 2 < -0.001 || offset + width / 2 > length + 0.001)
+    throw Error('The opening must fit inside the wall.');
+  const item = existing || { id: id('opening'), wall: wall.id, kind };
+  Object.assign(item, { offset, width, height, sill });
+  if (!existing) floor.openings.push(item);
+  return item;
+}
+
+export function placeOpening(floor, point, kind, opening) {
+  const hit = nearestWall(floor, point);
+  if (!hit || hit.gap > 1) throw Error('Choose a point along a wall.');
+  const item = opening || {
+    id: id('opening'),
+    kind,
+    width: kind === 'sliding' ? 2.25 : kind === 'window' ? 1.1 : 0.9,
+    height: kind === 'window' ? 1.1 : 2.05,
+    sill: kind === 'window' ? 0.85 : 0,
+  };
+  if (hit.length < item.width) throw Error('The wall is too short for this opening.');
+  item.wall = hit.wall.id;
+  item.offset = round(Math.max(item.width / 2, Math.min(hit.length - item.width / 2, hit.offset)));
+  if (!opening) floor.openings.push(item);
+  return item;
+}
+
+export function placeItem(floor, point, tool, selection) {
+  if (['window', 'door', 'sliding'].includes(tool))
+    return ['openings', placeOpening(floor, point, tool)];
+  if (tool === 'stair') {
+    const next = {
+      id: id('stair'),
+      rect: [point[0] - 1, point[1] - 1.5, 2, 3],
+      rise: 3,
+      rotation: 0,
+    };
+    floor.stairs.push(next);
+    return ['stairs', next];
+  }
+  if (tool === 'furniture') {
+    const { kind, asset, label, size, height } = selection || { kind: 'chair' };
+    const item = {
+      id: id('furniture'),
+      kind,
+      position: point,
+      size: size || FURNITURE[kind].slice(1),
+      rotation: 0,
+    };
+    if (asset) Object.assign(item, { asset, name: label, height });
+    setSurface(floor, item);
+    floor.furniture.push(item);
+    return ['furniture', item];
+  }
+  if (tool === 'device') {
+    if (!selection) throw Error('Choose a Home Assistant entity first.');
+    const domain = selection.split('.')[0];
+    const item = {
+      id: id('device'),
+      kind:
+        {
+          light: 'light',
+          climate: 'climate',
+          cover: 'cover',
+          binary_sensor: 'contact',
+          media_player: 'media',
+        }[domain] || 'switch',
+      entity: selection,
+      position: point,
+    };
+    assignRoom(floor, item);
+    setSurface(floor, item);
+    floor.markers.push(item);
+    return ['markers', item];
+  }
+  throw Error('Unknown tool.');
+}
+
+export function setSurface(floor, item) {
+  const height = surfaceLevel(floor, item.position);
+  if (Number.isFinite(height)) item.base_height = height;
+  else delete item.base_height;
+}
+
+function assignRoom(floor, item) {
+  const room = floor.rooms.find((candidate) =>
+    areaContains({ polygon: candidate.polygon || rectangle(candidate.rect) }, item.position),
+  );
+  if (room) item.room = room.id;
+  else if (item.room) delete item.room;
+}
+
+export function moveItem(floor, collection, item, point) {
+  if (collection === 'openings') placeOpening(floor, point, item.kind, item);
+  else if (collection === 'stairs') {
+    item.rect[0] = point[0] - item.rect[2] / 2;
+    item.rect[1] = point[1] - item.rect[3] / 2;
+  } else {
+    item.position = point;
+    setSurface(floor, item);
+    if (collection === 'markers') assignRoom(floor, item);
+  }
+}
+
+export class EditorSession {
+  constructor(model) {
+    this.model = readModel(model);
+    this.base = this.model;
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+  get dirty() {
+    return this.model !== this.base;
+  }
+  change(edit) {
+    const draft = structuredClone(this.model);
+    const result = edit(draft);
+    draft.version = VERSION;
+    validateModel(draft);
+    this.undoStack.push(this.model);
+    if (this.undoStack.length > 60) this.undoStack.shift();
+    this.redoStack = [];
+    this.model = draft;
+    return result;
+  }
+  undo() {
+    if (this.undoStack.length) {
+      this.redoStack.push(this.model);
+      this.model = this.undoStack.pop();
+    }
+  }
+  redo() {
+    if (this.redoStack.length) {
+      this.undoStack.push(this.model);
+      this.model = this.redoStack.pop();
+    }
+  }
+}

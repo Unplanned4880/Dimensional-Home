@@ -1,0 +1,601 @@
+const KEY = 'dimensional-home-language';
+let sessionLanguage;
+const DE = new Map(
+  `Language|Sprache
+Follow editor language|Sprache des Editors verwenden
+Projects|Projekte
+Saved projects|Gespeicherte Projekte
+Project & floors|Projekt und Etagen
+Project name|Projektname
+Layers|Ebenen
+Walls & openings|Wände und Öffnungen
+Floor|Etage
+Name|Name
+Elevation (m)|Höhe (m)
++ Add floor|+ Etage hinzufügen
+Area shape|Bereichsform
+Rectangle|Rechteck
+Polygon|Polygon
+Wall type|Wandtyp
+Solid|Massiv
+Glass|Glas
+View|Ansicht
+Floor plan · m|Grundriss · m
+3D · Floor|3D · Etage
+Properties|Eigenschaften
+Grid|Raster
+Snap interval|Rasterabstand
+Project history|Projektverlauf
+Loading home…|Haus wird geladen…
+Dashboard preview|Dashboard-Vorschau
+Live states · Device controls are disabled in preview|Live-Status · Gerätebedienung in der Vorschau deaktiviert
+Furniture catalog|Möbelkatalog
+Category|Kategorie
+All categories|Alle Kategorien
+Fixture model|Leuchtenmodell
+Choose an entity and click where to place it.|Wähle eine Entität und klicke auf die gewünschte Position.
+Click the floor plan or the 3D view to place the model.|Klicke zum Platzieren in den Grundriss oder in die 3D-Ansicht.
+Roof|Dach
+Drag a corner to reshape this area. Drag the area to move it.|Ziehe eine Ecke, um den Bereich zu ändern. Ziehe den Bereich zum Verschieben.
+Corner coordinates|Eckkoordinaten
+Select|Auswählen
+Pan|Verschieben
+Wall|Wand
+Room|Raum
+Door|Tür
+Window|Fenster
+Sliding door|Schiebetür
+Stairs|Treppe
+Measure|Messen
+Draw roof|Dach zeichnen
+Furniture|Möbel
+Device|Gerät
+Weather forecast|Wettervorhersage
+Rain contact|Regensensor
+Wind speed|Windgeschwindigkeit
+Wind direction|Windrichtung
+Temperature|Temperatur
+Humidity|Luftfeuchtigkeit
+Light fixture|Leuchte
+Weather station|Wetterstation
+Indoor area|Innenbereich
+Outdoor area|Außenbereich
+Area|Bereich
+Areas|Bereiche
+Opening|Öffnung
+Wood|Holz
+Tile|Fliesen
+Stone|Stein
+Concrete|Beton
+Matte|Matt
+Fabric|Stoff
+Metal|Metall
+Built-in|Integriert
+Pan mode.|Verschiebemodus.
+Home Assistant menu|Home Assistant-Menü
+New project|Neues Projekt
+Import|Importieren
+Export|Exportieren
+Undo|Rückgängig
+Redo|Wiederholen
+Preview|Vorschau
+Save project|Projekt speichern
+Editing tools|Bearbeitungswerkzeuge
+View controls|Ansichtswerkzeuge
+Finish polygon|Polygon abschließen
+Outdoor editing|Außenbereich bearbeiten
+Split|Geteilt
+Fit|Einpassen
+Reload saved project|Gespeichertes Projekt neu laden
+Restore previous save|Vorherigen Stand wiederherstellen
+Repair geometry…|Geometrie reparieren…
+Close|Schließen
+Search furniture|Möbel suchen
+Furniture category|Möbelkategorie
+Import project|Projekt importieren
+Project JSON|Projekt-JSON
+Repair JSON|Reparatur-JSON
+Replace the open project|Geöffnetes Projekt ersetzen
+Previous revision restored.|Vorheriger Stand wiederhergestellt.
+Saved home loaded.|Gespeichertes Haus geladen.
+Draw a room or import your home.|Zeichne einen Raum oder importiere dein Haus.
+Click two points to measure the distance.|Klicke auf zwei Punkte, um den Abstand zu messen.
+Select an object or drag an area outline.|Wähle ein Objekt oder ziehe den Umriss eines Bereichs.
+Drag a room or area to move it in the floor plan.|Ziehe einen Raum oder Bereich, um ihn im Grundriss zu verschieben.
+The room is outside the allowed coordinates.|Der Raum liegt außerhalb der zulässigen Koordinaten.
+The room move would put the floor outside the allowed dimensions.|Durch das Verschieben würde das Geschoss die zulässigen Abmessungen überschreiten.
+Drag the floor plan to pan.|Ziehe den Grundriss zum Verschieben.
+Click the corners, then click the first corner or Finish polygon.|Klicke auf die Ecken und dann erneut auf die erste Ecke oder auf „Polygon abschließen“.
+Pick two points on the floor plan.|Wähle zwei Punkte im Grundriss.
+Choose an entity, then click where to place it.|Wähle eine Entität und klicke zum Platzieren.
+Click a position on the floor plan or in 3D.|Klicke auf eine Position im Grundriss oder in 3D.
+Polygon area created.|Polygonbereich erstellt.
+Home Assistant area link removed from this plan.|Die Verknüpfung zum Home Assistant-Bereich wurde entfernt.
+Name the area before creating it in Home Assistant.|Gib dem Bereich einen Namen, bevor du ihn in Home Assistant anlegst.
+Discard the unsaved draft?|Ungespeicherten Entwurf verwerfen?
+Draft and entity links exported.|Entwurf und Entitätsverknüpfungen exportiert.
+Furniture duplicated.|Möbelstück dupliziert.
+Remove the openings on this wall first.|Entferne zuerst die Öffnungen in dieser Wand.
+Repair current project|Aktuelles Projekt reparieren
+Import a project or repair file|Projekt- oder Reparaturdatei importieren
+Choose the repair JSON made for this house. Review the draft before applying.|Wähle die Reparaturdatei für dieses Haus. Prüfe den Entwurf vor dem Speichern.
+Choose a valid JSON house export or geometry repair file.|Wähle einen gültigen JSON-Export oder eine Geometrie-Reparaturdatei.
+The JSON file is larger than 2 MB.|Die JSON-Datei ist größer als 2 MB.
+Invalid dimension.|Ungültiges Maß.
+Invalid roof dimensions.|Ungültige Dachmaße.
+Invalid roof size.|Ungültige Dachgröße.
+Invalid room dimension.|Ungültiges Raummaß.
+Stairs must be at least 0.5 m wide and deep.|Treppen müssen mindestens 0,5 m breit und tief sein.
+Pick the second measurement point.|Wähle den zweiten Messpunkt.
+Choose the end point.|Wähle den Endpunkt.
+Pick the opposite corner of the roof.|Wähle die gegenüberliegende Dachecke.
+Pick the second point.|Wähle den zweiten Punkt.
+Area created.|Bereich erstellt.
+Room created.|Raum erstellt.
+Wall added.|Wand hinzugefügt.
+The layer is hidden or locked.|Die Ebene ist ausgeblendet oder gesperrt.
+Select a Home Assistant light.|Wähle eine Leuchte aus Home Assistant.
+Add…|Hinzufügen…
+Structure|Bau
+Contents|Einrichtung
+Exterior|Außenbereich
+Unsaved project|Ungespeichertes Projekt
+Unsaved changes|Ungespeicherte Änderungen
+Search name or entity ID|Name oder Entitäts-ID suchen
+Home Assistant entity|Home Assistant-Entität
+Clear link|Verknüpfung entfernen
+No matching entities|Keine passenden Entitäten
+Type|Typ
+Flat|Flachdach
+Shed|Pultdach
+Gable|Satteldach
+Width (m)|Breite (m)
+Depth (m)|Tiefe (m)
+Center X (m)|Mitte X (m)
+Center Z (m)|Mitte Z (m)
+Eave height (m)|Traufhöhe (m)
+Base height (m)|Basishöhe (m)
+Pitch (%)|Neigung (%)
+Overhang (m)|Überstand (m)
+Roof color|Dachfarbe
+Redraw footprint|Umriss neu zeichnen
+Draw footprint|Umriss zeichnen
+Remove roof|Dach entfernen
+Add roof|Dach hinzufügen
+End X|Ende X
+End Z|Ende Z
+Height (m)|Höhe (m)
+Level (m)|Niveau (m)
+End level (m)|Endniveau (m)
+Bottom (m)|Unterkante (m)
+Top (m)|Oberkante (m)
+End top (m)|Oberkante am Ende (m)
+Collectors|Kollektoren
+Panel length (m)|Modullänge (m)
+Height offset (m)|Höhenversatz (m)
+Length (m)|Länge (m)
+Tilt (°)|Neigung (°)
+Rotation (°)|Drehung (°)
+Rotation °|Drehung °
+Mount offset (m)|Montageversatz (m)
+Mount|Montage
+Surface|Oberfläche
+Power or temperature sensor|Leistungs- oder Temperatursensor
+Solar collector bank|Solarthermie-Kollektoren
+Delete|Löschen
+Home Assistant area|Home Assistant-Bereich
+Create HA area|HA-Bereich erstellen
+Unlink HA area|HA-Bereich trennen
+Start X|Start X
+Start Z|Start Z
+Cutaway height|Schnitthöhe
+Thickness|Dicke
+Wall color|Wandfarbe
+Width|Breite
+Depth|Tiefe
+Flooring|Bodenbelag
+Floor color|Bodenfarbe
+Distance from wall start|Abstand vom Wandanfang
+Height|Höhe
+Sill height|Brüstungshöhe
+Door or window contact|Tür- oder Fensterkontakt
+Blind|Rollladen
+Rise|Steighöhe
+Color|Farbe
+Finish|Oberfläche
+Linked entity|Verknüpfte Entität
+Station height (m)|Stationshöhe (m)
+Mounting height|Montagehöhe
+Duplicate|Duplizieren
+Tree|Baum
+Shrub|Strauch
+Fence|Zaun
+Railing|Geländer
+Retaining wall|Stützmauer
+Solar thermal|Solarthermie
+Photovoltaic panel|Photovoltaikmodul
+Pendant lamp|Pendelleuchte
+Ceiling light|Deckenleuchte
+Floor lamp|Stehleuchte
+Light source only|Nur Lichtquelle
+At a glance|Im Blick
+Find a device|Gerät suchen
+House check|Hauscheck
+Events|Ereignisse
+Your interactive house view|Deine interaktive Hausansicht
+Model & bindings|Modell und Verknüpfungen
+Your home|Dein Haus
+Your house|Dein Haus
+Home|Haus
+House|Haus
+Drag to orbit · Scroll to zoom|Ziehen zum Drehen · Scrollen zum Zoomen
+Loading house model…|Hausmodell wird geladen…
+Reset view|Ansicht zurücksetzen
+Top view|Draufsicht
+Toggle room labels|Raumnamen ein- oder ausblenden
+Room names|Raumnamen
+Area navigation|Bereichsnavigation
+Select a floor to look inside|Wähle eine Etage für die Detailansicht
+Lights|Lichter
+Contacts|Kontakte
+Blinds|Rollläden
+Covers|Abdeckungen
+Cover position|Position der Abdeckung
+Devices|Geräte
+Open while heating|Offen während des Heizens
+Recent events|Letzte Ereignisse
+No rooms are heating with an open contact.|Kein Raum heizt bei offenem Fenster oder offener Tür.
+No timestamped events yet.|Noch keine Ereignisse mit Zeitstempel.
+All floors · Select a device to locate it|Alle Etagen · Wähle ein Gerät, um es zu finden
+Open doors and windows|Offene Türen und Fenster
+Lights on|Lichter an
+Active heating|Aktive Heizung
+Ventilation and heating|Lüften und Heizen
+No matching linked devices.|Keine passenden verknüpften Geräte.
+No open contacts reported.|Keine offenen Kontakte gemeldet.
+No lights are on.|Alle Lichter sind aus.
+No active heating reported.|Keine aktive Heizung gemeldet.
+Search linked devices|Verknüpfte Geräte suchen
+Name, room, or entity ID|Name, Raum oder Entitäts-ID
+Demo · Sample data|Demo · Beispieldaten
+Connected to Home Assistant|Mit Home Assistant verbunden
+Disconnected|Getrennt
+Heating state unknown|Heizstatus unbekannt
+Heating idle|Heizung ruht
+Alarm disarmed|Alarm unscharf
+Alarm armed · Home|Alarm scharf · Anwesend
+Alarm armed · Away|Alarm scharf · Abwesend
+Alarm armed · Night|Alarm scharf · Nacht
+Alarm armed · Vacation|Alarm scharf · Urlaub
+Alarm armed|Alarm scharf
+Alarm triggered|Alarm ausgelöst
+Alarm pending|Alarm wartet
+Arming alarm|Alarm wird scharfgeschaltet
+Disarming alarm|Alarm wird unscharfgeschaltet
+Alarm unavailable|Alarm nicht verfügbar
+Alarm unknown|Alarmstatus unbekannt
+Alarm system|Alarmanlage
+Rain|Regen
+Rain unknown|Regenstatus unbekannt
+Dry|Trocken
+Wind|Wind
+Time|Uhrzeit
+Daylight|Tageslicht
+Day|Tag
+Night|Nacht
+Twilight|Dämmerung
+Manual|Manuell
+Selected time|Gewählte Uhrzeit
+Sun position|Sonnenstand
+Based on local time|Nach Ortszeit
+Manually selected|Manuell gewählt
+Based on selected time|Nach gewählter Uhrzeit
+Based on sun position|Nach Sonnenstand
+Effects paused|Effekte pausiert
+Reduced effects|Reduzierte Effekte
+Adjusted for smoother interaction|Für eine flüssigere Bedienung angepasst
+Credits|Mitwirkende
+Outside the house|Außerhalb des Hauses
+Your house model|Dein Hausmodell
+No linked devices.|Keine verknüpften Geräte.
+No entities are linked to this room.|Dieser Raum hat keine verknüpften Entitäten.
+Device controls are available on the dashboard after applying the draft.|Nach dem Speichern kannst du Geräte im Dashboard steuern.
+Loading light controls…|Lichtsteuerung wird geladen…
+Open in Home Assistant|In Home Assistant öffnen
+Close details|Details schließen
+Choose time|Uhrzeit wählen
+Garage door|Garagentor
+Linked controls|Verknüpfte Steuerungen
+Windows and doors|Fenster und Türen
+Heating|Heizung
+Whole house|Gesamtes Haus
+Turn off|Ausschalten
+Turn on|Einschalten
+Brightness|Helligkeit
+Light color|Lichtfarbe
+Open|Öffnen
+Stop|Stopp
+Unknown|Unbekannt
+Blind position|Rollladenposition
+Target temperature|Solltemperatur
+Mode|Modus
+Operating mode|Betriebsmodus
+Cooling|Kühlen
+Shades|Beschattung
+In Home Assistant|In Home Assistant
+Open details|Details öffnen
+On|An
+Off|Aus
+Closed|Geschlossen
+Unavailable|Nicht verfügbar
+Show card details|Kartendetails anzeigen
+Open Home Assistant details|Home Assistant-Details öffnen
+Do nothing|Nichts tun
+Toggle on/off|Ein- oder ausschalten
+Selected floor view|Ansicht der gewählten Etage
+Inside|Innen
+Outside|Außen
+Weather|Wetter
+Fog|Nebel
+Windy|Windig
+Hail|Hagel
+Thunderstorms|Gewitter
+Weather appearance|Wetterdarstellung
+Automatic|Automatisch
+Clear|Klar
+Cloudy|Bewölkt
+Partly cloudy|Teilweise bewölkt
+Snow|Schnee
+Starting view|Startansicht
+Single floor|Einzelne Etage
+Starting floor|Startetage
+Height (e.g. 760px or calc(100dvh - 56px))|Höhe (z. B. 760px oder calc(100dvh - 56px))
+Animation quality|Animationsqualität
+Low|Niedrig
+High|Hoch
+Area buttons above the model|Bereichsschaltflächen über dem Modell
+Area names on the model|Bereichsnamen am Modell
+Room names on the model|Raumnamen am Modell
+Area button text size (px)|Schriftgröße der Bereichsschaltflächen (px)
+Area and room label text size (px)|Schriftgröße der Bereichs- und Raumnamen (px)
+3D floor button text size (px)|Schriftgröße der 3D-Etagenschaltflächen (px)
+Status summary|Statusübersicht
+Inside / outside buttons|Innen-/Außen-Schaltflächen
+Light buttons · Tap|Lichter · Tippen
+Light buttons · Hold|Lichter · Halten
+Switch buttons · Tap|Schalter · Tippen
+Switch buttons · Hold|Schalter · Halten
+Other device buttons · Tap|Weitere Geräte · Tippen
+Other device buttons · Hold|Weitere Geräte · Halten
+Example house|Beispielhaus
+House starting floor|Startetage des Hauses
+Floor view|Etagenansicht
+Demo House|Beispielhaus
+Ground floor|Erdgeschoss
+First floor|Obergeschoss
+Living room|Wohnzimmer
+Bedroom|Schlafzimmer
+Terrace|Terrasse
+Loading selected project…|Gewähltes Haus wird geladen…
+This house is unavailable. Choose a saved house in card settings.|Dieses Haus ist nicht verfügbar. Wähle ein gespeichertes Haus in den Karteneinstellungen.
+The example house could not be loaded.|Das Beispielhaus konnte nicht geladen werden.
+The integration could not be loaded.|Die Integration konnte nicht geladen werden.
+The home could not be loaded.|Das Haus konnte nicht geladen werden.
+Discard the unsaved draft?|Ungespeicherten Entwurf verwerfen?
+Operate the garage door now?|Garagentor jetzt betätigen?`
+    .split('\n')
+    .map((row) => row.split('|')),
+);
+for (const row of 'Publish|Veröffentlichen\nSet up from Home Assistant|Aus Home Assistant einrichten\nDraft|Entwurf\nDraft saved|Entwurf gespeichert\nSaving draft…|Entwurf wird gespeichert…\nDiscard draft|Entwurf verwerfen\nDraft save failed — export before closing|Entwurf nicht gespeichert — vor dem Schließen exportieren\nDraft recovered. Publish when ready.|Entwurf wiederhergestellt. Veröffentliche ihn, wenn er fertig ist.\nPublished home loaded.|Veröffentlichtes Haus geladen.\nDrafts save automatically in Home Assistant. Publish updates the dashboard. Reload restores your draft. Discard returns to the published house.|Entwürfe werden automatisch in Home Assistant gespeichert. Veröffentlichen aktualisiert das Dashboard. Neu laden öffnet den Entwurf. Verwerfen öffnet das veröffentlichte Haus.\nDiscard this draft and reopen the published house?|Diesen Entwurf verwerfen und das veröffentlichte Haus öffnen?\nRestore the previous published house and discard this draft?|Vorheriges veröffentlichtes Haus wiederherstellen und diesen Entwurf verwerfen?\nReload the saved draft and discard changes that could not be saved?|Gespeicherten Entwurf laden und Änderungen verwerfen, die nicht gespeichert werden konnten?\nRemove identical duplicate walls and openings|Identische doppelte Wände und Öffnungen entfernen\nNo identical duplicate walls or openings found.|Keine identischen doppelten Wände oder Öffnungen gefunden.\nOther geometry and entity links are included. Review the imported draft in Preview before publishing.|Weitere Geometrie und Entitätsverknüpfungen werden übernommen. Prüfe den importierten Entwurf vor dem Veröffentlichen in der Vorschau.\nReview the import, then open the draft.|Prüfe den Import und öffne dann den Entwurf.\nOpen imported draft|Importierten Entwurf öffnen\nImported draft saved. Preview it before publishing.|Importierter Entwurf gespeichert. Prüfe ihn vor dem Veröffentlichen in der Vorschau.\nLoading Home Assistant areas and devices…|Bereiche und Geräte aus Home Assistant werden geladen…\nChoose rooms and devices to add to this draft. New rooms use a starter layout that you can resize and move.|Wähle Räume und Geräte für diesen Entwurf. Neue Räume erhalten einen Grundriss, den du anpassen und verschieben kannst.\nDevices already linked in this house are omitted. Area assignments come from the entity first, then its device.|Bereits verknüpfte Geräte werden ausgelassen. Bereiche werden zuerst anhand der Entität und dann anhand des Geräts zugeordnet.\nLinked room|Verknüpfter Raum\nNew room|Neuer Raum\nUnassigned floor|Nicht zugeordnete Etage\nAdd selected to draft|Auswahl zum Entwurf hinzufügen\nNo Home Assistant areas found. Create an area in Home Assistant or draw a room manually.|Keine Home-Assistant-Bereiche gefunden. Erstelle dort einen Bereich oder zeichne einen Raum.\nRooms and devices added to the draft. Adjust their positions before publishing.|Räume und Geräte zum Entwurf hinzugefügt. Passe ihre Positionen vor dem Veröffentlichen an.\nOpening|Öffnung\nfloors|Etagen\nentity links|Entitätsverknüpfungen'.split(
+  '\n',
+)) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+for (const row of 'Room shape|Raumform\nFreeform|Freiform\nFreeform room created.|Freiformraum erstellt.\nAngle (°)|Winkel (°)\nWall elevation|Wandansicht\nFront view of wall|Wand von vorne\nClick a window or door to edit it, or click the wall to position an opening. Measurements use the start of the wall as zero.|Klicke auf ein Fenster oder eine Tür zum Bearbeiten oder auf die Wand zum Platzieren. Die Maße beginnen am Wandanfang.\nOpening type|Öffnungstyp\nGarage door|Garagentor\nCenter from wall start (m)|Mitte ab Wandanfang (m)\nHeight (m)|Höhe (m)\nSill height (m)|Brüstungshöhe (m)\nAdd opening|Öffnung hinzufügen\nSave opening|Öffnung speichern\nNew opening|Neue Öffnung\nOpen properties|Eigenschaften öffnen\nSplit distance from start (m)|Teilungsabstand ab Wandanfang (m)\nSplit wall|Wand teilen\nOpening saved.|Öffnung gespeichert.\nWall split. Doors, windows, and entity links were kept.|Wand geteilt. Türen, Fenster und Entitätsverknüpfungen wurden übernommen.\nChoose a split point outside doors and windows.|Wähle einen Teilungspunkt außerhalb von Türen und Fenstern.\nLeave at least 0.1 m of wall on both sides.|Lasse auf beiden Seiten mindestens 0,1 m Wand.\nThe opening is too tall at this position.|Die Öffnung ist an dieser Stelle zu hoch.\nThe opening must fit inside the wall.|Die Öffnung muss vollständig in die Wand passen.\nEnter valid opening dimensions.|Gib gültige Maße für die Öffnung ein.\nEnter a wall length between 0.1 and 200 m.|Gib eine Wandlänge zwischen 0,1 und 200 m ein.\nEnter an angle between −360° and 360°.|Gib einen Winkel zwischen −360° und 360° ein.\nInvalid wall coordinates.|Ungültige Wandkoordinaten.'.split(
+  '\n',
+)) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+for (const [en, de] of [
+  ['Project & floors', 'Projekt und Etagen'],
+  ['Sun path', 'Sonnenverlauf'],
+  ['Set plan north', 'Norden im Grundriss festlegen'],
+  ['Click the compass to set north', 'Klicke auf den Kompass, um Norden festzulegen'],
+  ['Click the compass in 2D or enter where north is. 0° is the top of the plan.', 'Klicke in 2D auf den Kompass oder gib die Nordrichtung ein. 0° zeigt im Grundriss nach oben.'],
+  ['North bearing (°)', 'Nordrichtung (°)'],
+  ['North bearing set.', 'Nordrichtung festgelegt.'],
+  ['Preview sun path', 'Sonnenverlauf vorschauen'],
+  ['Preview time', 'Uhrzeit für die Vorschau'],
+  ['Approximate daylight preview.', 'Die Vorschau zeigt einen ungefähren Sonnenverlauf.'],
+  ['Enter a bearing from 0° to 360°.', 'Gib einen Winkel von 0° bis 360° ein.'],
+  ['Floor name', 'Etagenname'],
+  ['Resize 2D and 3D views', '2D- und 3D-Ansicht skalieren'],
+  ['Floor plan image', 'Grundrissbild'],
+  ['Reference images are saved with the project and included in exports.', 'Vorlagen werden im Projekt und in Exporten gespeichert.'],
+  ['Upload image', 'Bild hochladen'],
+  ['Replace image', 'Bild ersetzen'],
+  ['Remove image', 'Bild entfernen'],
+  ['X offset (m)', 'X-Versatz (m)'],
+  ['Z offset (m)', 'Z-Versatz (m)'],
+  ['Rotation (°)', 'Drehung (°)'],
+  ['Opacity', 'Deckkraft'],
+  ['Lock image', 'Bild sperren'],
+  ['Unlock image', 'Bild entsperren'],
+  ['Calibrate image', 'Bild kalibrieren'],
+  ['Known distance (m)', 'Bekannte Strecke (m)'],
+  ['Set scale', 'Maßstab festlegen'],
+  ['Pick two points with a known distance on the image.', 'Wähle zwei Punkte mit bekanntem Abstand im Bild.'],
+  ['Pick the second point on the image.', 'Wähle den zweiten Punkt im Bild.'],
+  ['Enter the real distance between the two points.', 'Gib den tatsächlichen Abstand zwischen den Punkten ein.'],
+  ['Image loaded. Calibrate it using a known distance.', 'Bild geladen. Kalibriere es anhand einer bekannten Strecke.'],
+  ['Image calibrated. You can trace the walls to scale.', 'Bild kalibriert. Du kannst die Wände maßstabsgetreu nachzeichnen.'],
+  ['Invalid floor plan reference image.', 'Ungültiges Grundrissbild.'],
+  ['Choose a PNG, JPEG or WebP image under 25 MB.', 'Wähle ein PNG-, JPEG- oder WebP-Bild unter 25 MB.'],
+  ['Choose two distinct points and enter a distance between 0.05 and 500 m.', 'Wähle zwei verschiedene Punkte und gib einen Abstand zwischen 0,05 und 500 m ein.'],
+  ['This project is too large for another reference image.', 'Dieses Projekt ist zu groß für ein weiteres Grundrissbild.'],
+]) DE.set(en, de);
+for (const [en, de] of [
+  ['Choose a starting point', 'Projektstart wählen'],
+  ['Open fictional demo', 'Beispielhaus öffnen'],
+  ['Explore a furnished example house.', 'Sieh dir ein möbliertes Beispielhaus an.'],
+  ['Start with a blank project', 'Mit einem leeren Projekt beginnen'],
+  ['Draw your first room. Link a light if you want, then publish to the dashboard.', 'Zeichne deinen ersten Raum, verknüpfe bei Bedarf ein Licht und veröffentliche das Projekt im Dashboard.'],
+  ['Use Home Assistant floors and areas', 'Etagen und Bereiche aus Home Assistant verwenden'],
+  ['Create an editable layout from the rooms in your Home Assistant instance.', 'Erstelle einen bearbeitbaren Grundriss aus den Räumen deiner Home-Assistant-Instanz.'],
+  ['Fictional demo opened as a draft. Explore the house or publish it to the dashboard.', 'Beispielhaus als Entwurf geöffnet. Sieh es dir an oder veröffentliche es im Dashboard.'],
+  ['Pick two points on the floor plan to draw your first room. You can publish with or without linked devices.', 'Wähle zwei Punkte im Grundriss, um den ersten Raum zu zeichnen. Verknüpfte Geräte sind optional.'],
+  ['Home Assistant layout added to the draft. Adjust it before publishing.', 'Grundriss aus Home Assistant hinzugefügt. Passe ihn vor dem Veröffentlichen an.'],
+  ['Choose the Home Assistant floors and rooms to add. The starter layout can be moved and resized.', 'Wähle die Etagen und Räume aus Home Assistant aus. Du kannst den Grundriss verschieben und seine Größe ändern.'],
+  ['Some Home Assistant registries could not be read.', 'Einige Register von Home Assistant konnten nicht gelesen werden.'],
+  ['Some Home Assistant registries could not be read. Available rooms and devices are listed below.', 'Einige Register von Home Assistant konnten nicht gelesen werden. Verfügbare Räume und Geräte sind hier aufgeführt.'],
+  ['No Home Assistant floors or areas are configured. You can draw a room in a blank project.', 'In Home Assistant sind keine Etagen oder Bereiche eingerichtet. Du kannst in einem leeren Projekt einen Raum zeichnen.'],
+  ['Optional device links', 'Optionale Geräteverknüpfungen'],
+  ['Include floor', 'Etage übernehmen'],
+  ['No areas are assigned to this floor.', 'Dieser Etage sind keine Bereiche zugeordnet.'],
+  ['Select a floor or room to continue.', 'Wähle eine Etage oder einen Raum, um fortzufahren.'],
+  ['Models', 'Modelle'],
+  ['Room sets', 'Möbelgruppen'],
+  ['No matching room sets.', 'Keine passenden Möbelgruppen.'],
+  ['Click the floor plan or the 3D view to place the set. You can move each piece afterward.', 'Platziere die Gruppe im Grundriss oder in 3D. Danach kannst du jedes Stück einzeln verschieben.'],
+  ['Room set placed. Each piece can be edited.', 'Möbelgruppe platziert. Jedes Stück ist einzeln bearbeitbar.'],
+  ['Some room set models could not be loaded.', 'Einige Modelle der Möbelgruppe konnten nicht geladen werden.'],
+  ['Home office', 'Arbeitszimmer'],
+  ['Dining room', 'Esszimmer'],
+  ['Review devices', 'Geräte prüfen'],
+  ['Linked', 'Verknüpft'],
+  ['Unplaced', 'Nicht platziert'],
+  ['Whole project', 'Gesamtes Projekt'],
+  ['Outside rooms', 'Außerhalb der Räume'],
+  ['No Home Assistant area', 'Kein Home-Assistant-Bereich'],
+  ['Area without a drawn room', 'Bereich ohne gezeichneten Raum'],
+  ['Place on plan', 'Im Grundriss platzieren'],
+  ['No devices found here.', 'Hier wurden keine Geräte gefunden.'],
+  ['No devices found in this project or Home Assistant.', 'In diesem Projekt und in Home Assistant wurden keine Geräte gefunden.'],
+]) DE.set(en, de);
+for (const [en, de] of [
+  ['Add tool', 'Werkzeug hinzufügen'],
+  ['Find a tool', 'Werkzeug suchen'],
+  ['Find a tool…', 'Werkzeug suchen…'],
+  ['No tools match your search.', 'Keine passenden Werkzeuge gefunden.'],
+  ['Save', 'Speichern'],
+  ['Save to dashboard', 'Im Dashboard speichern'],
+  ['Drafts save automatically in Home Assistant. Save updates the dashboard. Reload restores your draft. Discard returns to the last saved house.', 'Entwürfe werden automatisch in Home Assistant gespeichert. Speichern aktualisiert das Dashboard. Neu laden öffnet den Entwurf. Verwerfen öffnet das zuletzt gespeicherte Haus.'],
+  ['Draw your first room. Link a light if you want, then save to the dashboard.', 'Zeichne deinen ersten Raum, verknüpfe bei Bedarf ein Licht und speichere das Projekt im Dashboard.'],
+  ['Draft recovered. Save when ready to update the dashboard.', 'Entwurf wiederhergestellt. Speichere ihn, um das Dashboard zu aktualisieren.'],
+  ['Saved home loaded.', 'Gespeichertes Haus geladen.'],
+  ['Dimensional Home was updated. Reload this page before editing.', 'Dimensional Home wurde aktualisiert. Lade diese Seite neu, bevor du weiterarbeitest.'],
+  ['Dimensional Home was updated. Reload this page to use the new version.', 'Dimensional Home wurde aktualisiert. Lade diese Seite neu, um die neue Version zu verwenden.'],
+  ['Reload page', 'Seite neu laden'],
+  // Room and area names of the fictional demo house.
+  ['Bathroom', 'Badezimmer'],
+  ['Driveway', 'Einfahrt'],
+  ['Garden', 'Garten'],
+  ['Guest WC', 'Gäste-WC'],
+  ['Hallway', 'Flur'],
+  ['Kids room', 'Kinderzimmer'],
+  ['Kitchen', 'Küche'],
+  ['Landing', 'Galerie'],
+  ['Utility room', 'Hauswirtschaftsraum'],
+  ['Pick two points on the floor plan to draw your first room. You can save with or without linked devices.', 'Wähle zwei Punkte im Grundriss, um den ersten Raum zu zeichnen. Verknüpfte Geräte sind optional.'],
+  ['Fictional demo opened as a draft. Explore the house or save it to the dashboard.', 'Beispielhaus als Entwurf geöffnet. Sieh es dir an oder speichere es im Dashboard.'],
+  ['Home Assistant layout added. Drag rooms into position in 2D, then save to update the dashboard.', 'Grundriss aus Home Assistant hinzugefügt. Ziehe die Räume in der 2D-Ansicht an ihre Position und speichere, um das Dashboard zu aktualisieren.'],
+  ['Restore the previous saved house and discard this draft?', 'Das zuvor gespeicherte Haus wiederherstellen und diesen Entwurf verwerfen?'],
+  ['Discard this draft and reopen the last saved house?', 'Diesen Entwurf verwerfen und das zuletzt gespeicherte Haus öffnen?'],
+  ['Imported draft saved. Preview it before saving to the dashboard.', 'Importierter Entwurf gespeichert. Prüfe ihn vor dem Speichern im Dashboard in der Vorschau.'],
+  ['Other geometry and entity links are included. Review the imported draft in Preview before saving to the dashboard.', 'Weitere Geometrie und Entitätsverknüpfungen werden übernommen. Prüfe den Entwurf vor dem Speichern im Dashboard in der Vorschau.'],
+]) DE.set(en, de);
+const rules = [
+  [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
+  [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],
+  [/^Published · revision /, 'Veröffentlicht · Revision '],
+  [/^Published (.+) · revision (\d+) · (.+)$/, '$1 veröffentlicht · Revision $2 · $3'],
+  [/^(\d+) open$/, '$1 offen'],
+  [/^(\d+) contacts\b/, '$1 Kontakte'],
+  [/^(\d+) lights on$/, '$1 Lichter an'],
+  [/^(\d+) lights\b/, '$1 Lichter'],
+  [/^(\d+) (?:Blind|Blinds) closed$/, '$1 Rollläden geschlossen'],
+  [/^(\d+) (?:Blind|Blinds)\b/, '$1 Rollläden'],
+  [/^(\d+) Covers? closed$/, '$1 Abdeckungen geschlossen'],
+  [/^(\d+) Covers?\b/, '$1 Abdeckungen'],
+  [/^(\d+) heating zones active$/, '$1 Heizbereiche aktiv'],
+  [/^(\d+) Heating zones/, '$1 Heizbereiche'],
+  [/\bwithout activity feedback\b/, 'ohne Statusmeldung'],
+  [/^Outside (.+)$/, 'Außen $1'],
+  [/^Wind (.+)$/, 'Wind $1'],
+  [/ · Dry$/, ' · Trocken'],
+  [/ · Rain$/, ' · Regen'],
+  [/ · Snow$/, ' · Schnee'],
+  [/ · Cloudy$/, ' · Bewölkt'],
+  [/ · Partly cloudy$/, ' · Teilweise bewölkt'],
+  [/ · Clear$/, ' · Klar'],
+  [/ · Rain unknown$/, ' · Regenstatus unbekannt'],
+  [/\b(\d+) unknown\b/, '$1 unbekannt'],
+  [/^Saved · revision /, 'Gespeichert · Revision '],
+  [/^Distance · /, 'Abstand · '],
+  [
+    /^(\d+) floors · (\d+) entity links imported\..*$/,
+    '$1 Etagen · $2 Entitätsverknüpfungen importiert. Speichere das Projekt.',
+  ],
+  [/^Search (.+)$/, (all, label) => 'Suchen: ' + (DE.get(label) || label)],
+  [/^(\d+) of (\d+) models$/, '$1 von $2 Modellen'],
+];
+const texts = new WeakMap(),
+  attributes = new WeakMap();
+export const LANGUAGE_EVENT = 'dimensional-home-language-change';
+export function language(override) {
+  if (override === 'de' || override === 'en') return override;
+  if (sessionLanguage) return sessionLanguage;
+  try {
+    return localStorage.getItem(KEY) === 'de' ? 'de' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+export function setLanguage(value) {
+  sessionLanguage = value === 'de' ? 'de' : 'en';
+  try {
+    localStorage.setItem(KEY, sessionLanguage);
+  } catch {}
+  window.dispatchEvent(new Event(LANGUAGE_EVENT));
+}
+export function t(locale, value) {
+  if (locale !== 'de' || typeof value !== 'string') return value;
+  const clean = value.trim();
+  let result = DE.get(clean);
+  if (result === undefined) {
+    result = clean;
+    for (const [pattern, substitute] of rules) result = result.replace(pattern, substitute);
+  }
+  return result === clean ? value : value.replace(clean, () => result);
+}
+export function localizeUI(root, locale) {
+  if (!root) return;
+  const preserve =
+    '[data-user-text],style,script,.plan,.entity-row strong,.project-title,.room-label,.area-bar button,.floor-select option,.floor-buttons [data-floor]:not([data-floor=house]),.project-select option[value]:not([value=""])';
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.nodeValue.trim() || node.parentElement?.closest(preserve)) continue;
+    const old = texts.get(node),
+      source = old?.shown === node.nodeValue ? old.source : node.nodeValue,
+      shown = t(locale, source);
+    if (node.nodeValue !== shown) node.nodeValue = shown;
+    if (shown !== source || old) texts.set(node, { source, shown });
+  }
+  for (const el of root.querySelectorAll('[aria-label],[title],[placeholder]')) {
+    if (el.closest(preserve)) continue;
+    const previous = attributes.get(el) || {};
+    for (const name of ['aria-label', 'title', 'placeholder']) {
+      const value = el.getAttribute(name);
+      if (value === null) continue;
+      const old = previous[name],
+        source = old?.shown === value ? old.source : value,
+        shown = t(locale, source);
+      if (value !== shown) el.setAttribute(name, shown);
+      if (shown !== source || old) previous[name] = { source, shown };
+    }
+    if (Object.keys(previous).length) attributes.set(el, previous);
+  }
+}

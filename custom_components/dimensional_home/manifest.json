@@ -1,0 +1,20 @@
+{
+  "domain": "dimensional_home",
+  "name": "Dimensional Home",
+  "codeowners": [
+    "@Unplanned4880"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/Unplanned4880/Dimensional-Home",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Unplanned4880/Dimensional-Home/issues",
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
