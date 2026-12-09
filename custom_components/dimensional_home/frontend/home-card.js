@@ -2025,6 +2025,12 @@ export class DimensionalHomeView extends HTMLElement {
         );
       else if (modeChanged && this.floorId !== 'house') this._setFloor(this.floorId, false);
       this.viewer.setEffects(this._effects());
+      // A newly chosen weather entity was not watched before, so its current
+      // state has not reached the scene yet: push all states once now.
+      if (old && old.weather_entity !== config.weather_entity && this._hass) {
+        this._visualStateRefs = null;
+        this.hass = this._hass;
+      }
       this._applyLanguage();
       this._positionOverlay();
     }
