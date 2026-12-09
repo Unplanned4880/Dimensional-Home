@@ -341,6 +341,9 @@ Windy|Windig
 Hail|Hagel
 Thunderstorms|Gewitter
 Weather appearance|Wetterdarstellung
+Weather entity|Wetter-Entität
+Exceptional weather|Außergewöhnliches Wetter
+No weather entity found.|Keine Wetter-Entität gefunden.
 Automatic|Automatisch
 Clear|Klar
 Cloudy|Bewölkt
@@ -530,6 +533,11 @@ const rules = [
   [/ · Cloudy$/, ' · Bewölkt'],
   [/ · Partly cloudy$/, ' · Teilweise bewölkt'],
   [/ · Clear$/, ' · Klar'],
+  [/ · Fog$/, ' · Nebel'],
+  [/ · Hail$/, ' · Hagel'],
+  [/ · Windy$/, ' · Windig'],
+  [/ · Thunderstorms$/, ' · Gewitter'],
+  [/ · Exceptional weather$/, ' · Außergewöhnliches Wetter'],
   [/ · Rain unknown$/, ' · Regenstatus unbekannt'],
   [/\b(\d+) unknown\b/, '$1 unbekannt'],
   [/^Saved · revision /, 'Gespeichert · Revision '],

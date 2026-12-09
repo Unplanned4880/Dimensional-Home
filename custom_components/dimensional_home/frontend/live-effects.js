@@ -40,6 +40,7 @@ const ARMED = new Set([
   'armed_custom_bypass',
 ]);
 const RAIN = new Set(['rainy', 'pouring', 'lightning-rainy']);
+const LIGHTNING = new Set(['lightning', 'lightning-rainy']);
 const WEATHER_MODES = { clear: 'sunny', cloudy: 'cloudy', rain: 'rainy', snow: 'snowy' };
 const CLOUD = {
   cloudy: 1,
@@ -75,11 +76,22 @@ export function seasonAt(date = new Date()) {
         : 'autumn';
 }
 
+// The chosen weather entity wins. Without one, the first working weather.*
+// entity is used, so the card shows weather without a placed weather station.
+export function pickWeatherEntity(states = {}, options = {}) {
+  const chosen = options.weather_entity;
+  if (chosen && states[chosen]) return chosen;
+  return (
+    Object.keys(states).find((id) => id.startsWith('weather.') && usable(states[id])) ||
+    Object.keys(states).find((id) => id.startsWith('weather.')) ||
+    null
+  );
+}
+
 export function deriveWeatherState(states = {}, options = {}) {
   const config = { ...DEFAULTS, ...options };
-  const forecast =
-    states[config.weather_entity] ||
-    Object.entries(states).find(([id, state]) => id.startsWith('weather.') && usable(state))?.[1];
+  const entity = pickWeatherEntity(states, config),
+    forecast = entity ? states[entity] : null;
   const linked = config.weather_station_entities || [];
   const find = (pattern) => linked.find((id) => pattern.test(id));
   const wind = states[config.wind_speed_entity || find(/wind(speed|_speed|geschwindigkeit)/)],
@@ -111,21 +123,31 @@ export function deriveWeatherState(states = {}, options = {}) {
   // A working local rain contact has priority over a forecast's rainy state.
   const measuredRain = rain?.state === 'on' ? true : rain?.state === 'off' ? false : null;
   const raining = manual ? RAIN.has(condition) : (measuredRain ?? RAIN.has(condition)),
-    snowing = condition === 'snowy' || condition === 'snowy-rainy';
+    snowing = condition === 'snowy' || condition === 'snowy-rainy',
+    hail = condition === 'hail';
+  const temperature = number(forecast?.attributes?.temperature);
   const measuredCloud = manual ? null : number(forecast?.attributes?.cloud_coverage);
   const cloudiness =
     measuredCloud === null
       ? (CLOUD[condition] ?? (raining ? 0.88 : 0))
       : clamp(measuredCloud / 100, 0, 1);
   return {
+    entity,
+    temperature,
+    temperatureUnit: temperature === null ? '' : forecast.attributes.temperature_unit || '',
+    windSpeed: number(forecast?.attributes?.wind_speed),
+    windSpeedUnit: forecast?.attributes?.wind_speed_unit || '',
     speed: speed ?? 0,
     windKnown: speed !== null,
     direction: degrees === null ? null : ((degrees % 360) + 360) % 360,
     condition,
     cloudiness,
-    kind: snowing ? 'snow' : raining ? 'rain' : null,
+    kind: snowing ? 'snow' : hail ? 'hail' : raining ? 'rain' : null,
     raining,
     snowing,
+    hail,
+    fog: condition === 'fog',
+    lightning: LIGHTNING.has(condition),
     rainSource: manual
       ? 'manual'
       : measuredRain === null
@@ -420,6 +442,14 @@ export class LiveEffects {
     root.userData = { transientEffect: true, ignoreFit: true };
     this.viewer.scene.add(root);
     this.weatherRoot = root;
+    // Thunderstorm flashes use an ambient light that always stays in the scene.
+    // Ambient lights do not change shader programs, so this never recompiles.
+    this.flashLight = new THREE.AmbientLight('#dce6ff', 0);
+    this.flashLight.name = 'live_lightning_flash';
+    this.flashLight.userData.transientEffect = true;
+    this.viewer.scene.add(this.flashLight);
+    this.nextFlash = 2 + Math.random() * 4;
+    this.flashTime = -1;
     const capacity = 260;
     this.particles = new Float32Array(capacity * 4);
     this.rainPositions = new Float32Array(capacity * 6);
@@ -693,7 +723,18 @@ export class LiveEffects {
         !this.reducedMotion &&
         this.viewer.motionBudget?.level !== 'still';
     if (this.rain) this.rain.visible = this.weather.kind === 'rain';
-    if (this.snow) this.snow.visible = this.weather.kind === 'snow';
+    if (this.snow) {
+      const hail = this.weather.kind === 'hail';
+      this.snow.visible = this.weather.kind === 'snow' || hail;
+      this.snowMaterial.size = hail ? 0.09 : 0.17;
+      this.snowMaterial.color.set(hail ? '#f4f7f8' : '#e6e8e5');
+    }
+    const outside = enabled && this.options.weather !== false && this.floorId === 'house';
+    this.viewer.container?.style.setProperty(
+      '--fog',
+      outside && this.weather.fog ? (this.viewer.daylight?.amount ?? 1) < 0.3 ? '0.5' : '0.7' : '0',
+    );
+    if (this.flashLight && !(outside && this.weather.lightning)) this.flashLight.intensity = 0;
     if (this.station?.vane)
       this.station.vane.visible =
         enabled && this.options.weather !== false && this.weather.direction !== null;
@@ -804,14 +845,37 @@ export class LiveEffects {
         this.animatePrecipitation(dt);
         animated = true;
       }
+      if (this.weather.lightning && this.flashLight && this.weatherRoot?.visible) {
+        this.animateLightning(dt);
+        animated = true;
+      }
     }
     return animated;
   }
+  // A soft double flash every few seconds; skipped with reduced motion (tick
+  // does not run then), so it never flickers for people who turned that off.
+  animateLightning(dt) {
+    if (this.flashTime < 0) {
+      this.nextFlash -= dt;
+      if (this.nextFlash > 0) return;
+      this.flashTime = 0;
+    }
+    this.flashTime += dt;
+    const t = this.flashTime,
+      pulse = (start, length) =>
+        t >= start && t < start + length ? 1 - (t - start) / length : 0;
+    this.flashLight.intensity = 1.6 * Math.max(pulse(0, 0.12), 0.8 * pulse(0.2, 0.22));
+    if (t > 0.45) {
+      this.flashTime = -1;
+      this.flashLight.intensity = 0;
+      this.nextFlash = 4 + Math.random() * 8;
+    }
+  }
   animatePrecipitation(dt) {
-    const snow = this.weather.kind === 'snow',
+    const snow = this.weather.kind === 'snow' || this.weather.kind === 'hail',
       volume = this.volume,
       count = this.particleCount,
-      fall = snow ? 0.32 : 9.5,
+      fall = this.weather.kind === 'hail' ? 6 : snow ? 0.32 : 9.5,
       theta = ((this.weather.direction ?? 220) * Math.PI) / 180,
       wind = Math.min(3, this.weather.speed * 0.1),
       dx = -Math.sin(theta) * wind,
@@ -821,7 +885,11 @@ export class LiveEffects {
       const at = i * 4;
       let x =
           this.particles[at] +
-          dt * (dx + (snow ? Math.sin(time * 0.7 + this.particles[at + 3]) * 0.16 : 0)),
+          dt *
+            (dx +
+              (this.weather.kind === 'snow'
+                ? Math.sin(time * 0.7 + this.particles[at + 3]) * 0.16
+                : 0)),
         y = this.particles[at + 1] - dt * fall,
         z = this.particles[at + 2] + dt * dz;
       if (x < volume.minX) x += volume.width;
@@ -874,6 +942,9 @@ export class LiveEffects {
     for (const actor of this.statusActors) actor.root.removeFromParent();
     for (const { root } of this.floorRoots) root.removeFromParent();
     this.weatherRoot?.removeFromParent();
+    this.flashLight?.removeFromParent();
+    this.flashLight = null;
+    this.viewer.container?.style.setProperty('--fog', '0');
     this.station?.vane.removeFromParent();
     if (this.station?.actor?.wind)
       this.station.actor.wind.rotation.y = this.station.originalCupAngle;

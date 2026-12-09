@@ -3,6 +3,7 @@ import { language, localizeUI, t, LANGUAGE_EVENT } from './i18n.js';
 import { areasFor, areaContains, areaNames, areaLabelPoint } from './area-data.js';
 import { entityPresentation } from './entity-types.js';
 import { HomeScene } from './home-scene.js';
+import { pickWeatherEntity } from './live-effects.js';
 import {
   contactState,
   coverState,
@@ -1926,6 +1927,17 @@ ha-card {
 .canvas canvas {
   position: relative;
 }
+.canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--fog, 0);
+  transition: opacity 1.2s ease;
+  background:
+    linear-gradient(to top, #c9d2d6d9, #c9d2d666 55%, #c9d2d626),
+    radial-gradient(ellipse at 50% 70%, #dde3e5aa, transparent 70%);
+}
 .area-model-label[aria-pressed="true"] {
   outline: 1px solid #a9bfff;
   color: #c2d1ff;
@@ -2042,14 +2054,21 @@ export class DimensionalHomeView extends HTMLElement {
   // weather entity lookup scans all states, so both are cached here.
   _watchedEntities(states) {
     let watch = this._watch;
-    if (!watch || watch.model !== this.model || watch.effects !== this.config.effects) {
+    if (
+      !watch ||
+      watch.model !== this.model ||
+      watch.effects !== this.config.effects ||
+      watch.chosen !== this.config.weather_entity
+    ) {
       const ids = entityIds(this.model),
         options = { ...this.model.effects, ...this.config.effects };
+      if (this.config.weather_entity) ids.push(this.config.weather_entity);
       for (const [key, value] of Object.entries(options))
         if (key.endsWith('_entity') && typeof value === 'string') ids.push(value);
       watch = this._watch = {
         model: this.model,
         effects: this.config.effects,
+        chosen: this.config.weather_entity,
         ids,
         weatherEnabled: options.weather !== false,
         weather: null,
@@ -2061,7 +2080,7 @@ export class DimensionalHomeView extends HTMLElement {
     // Rescan when the cached weather entity disappears, and at most every
     // 30 s while the house has none, so a new one is picked up later.
     if (watch.weather ? !states[watch.weather] : now - watch.scanned > 30000) {
-      watch.weather = Object.keys(states).find((id) => id.startsWith('weather.')) || null;
+      watch.weather = pickWeatherEntity(states);
       watch.scanned = now;
     }
     return watch.weather ? [...watch.ids, watch.weather] : watch.ids;
@@ -2085,6 +2104,7 @@ export class DimensionalHomeView extends HTMLElement {
     return {
       ...this.config.effects,
       ...(this.config.weather_mode ? { weather_mode: this.config.weather_mode } : {}),
+      ...(this.config.weather_entity ? { weather_entity: this.config.weather_entity } : {}),
     };
   }
   _applyLanguage() {
@@ -2258,6 +2278,7 @@ export class DimensionalHomeView extends HTMLElement {
   }
   _weatherLabel(report) {
     if (report?.snowing) return 'Snow';
+    if (report?.lightning) return 'Thunderstorms';
     if (report?.raining) return 'Rain';
     return {
       cloudy: 'Cloudy',
@@ -2266,6 +2287,7 @@ export class DimensionalHomeView extends HTMLElement {
       sunny: 'Clear',
       'clear-night': 'Clear',
       fog: 'Fog',
+      exceptional: 'Exceptional weather',
       windy: 'Windy',
       hail: 'Hail',
       lightning: 'Thunderstorms',
@@ -3225,8 +3247,15 @@ export class DimensionalHomeView extends HTMLElement {
               ? ' ' + states[id].attributes.unit_of_measurement
               : '')
           : '';
-      const temp = format(bindings.temperature_entity || weather?.entity),
-        speed = format(wind);
+      const attribute = (value, unit) =>
+        value === null || value === undefined
+          ? ''
+          : numberFormat.format(value) + (unit ? ' ' + unit : '');
+      const temp =
+          format(bindings.temperature_entity || weather?.entity) ||
+          attribute(weatherReport?.temperature, weatherReport?.temperatureUnit),
+        speed =
+          format(wind) || attribute(weatherReport?.windSpeed, weatherReport?.windSpeedUnit);
       const stateLabel = condition || (known(rain) ? 'Dry' : 'Rain unknown');
       const detail =
         (speed ? this._text('Wind') + ' ' + speed + ' · ' : '') + this._text(stateLabel);
@@ -3458,11 +3487,16 @@ export class DimensionalHomeView extends HTMLElement {
       return;
     }
     if (this.selected.kind === 'weather') {
+      const report = this.viewer.liveEffects?.weather,
+        id = report?.entity;
       drawer.innerHTML =
         close +
         '<h2>Weather</h2><p>' +
-        esc(this._weatherLabel(this.viewer.liveEffects?.weather) || 'Unknown') +
-        '</p>';
+        esc(this._weatherLabel(report) || 'Unknown') +
+        '</p>' +
+        (id
+          ? `<button class="entity-row" data-entity="${esc(id)}">${icon('weather')}<span><strong>${esc(this._name(id))}</strong><small>${esc(entityLabel(id, this._states()[id]))}</small></span></button>`
+          : '<p>No weather entity found.</p>');
       return;
     }
     if (this.selected.kind === 'site') {
@@ -3475,6 +3509,7 @@ export class DimensionalHomeView extends HTMLElement {
           ...new Set(
             [
               marker.entity,
+              this.viewer.liveEffects?.weather?.entity,
               ...(marker.related_entities || []),
               ...Object.values(marker.weather_entities || {}),
             ].filter(Boolean),

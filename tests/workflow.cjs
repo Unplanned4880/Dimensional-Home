@@ -798,6 +798,32 @@ async function workflow() {
     });
     assert.equal(await preview.evaluate((c) => c.viewer.liveEffects.weather.condition), 'cloudy');
     assert.match(await preview.locator('.weather-stat').textContent(), /Cloudy/);
+    // A chosen weather entity wins over the station's forecast and supplies
+    // temperature and condition from its attributes.
+    await preview.evaluate((c) => {
+      c.hass = {
+        states: {
+          ...c.hass.states,
+          'weather.test_fog': {
+            state: 'fog',
+            attributes: { temperature: 7, temperature_unit: '°C' },
+          },
+        },
+      };
+      c.setConfig({ ...c.config, weather_entity: 'weather.test_fog' });
+    });
+    assert.equal(
+      await preview.evaluate((c) => c.viewer.liveEffects.weather.entity),
+      'weather.test_fog',
+    );
+    assert.equal(await preview.evaluate((c) => c.viewer.liveEffects.weather.fog), true);
+    assert.match(await preview.locator('.weather-stat').textContent(), /Fog/);
+    await preview.evaluate((c) => {
+      const config = { ...c.config };
+      delete config.weather_entity;
+      c.setConfig(config);
+    });
+    assert.equal(await preview.evaluate((c) => c.viewer.liveEffects.weather.condition), 'cloudy');
     await preview.evaluate((c) =>
       c.setConfig({
         ...c.config,

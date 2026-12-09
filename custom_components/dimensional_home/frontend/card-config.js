@@ -37,6 +37,7 @@ const fields = [
       ['snow', 'Snow'],
     ],
   ],
+  ['weather_entity', 'Weather entity', []],
   [
     'default_view',
     'Starting view',
@@ -98,6 +99,15 @@ class DimensionalCardConfig extends HTMLElement {
     this._hass = hass;
     if (changed) this.load();
   }
+  // Weather forecasts for the picker; the card falls back to the first
+  // working one when none is chosen, so no weather station is required.
+  weatherEntities() {
+    const states = this._hass?.states || {};
+    return Object.keys(states)
+      .filter((id) => id.startsWith('weather.'))
+      .sort()
+      .map((id) => [id, (states[id].attributes?.friendly_name || id) + ' (' + id + ')']);
+  }
   async load() {
     if (!this.config) return;
     const key = this.config.project_id;
@@ -156,7 +166,9 @@ class DimensionalCardConfig extends HTMLElement {
                 ? [['', 'Example house'], ...this.projects]
                 : key === 'default_floor'
                   ? [['', 'House starting floor'], ...this.floors]
-                  : [...choices];
+                  : key === 'weather_entity'
+                    ? [['', 'Automatic'], ...this.weatherEntities()]
+                    : [...choices];
             if (value && !options.some((o) => o[0] === value)) options.push([value, value]);
             return (
               '<label>' +
@@ -169,7 +181,9 @@ class DimensionalCardConfig extends HTMLElement {
                   ([id, name]) =>
                     '<option ' +
                     (id &&
-                    (key === 'project_id' || (key === 'default_floor' && this.config.project_id))
+                    (key === 'project_id' ||
+                      key === 'weather_entity' ||
+                      (key === 'default_floor' && this.config.project_id))
                       ? 'data-user-text '
                       : '') +
                     'value="' +

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- Weather works without a weather station. The card uses the first working `weather.*` entity.
+- New **Weather entity** card option. Choose the forecast the 3D weather follows, so it matches your Home Assistant weather card.
+- New weather effects: fog haze, thunderstorm flashes, and hail. Flashes stay off when reduced motion is on.
+- The weather summary shows the forecast's temperature and wind when no sensors are linked. The weather details name the entity in use.
+
 ## 1.0.0
 
 First public release. Free for personal and other noncommercial use under the PolyForm Noncommercial License 1.0.0.
