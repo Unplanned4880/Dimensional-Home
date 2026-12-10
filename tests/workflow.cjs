@@ -1080,10 +1080,29 @@ async function workflow() {
     assert.equal((await floor()).rooms[0].label_offset, undefined);
     await editor.locator('.inspector [data-field="show_name"]').uncheck();
     assert.equal((await floor()).rooms[0].hide_label, true);
-    // Double-click a room to rename it.
-    const roomCenter = await planPoint([x + 0.4, z + d - 0.4]);
-    await page.mouse.dblclick(...roomCenter);
-    assert.equal(await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field), 'name');
+    // Double-click a room to rename it. Pick a spot on the room's own floor, not
+    // on a handle, name, device or badge: their size on screen depends on the plan scale.
+    const roomSpot = await editor.locator('svg.plan').evaluate((svg, [x, z, w, d, id]) => {
+      for (const fx of [0.15, 0.3, 0.7, 0.85, 0.5])
+        for (const fz of [0.85, 0.7, 0.3, 0.15, 0.5]) {
+          const p = new DOMPoint(x + w * fx, z + d * fz).matrixTransform(svg.getScreenCTM());
+          const el = svg.getRootNode().elementFromPoint(p.x, p.y);
+          const data = el?.closest('[data-kind]')?.dataset;
+          if (data?.kind === 'rooms' && data.id === id && !data.vertex && !data.edge && !data.label)
+            return [p.x, p.y];
+        }
+      return null;
+    }, [x, z, w + 1, d, (await floor()).rooms[0].id]);
+    assert.ok(roomSpot, 'a free spot on the room floor');
+    await page.mouse.dblclick(...roomSpot);
+    assert.equal(
+      await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field),
+      'name',
+      await editor.evaluate((el, [px, py]) => {
+        const hit = el.shadowRoot.elementFromPoint(px, py);
+        return 'hit ' + hit?.outerHTML.slice(0, 160) + ' tool ' + el.tool + ' selection ' + JSON.stringify(el.selection);
+      }, roomSpot),
+    );
     // Room properties are grouped, and Delete is set apart at the end.
     assert.deepEqual(await editor.locator('.inspector .inspector-group h3').allTextContents(), [
       'Name & Home Assistant',
