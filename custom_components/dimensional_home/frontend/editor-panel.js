@@ -2583,7 +2583,9 @@ class DimensionalHomeEditor extends HTMLElement {
         }
         if (!drag?.point || delta < 5) {
           // The plan captures the pointer, so a double click is detected here.
-          const now = performance.now(),
+          // The input time, not the handling time: a slow re-render after the
+          // first click must not turn a double click into two single clicks.
+          const now = event?.timeStamp ?? performance.now(),
             last = this.lastClick;
           this.lastClick = { kind: hit.kind, id: hit.id, at: now };
           this.pickItem(hit.kind, item);
@@ -2591,7 +2593,7 @@ class DimensionalHomeEditor extends HTMLElement {
             ['rooms', 'areas'].includes(hit.kind) &&
             last?.kind === hit.kind &&
             last.id === hit.id &&
-            now - last.at < 450
+            now - last.at < 500
           ) {
             this.lastClick = null;
             this.focusName();
