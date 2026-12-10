@@ -1419,6 +1419,8 @@ class DimensionalHomeEditor extends HTMLElement {
       for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
   }
   async action(action) {
+    // Any other action ends a pending double click on the plan.
+    this.lastClick = null;
     if (action === 'menu') {
       this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true }));
       return;
@@ -1970,6 +1972,7 @@ class DimensionalHomeEditor extends HTMLElement {
     }
   }
   async changeField(target) {
+    this.lastClick = null;
     if (target.matches('.ui-language')) {
       setLanguage(target.value);
       return;
@@ -2589,10 +2592,12 @@ class DimensionalHomeEditor extends HTMLElement {
           const now = performance.now(),
             last = this.lastClick,
             selected = this.selection?.kind === hit.kind && this.selection?.id === hit.id;
-          this.lastClick = { kind: hit.kind, id: hit.id, at: now };
+          // A press on a name pin is a name drag, never half of a double click.
+          this.lastClick = hit.label ? null : { kind: hit.kind, id: hit.id, at: now };
           if (!selected) this.pickItem(hit.kind, item);
           if (
             ['rooms', 'areas'].includes(hit.kind) &&
+            !hit.label &&
             last?.kind === hit.kind &&
             last.id === hit.id &&
             now - last.at < 500
