@@ -98,6 +98,25 @@ const TOOL_ICONS = {
   light: '☀', tree: '♠', shrub: '✿', fence: '╫', railing: '╪', retaining: '▤',
   thermal: '≋', pv: '▦', weather: '☁',
 };
+// Tooltips that say what a tool does and how to use it.
+const TOOL_HINTS = {
+  select: 'Click an object to edit it. Drag to move it.',
+  pan: 'Drag the plan to move the view. The mouse wheel zooms.',
+  measure: 'Click two points to measure the distance between them.',
+  room: 'Draw a room: click two opposite corners. Walls are added automatically.',
+  wall: 'Draw a wall: click its start and end.',
+  door: 'Click a wall to add a door.',
+  window: 'Click a wall to add a window.',
+  sliding: 'Click a wall to add a sliding door.',
+  stair: 'Click where the stairs should go.',
+  'roof-settings': 'Add, draw or edit the roof of this floor.',
+  area: 'Mark a named zone inside the house, such as a reading corner.',
+  outdoor: 'Draw a terrace, lawn or driveway outside the house.',
+  furniture: 'Choose a model from the catalog, then click where it goes.',
+  device: 'Choose a Home Assistant entity, then click where it is in the house.',
+  light: 'Choose a Home Assistant light and a fixture, then click where it hangs.',
+  weather: 'Place a weather station and link your weather sensors.',
+};
 Object.assign(TOOLS, OUTDOOR_TOOLS, {
   'roof-settings': 'Roof',
   light: 'Light fixture',
@@ -126,6 +145,14 @@ const TITLE = {
   furniture: 'Furniture',
   markers: 'Device',
 };
+// Status after placing an object: what happened and what to do next.
+const PLACED = {
+  markers: 'Device placed. Drag it to adjust its position.',
+  openings: 'Opening placed. Drag it along the wall to adjust it.',
+  stairs: 'Stairs placed. Set their size and rotation in Properties.',
+};
+// Door and window kinds, so the inspector names what is selected.
+const OPENING_TITLE = { door: 'Door', window: 'Window', sliding: 'Sliding door', garage: 'Garage door' };
 const MATERIALS = { wood: 'Wood', tile: 'Tile', stone: 'Stone', concrete: 'Concrete' };
 const option = (v, name = v) => '<option value="' + esc(v) + '">' + esc(name) + '</option>';
 const button = (action, label, attributes = '') =>
@@ -250,6 +277,9 @@ class DimensionalHomeEditor extends HTMLElement {
       this.$('.ui-language').value = this.lang;
       localizeUI(this.shadowRoot, language());
       if (this.statusMessage) this.$('.status').textContent = t(language(), this.statusMessage);
+      // Plan tooltips, the project list and device types are translated while
+      // rendering, so render again in the new language.
+      if (this.session && this.isConnected) this.refresh();
     };
     this.onEscape = (event) => {
       if (
@@ -270,7 +300,7 @@ class DimensionalHomeEditor extends HTMLElement {
       this.selection = null;
       this.cancelPointer();
       this.setTool('pan');
-      this.status('Pan mode.');
+      this.status('Pan mode: drag to move the view. Choose Select to edit objects.');
       event.preventDefault();
     };
     this.shadowRoot.innerHTML =
@@ -281,15 +311,15 @@ class DimensionalHomeEditor extends HTMLElement {
       '<span class="mark" aria-hidden="true">◈</span><div><b>Dimensional Home</b><small>Studio · v' +
       VERSION +
       '</small></div></div><nav>' +
-      button('new-project', 'New project') +
-      button('setup', 'Set up from Home Assistant') +
-      button('device-review', 'Review devices') +
-      button('import', 'Import') +
-      button('export', 'Export') +
-      button('undo', '↶', 'aria-label="Undo"') +
-      button('redo', '↷', 'aria-label="Redo"') +
-      button('preview', 'Preview') +
-       button('apply', 'Save', 'class="primary" title="Save to dashboard"') +
+      button('new-project', 'New project', 'title="Start over with the demo house, a blank plan or your Home Assistant areas"') +
+      button('setup', 'Set up from Home Assistant', 'title="Add rooms and devices from your Home Assistant floors and areas"') +
+      button('device-review', 'Review devices', 'title="See which Home Assistant devices are placed on the plan"') +
+      button('import', 'Import', 'title="Open a project file (JSON) or apply a geometry repair"') +
+      button('export', 'Export', 'title="Download this project as a JSON file"') +
+      button('undo', '↶', 'aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z"') +
+      button('redo', '↷', 'aria-label="Redo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" aria-keyshortcuts="Control+Y"') +
+      button('preview', 'Preview', 'title="Preview the dashboard card with this draft"') +
+       button('apply', 'Save', 'class="primary" title="Save to dashboard" aria-keyshortcuts="Control+S"') +
       '<select class="ui-language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select></nav></header>' +
       '<div class="workspace"><aside id="project-sidebar"><section><label>Project<select class="project-select"></select></label><h2 class="floor-heading">Project &amp; floors</h2><div class="floor-fields stack"></div></section>' +
       '<details class="sidebar-details"><summary>Layers</summary><div class="layers"></div></details>' +
@@ -304,16 +334,16 @@ class DimensionalHomeEditor extends HTMLElement {
       '<input type="file" accept="image/png,image/jpeg,image/webp" class="reference-file" hidden><div class="reference-controls stack"></div></details></aside>' +
       '<div class="studio"><div class="tools"><nav class="tool-row" aria-label="Editing tools"></nav><nav class="view-controls" aria-label="View controls">' +
       '<span class="area-tools" hidden><label>Area shape<select class="area-shape"><option value="rectangle">Rectangle</option><option value="polygon">Polygon</option></select></label></span><span class="room-tools" hidden><label>Room shape<select class="room-shape"><option value="rectangle">Rectangle</option><option value="polygon">Freeform</option></select></label></span>' +
-      button('finish-polygon', 'Finish polygon', 'hidden') +
-      button('toggle-exterior', 'Outdoor editing', 'aria-pressed="false"') +
+      button('finish-polygon', 'Finish polygon', 'hidden title="Close the shape. You can also click the first corner or press Enter."') +
+      button('toggle-exterior', 'Outdoor editing', 'aria-pressed="false" title="Show and edit the garden, terrace and other things around the house"') +
       '<label class="wall-options" hidden>Wall type<select class="wall-type"><option value="solid">Solid</option><option value="glass">Glass</option></select></label>' +
-      '<label class="floor-picker">Floor<select class="floor-select"></select></label>' +
-      button('view-plan', '2D') +
-      button('view-split', 'Split') +
-      button('view-scene', '3D') +
-      button('fit', 'Fit') +
-      button('toggle-project-sidebar', 'Project', 'aria-controls="project-sidebar" aria-expanded="true"') +
-      button('toggle-properties-sidebar', 'Properties', 'aria-controls="properties-sidebar" aria-expanded="true"') +
+      '<label class="floor-picker" title="The floor you are editing">Floor<select class="floor-select"></select></label>' +
+      button('view-plan', '2D', 'title="Show only the floor plan"') +
+      button('view-split', 'Split', 'title="Show the floor plan and 3D side by side"') +
+      button('view-scene', '3D', 'title="Show only the 3D view"') +
+      button('fit', 'Fit', 'title="Fit the floor plan and 3D view to this floor"') +
+      button('toggle-project-sidebar', 'Project', 'aria-controls="project-sidebar" aria-expanded="true" title="Show or hide the project and floor panel"') +
+      button('toggle-properties-sidebar', 'Properties', 'aria-controls="properties-sidebar" aria-expanded="true" title="Show or hide the properties panel"') +
       '</nav></div><div class="views"><div class="view plan-view" id="plan-view"><span class="view-label">Floor plan · m</span><svg class="plan" tabindex="0" aria-label="2D floor plan"></svg>' +
       SUN_COMPASS +
       '</div>' +
@@ -1094,16 +1124,24 @@ class DimensionalHomeEditor extends HTMLElement {
         : tool === 'measure'
         ? 'Click two points to measure the distance.'
         : tool === 'select'
-          ? 'Drag a room or area to move it in the floor plan.'
+          ? 'Click an object to edit it, or drag it to move it.'
           : tool === 'pan'
             ? 'Drag the floor plan to pan.'
             : this.drawingPolygon
               ? 'Click the corners, then click the first corner or Finish polygon.'
-              : PLAN_TOOLS.includes(tool)
-                ? 'Pick two points on the floor plan.'
-                : tool === 'device'
-                  ? 'Choose an entity, then click where to place it.'
-                  : 'Click a position on the floor plan or in 3D.';
+              : tool === 'room'
+                ? 'Click two opposite corners on the floor plan to draw a room.'
+                : tool === 'wall'
+                  ? 'Click where the wall starts and where it ends.'
+                  : tool === 'roof-draw'
+                    ? 'Click two opposite corners of the roof on the floor plan.'
+                    : PLAN_TOOLS.includes(tool)
+                      ? 'Click two opposite corners of the area on the floor plan.'
+                      : ['device', 'light', 'weather'].includes(tool)
+                        ? 'Choose an entity, then click where to place it.'
+                        : ['door', 'window', 'sliding'].includes(tool)
+                          ? 'Click a wall on the floor plan or in 3D to place it.'
+                          : 'Click a position on the floor plan or in 3D.';
     this.status(text);
   }
   get drawingPolygon() {
@@ -1135,7 +1173,11 @@ class DimensionalHomeEditor extends HTMLElement {
     );
     this.setTool('select');
     this.pickItem(collection, item);
-    this.status(room ? 'Freeform room created.' : 'Polygon area created.');
+    this.status(
+      room
+        ? 'Freeform room created. Drag its corners to adjust it.'
+        : 'Area created. Name it in Properties, or drag its corners to adjust it.',
+    );
   }
   openWallElevation() {
     if (this.selection?.kind !== 'walls' || !this.item || !this.canEdit('walls')) return;
@@ -1452,23 +1494,36 @@ class DimensionalHomeEditor extends HTMLElement {
         await this.discardDraft(true);
         break;
       case 'undo':
-      case 'redo':
+      case 'redo': {
         if (action === 'undo' && this.drawingPolygon && this.points.length) {
           this.points.pop();
           this.plan.outlineGuide(this.points);
           this.renderDrawing();
+          this.status('Last corner removed.');
           break;
         }
+        const changed = this.session[action + 'Stack'].length > 0;
         this.session[action]();
         if (this.tool === 'calibrate') this.tool = 'select';
         this.calibrationPoints = null;
         this.anchor = null;
         this.points = [];
         this.refresh(true);
+        this.status(
+          !changed
+            ? action === 'undo'
+              ? 'Nothing to undo.'
+              : 'Nothing to redo.'
+            : action === 'undo'
+              ? 'Undone. Press Ctrl+Y to redo.'
+              : 'Redone.',
+        );
         break;
+      }
       case 'add-floor': {
         const floor = this.edit((_, model) => addFloor(model));
         this.chooseFloor(floor.id);
+        this.status('Floor added. Name it in the Project panel, then draw its rooms.');
         break;
       }
       case 'delete-floor': {
@@ -1489,19 +1544,21 @@ class DimensionalHomeEditor extends HTMLElement {
         if (!window.confirm(question)) return;
         const next = this.session.change((draft) => removeFloor(draft, floor.id));
         this.chooseFloor(next.id);
-        this.status('Floor deleted.');
+        this.status('Floor deleted. Press Ctrl+Z to bring it back.');
         break;
       }
       case 'reset-floor-badge':
         this.edit((floor) => {
           delete floor.label_offset;
         }, undefined, false);
+        this.status('Floor shortcut moved back to its automatic position.');
         break;
       case 'reset-name':
         if (!this.item || !['rooms', 'areas'].includes(this.selection?.kind)) return;
         this.edit((floor) => {
           delete this.object(floor, this.selection.kind, this.selection.id).label_offset;
         }, undefined, false);
+        this.status('Name moved back to its automatic position.');
         break;
       case 'finish-polygon':
         this.finishPolygon();
@@ -1529,6 +1586,11 @@ class DimensionalHomeEditor extends HTMLElement {
         this.plan.fit(this.floor, 0.9, this.exterior);
         this.setTool('select');
         this.viewer?.resetCamera();
+        this.status(
+          this.exterior
+            ? 'Outdoor editing is on. Use Add tool to draw terraces and lawns or to place plants.'
+            : 'Outdoor editing is off. Back to the house.',
+        );
         break;
       case 'fit':
         this.plan.fit(this.floor, 0.9, this.exterior);
@@ -1719,6 +1781,7 @@ class DimensionalHomeEditor extends HTMLElement {
       } else floor[kind] = floor[kind].filter((item) => item.id !== id);
     });
     this.pickItem();
+    this.status('Deleted. Press Ctrl+Z to undo.');
   }
   openFile(mode) {
     const repair = mode === 'repair';
@@ -2502,6 +2565,7 @@ class DimensionalHomeEditor extends HTMLElement {
         );
         this.setTool('select');
         this.pickItem('outdoor', item);
+        this.status('Placed. Drag it to adjust its position.');
         return;
       }
       if (PLAN_TOOLS.includes(this.tool)) {
@@ -2525,6 +2589,7 @@ class DimensionalHomeEditor extends HTMLElement {
           this.setTool('select');
           this.selection = { kind: 'roof', id: 'roof' };
           this.refresh();
+          this.status('Roof drawn. Drag it or its corners to adjust it.');
           return;
         }
         if (this.drawingPolygon) {
@@ -2542,7 +2607,7 @@ class DimensionalHomeEditor extends HTMLElement {
         }
         if (!this.anchor) {
           this.anchor = point;
-          this.status('Pick the second point.');
+          this.status(this.tool === 'wall' ? 'Now click where the wall ends.' : 'Now click the opposite corner.');
           return;
         }
         const start = this.anchor;
@@ -2558,7 +2623,13 @@ class DimensionalHomeEditor extends HTMLElement {
         );
         if (area) this.setTool('select');
         this.pickItem(collection, item);
-        this.status(area ? 'Area created.' : room ? 'Room created.' : 'Wall added.');
+        this.status(
+          area
+            ? 'Area created. Name it in Properties, or drag its corners to adjust it.'
+            : room
+              ? 'Room created. Click two more corners for another room, or choose Select to adjust it.'
+              : 'Wall added. Click two more points for another wall, or choose Select to adjust it.',
+        );
         return;
       }
       const collection = ['device', 'light', 'weather'].includes(this.tool)
@@ -2576,7 +2647,11 @@ class DimensionalHomeEditor extends HTMLElement {
         );
         this.setTool('select');
         this.pickItem('furniture', items[0]);
-        this.status(items.length > 1 ? 'Room set placed. Each piece can be edited.' : 'Furniture placed.');
+        this.status(
+          items.length > 1
+            ? 'Room set placed. Each piece can be edited.'
+            : 'Furniture placed. Drag it to move it, or press Ctrl+D to duplicate it.',
+        );
         return;
       }
       const [key, item] = this.edit((floor) => {
@@ -2606,7 +2681,7 @@ class DimensionalHomeEditor extends HTMLElement {
       });
       this.setTool('select');
       this.pickItem(key, item);
-      this.status(TITLE[key] + ' placed.');
+      this.status(PLACED[key]);
     });
   }
   setNorthAngle(degrees) {
@@ -2681,6 +2756,9 @@ class DimensionalHomeEditor extends HTMLElement {
       badge: this.floor.short_name || String(index + 1),
       badgeTitle: t(language(), 'Floor shortcut on the dashboard house view. Drag to place it.'),
       nameTitle: t(language(), 'Drag to place the name on the dashboard.'),
+      cornerTitle: t(language(), 'Drag to resize.'),
+      sideTitle: t(language(), 'Drag to move this side.'),
+      endTitle: t(language(), 'Drag to move this end of the wall.'),
     };
   }
   render3D(rebuild) {
@@ -2754,11 +2832,12 @@ class DimensionalHomeEditor extends HTMLElement {
       key === 'roof-settings' ? key : 'tool-' + key,
       (icon ? '<span class="tool-icon" aria-hidden="true">' + icon + '</span>' : '') +
         '<span>' + esc(TOOLS[key]) + '</span>',
-      'data-tool="' + key + '"' + (key === 'roof-settings' ? '' : ' aria-pressed="false"'),
+      'data-tool="' + key + '"' + (key === 'roof-settings' ? '' : ' aria-pressed="false"') +
+        (TOOL_HINTS[key] ? ' title="' + esc(TOOL_HINTS[key]) + '"' : ''),
     );
     row.innerHTML =
       ['select', 'pan', 'measure'].map((key) => control(key)).join('') +
-      '<details class="tool-picker"><summary><span class="tool-add-icon" aria-hidden="true">+</span><span class="tool-picker-label">Add tool</span><span class="tool-chevron" aria-hidden="true">⌄</span></summary>' +
+      '<details class="tool-picker"><summary title="Draw rooms and walls, or place doors, windows, furniture and devices"><span class="tool-add-icon" aria-hidden="true">+</span><span class="tool-picker-label">Add tool</span><span class="tool-chevron" aria-hidden="true">⌄</span></summary>' +
       '<div class="tool-menu"><div class="tool-search-bar"><input class="tool-search" type="search" aria-label="Find a tool" placeholder="Find a tool…"></div>' +
       '<div class="tool-sections">' +
       Object.entries(GROUPS).map(([label, keys]) =>
@@ -2834,29 +2913,37 @@ class DimensionalHomeEditor extends HTMLElement {
         'aria-pressed',
         String(this.view === view),
       );
+    // Project name first, then the floor chosen in the toolbar. Adding a floor
+    // sits with the floor fields; deleting one is set apart at the end.
     this.$('.floor-fields').innerHTML =
       '<label>Project name<input class="project-name" value="' +
       esc(this.session.model.name) +
       '"></label>' +
+      '<h3 class="floor-subheading">Selected floor</h3>' +
       '<label>Floor name<input class="floor-name" value="' +
       esc(this.floor.name) +
       '"></label>' +
-      '<label>Elevation (m)<input type="number" step="0.1" class="floor-height" value="' +
+      '<label title="Height of the floor base in metres. The ground floor is usually 0.">Elevation (m)<input type="number" step="0.1" class="floor-height" value="' +
       this.floor.elevation +
       '"></label>' +
-      '<label>Floor shortcut<input class="floor-short-name" maxlength="12" placeholder="' +
+      '<label>Short name on the dashboard<input class="floor-short-name" maxlength="12" placeholder="' +
       (this.session.model.floors.indexOf(this.floor) + 1) +
       '" value="' +
       esc(this.floor.short_name || '') +
       '"></label>' +
-      '<p class="note">Shown on the dashboard house view. Drag the round badge on the plan to place it.</p>' +
+      '<p class="note">Shown on the dashboard floor buttons and round badge. Drag the badge on the plan to move it.</p>' +
       (this.floor.label_offset ? button('reset-floor-badge', 'Reset shortcut position') : '') +
       '<div class="floor-actions">' +
-      button('add-floor', '+ Add floor') +
+      button('add-floor', '+ Add floor', 'title="Add an empty floor above the highest one"') +
+      '</div>' +
+      '<div class="floor-actions floor-danger">' +
       button(
         'delete-floor',
         'Delete floor',
-        'class="danger"' + (this.session.model.floors.length < 2 ? ' disabled title="A house needs at least one floor."' : ''),
+        'class="danger"' +
+          (this.session.model.floors.length < 2
+            ? ' disabled title="A house needs at least one floor."'
+            : ' title="Delete this floor and everything on it. You are asked first, and Ctrl+Z brings it back."'),
       ) +
       '</div>';
     const projects = this.$('.project-select');
@@ -3120,11 +3207,32 @@ class DimensionalHomeEditor extends HTMLElement {
     const host = this.$('.inspector'),
       item = this.item,
       kind = this.selection?.kind;
+    // Fields are grouped under short headings. A group without fields is left
+    // out; its hint is shown below the fields.
+    const group = (title, body, hint = '') =>
+      body
+        ? '<div class="inspector-group"><h3>' +
+          title +
+          '</h3><div class="fields">' +
+          body +
+          '</div>' +
+          (hint ? '<p class="note">' + hint + '</p>' : '') +
+          '</div>'
+        : '';
+    const wide = (html) => '<div class="wide">' + html + '</div>';
+    // Delete and remove are set apart at the bottom.
+    const danger = (html) => '<div class="inspector-danger">' + html + '</div>';
+    const lockNote = (layer) =>
+      this.canEdit(layer)
+        ? ''
+        : '<p class="note inspector-locked">This layer is locked or hidden. Change that under Layers in the Project panel to edit it.</p>';
     if (['device', 'light', 'weather'].includes(this.tool)) {
       const domain =
         this.tool === 'light' ? 'light' : this.tool === 'weather' ? 'sensor,weather' : '';
       host.innerHTML =
-        '<div class="stack">' +
+        '<div class="stack"><b>' +
+        esc(TOOLS[this.tool]) +
+        '</b>' +
         this.entityField('entity', 'Home Assistant entity', this.device, domain, true) +
         (this.tool === 'light'
           ? '<label>Fixture model<select class="fixture-choice">' +
@@ -3154,7 +3262,7 @@ class DimensionalHomeEditor extends HTMLElement {
       return;
     }
     if (kind === 'roof') {
-      const fields = item
+      const shape = item
         ? select(
             'roof_type',
             'Type',
@@ -3163,8 +3271,10 @@ class DimensionalHomeEditor extends HTMLElement {
           number('width', 'Width (m)', item.width) +
           number('depth', 'Depth (m)', item.depth) +
           number('center0', 'Center X (m)', item.center[0]) +
-          number('center1', 'Center Z (m)', item.center[1]) +
-          number(
+          number('center1', 'Center Z (m)', item.center[1])
+        : '';
+      const height = item
+        ? number(
             'north_height',
             item.type === 'gable' ? 'Eave height (m)' : 'Base height (m)',
             item.north_height,
@@ -3172,8 +3282,10 @@ class DimensionalHomeEditor extends HTMLElement {
           (item.type === 'gable' || item.type === 'slope' || item.slope
             ? number('pitch', 'Pitch (%)', Math.round(item.slope * 1000) / 10)
             : '') +
-          number('overhang', 'Overhang (m)', item.overhang ?? item.front_overhang ?? 0.25) +
-          field(
+          number('overhang', 'Overhang (m)', item.overhang ?? item.front_overhang ?? 0.25)
+        : '';
+      const look = item
+        ? field(
             'color',
             'Roof color',
             item.color || this.session.model.appearance?.roof || '#51636a',
@@ -3181,13 +3293,20 @@ class DimensionalHomeEditor extends HTMLElement {
           )
         : '';
       host.innerHTML =
-        '<div class="stack"><b>Roof</b><p class="note">Draw two corners, drag the roof to move it, or drag its corner handles. The 3D editor shows the roof while it is selected.</p><div class="fields">' +
-        fields +
-        '</div>' +
-        button('draw-roof', item ? 'Redraw footprint' : 'Draw footprint') +
+        '<div class="stack"><b>Roof</b>' +
+        lockNote('roof') +
+        '<p class="note">Draw two corners, drag the roof to move it, or drag its corner handles. The 3D editor shows the roof while it is selected.</p>' +
         (item
-          ? button('remove-roof', 'Remove roof', 'class="danger"')
-          : button('add-roof', 'Add roof')) +
+          ? ''
+          : '<p class="note">This floor has no roof yet. Add roof covers the whole floor. Draw footprint lets you click two corners.</p>') +
+        group('Shape', shape) +
+        group('Height', height) +
+        group('Look', look) +
+        '<div class="inspector-actions">' +
+        button('draw-roof', item ? 'Redraw footprint' : 'Draw footprint') +
+        (item ? '' : button('add-roof', 'Add roof', 'class="primary"')) +
+        '</div>' +
+        (item ? danger(button('remove-roof', 'Remove roof', 'class="danger"')) : '') +
         '</div>';
       if (item)
         host.querySelector('select').value =
@@ -3200,12 +3319,13 @@ class DimensionalHomeEditor extends HTMLElement {
       const [x, z] = item.position,
         source = item.source,
         solar = item.kind === 'collector' ? source.solar || {} : null;
-      const fields =
+      const place =
         number('from0', 'X (m)', x) +
         number('from1', 'Z (m)', z) +
         (item.end
           ? number('end0', 'End X', item.end[0]) + number('end1', 'End Z', item.end[1])
-          : '') +
+          : '');
+      const details =
         (item.kind === 'fence'
           ? number('height', 'Height (m)', source.height || 1) +
             number('level', 'Level (m)', source.level || 0) +
@@ -3237,10 +3357,15 @@ class DimensionalHomeEditor extends HTMLElement {
       host.innerHTML =
         '<div class="stack"><b>' +
         esc(OUTDOOR_TOOLS[item.kind] || 'Solar collector bank') +
-        '</b><div class="fields">' +
-        fields +
-        '</div>' +
-        button('delete', 'Delete', 'class="danger"') +
+        '</b>' +
+        lockNote(kind) +
+        group(
+          'Position',
+          place,
+          item.end ? 'Or drag it or its end point on the plan.' : 'Or drag it on the plan.',
+        ) +
+        group('Details', details) +
+        danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z."')) +
         '</div>';
       for (const input of host.querySelectorAll('select'))
         input.value =
@@ -3250,8 +3375,38 @@ class DimensionalHomeEditor extends HTMLElement {
       return;
     }
     if (!item) {
+      // Nothing selected: what the active tool does, then how editing works.
+      const hint = this.tool !== 'select' && TOOL_HINTS[this.tool];
       host.innerHTML =
-        '<p class="note">Select an object to edit its position, dimensions, or entity links. Drag an object or a wall endpoint to move it.</p>';
+        '<div class="stack inspector-help">' +
+        (hint
+          ? '<div class="inspector-tool"><b>' +
+            esc(TOOLS[this.tool]) +
+            '</b><p class="note">' +
+            esc(hint) +
+            '</p></div>'
+          : '') +
+        '<p class="note">Select an object on the plan or in 3D to edit it here.</p>' +
+        '<ul class="inspector-tips">' +
+        '<li>Drag an object to move it.</li>' +
+        '<li>Select a room, area or wall, then drag its round handles to resize it.</li>' +
+        '<li>The yellow dot above a selected name places the name on the dashboard.</li>' +
+        '<li>Double-click a room or area to rename it.</li>' +
+        '<li>Mouse wheel: zoom. Middle mouse button or Pan: move the view.</li>' +
+        '</ul>' +
+        '<h3>Keyboard</h3>' +
+        '<dl class="inspector-keys">' +
+        [
+          ['Ctrl+Z', 'Undo'],
+          ['Ctrl+Y', 'Redo'],
+          ['Ctrl+S', 'Save'],
+          ['Ctrl+D', 'Duplicate furniture'],
+          ['Esc', 'Deselect, Pan mode'],
+          ['Enter', 'Finish polygon'],
+        ]
+          .map(([key, effect]) => '<dt>' + key + '</dt><dd>' + effect + '</dd>')
+          .join('') +
+        '</dl></div>';
       return;
     }
     // Where the name appears on the dashboard card.
@@ -3261,8 +3416,8 @@ class DimensionalHomeEditor extends HTMLElement {
       '> Show name on the dashboard</label>' +
       (item.label_offset
         ? button('reset-name', 'Reset name position', 'class="wide"')
-        : '') +
-      '<p class="note wide">Drag the yellow dot above the name on the plan to place the name on the dashboard. Double-click a room or area to rename it.</p>';
+        : '');
+    const nameHint = 'Drag the yellow dot on the plan to move the name.';
     const corners = (prefix) =>
       '<details class="wide"><summary>Corner coordinates</summary><div class="fields">' +
       item.polygon
@@ -3275,129 +3430,195 @@ class DimensionalHomeEditor extends HTMLElement {
       '</div></details>';
     const areaLink = () =>
       select('ha_area', 'Home Assistant area', this.areaOptions(item.ha_area)) +
-      button('create-ha-area', 'Create HA area') +
-      (item.ha_area ? button('unlink-ha-area', 'Unlink HA area') : '');
-    const dimensions = {
+      '<div class="wide inspector-actions">' +
+      button('create-ha-area', 'Create HA area', 'title="Create a Home Assistant area with this name and link it"') +
+      (item.ha_area
+        ? button('unlink-ha-area', 'Unlink HA area', 'title="Remove the link. The area stays in Home Assistant."')
+        : '') +
+      '</div>';
+    const position = item.position
+      ? number('position0', 'X', item.position[0]) + number('position1', 'Z', item.position[1])
+      : '';
+    const sections = {
       areas: () =>
-        field('name', 'Name', item.name || 'Outdoor area') +
-        areaLink() +
+        group('Name & Home Assistant', wide(field('name', 'Name', item.name || 'Outdoor area')) + areaLink()) +
         (item.outdoor || this.floor.site?.surfaces?.some((a) => a.id === item.id)
-          ? select(
-              'material',
+          ? group(
               'Surface',
-              Object.entries(OUTDOOR_MATERIALS)
+              select(
+                'material',
+                'Surface',
+                Object.entries(OUTDOOR_MATERIALS)
+                  .map(([k, v]) => option(k, v))
+                  .join(''),
+              ) + number('level', 'Elevation (m)', item.level || 0),
+            )
+          : '') +
+        group(
+          'Shape',
+          corners('vertex'),
+          'Or drag the corners and sides on the plan.',
+        ) +
+        group('On the dashboard', nameControls(), nameHint),
+      walls: () =>
+        group(
+          'Size & position',
+          number('length', 'Length (m)', Number(wallDimensions(item).length.toFixed(3))) +
+            number('angle', 'Angle (°)', Number(wallDimensions(item).angle.toFixed(3))) +
+            number('start0', 'Start X', startOf(item)[0]) +
+            number('start1', 'Start Z', startOf(item)[1]) +
+            number('to0', 'End X', item.to[0]) +
+            number('to1', 'End Z', item.to[1]),
+          'Or drag the wall ends on the plan.',
+        ) +
+        group(
+          'Look',
+          number('height', 'Cutaway height', item.height || 1.15) +
+            number('thickness', 'Thickness', item.thickness || 0.14) +
+            field('color', 'Wall color', item.color || '#e4e0d6', 'color') +
+            select(
+              'glass_partition',
+              'Wall type',
+              option('solid', 'Solid') + option('glass', 'Glass'),
+            ),
+        ) +
+        group(
+          'Doors & windows',
+          button('wall-elevation', 'Wall elevation', 'class="wide" title="Open a front view to add doors and windows or to split the wall"'),
+        ),
+      rooms: () =>
+        group('Name & Home Assistant', wide(field('name', 'Name', item.name)) + areaLink()) +
+        group(
+          'Size',
+          item.polygon
+            ? corners('corner')
+            : number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3]),
+          'Or drag the corners and sides on the plan.',
+        ) +
+        group(
+          'Look',
+          select(
+            'material',
+            'Flooring',
+            Object.entries(MATERIALS)
+              .map(([k, v]) => option(k, v))
+              .join(''),
+          ) + field('color', 'Floor color', item.color || '#ffffff', 'color'),
+        ) +
+        group('On the dashboard', nameControls(), nameHint),
+      openings: () =>
+        group(
+          'Position & size',
+          number('offset', 'Distance from wall start', item.offset) +
+            number('width', 'Width', item.width) +
+            number('height', 'Height', item.height ?? (item.kind === 'window' ? 1.1 : 2.05)) +
+            number('sill', 'Sill height', item.sill ?? 0),
+          'Or drag it along the wall on the plan.',
+        ) +
+        group(
+          'Home Assistant',
+          this.entityField('entity', 'Door or window contact', item.entity, 'binary_sensor') +
+            this.entityField('cover', 'Blind', item.cover, 'cover'),
+        ),
+      stairs: () =>
+        group(
+          'Position & size',
+          ['X', 'Z', 'Width', 'Depth']
+            .map((label, i) => number('rect' + i, label, item.rect[i]))
+            .join('') +
+            number('rise', 'Rise', item.rise || 3) +
+            number('rotation', 'Rotation °', item.rotation || 0),
+          'Or drag the stairs on the plan.',
+        ),
+      furniture: () =>
+        group(
+          'Name & Home Assistant',
+          wide(field('name', 'Name', item.name || FURNITURE[item.kind][0])) +
+            this.entityField('entity', 'Linked entity', item.entity),
+          'The linked entity appears as a button on the dashboard.',
+        ) +
+        group(
+          'Size & position',
+          number('size0', 'Width', item.size[0]) +
+            number('size1', 'Depth', item.size[1]) +
+            number('height', 'Height', item.height ?? 0.8) +
+            number('rotation', 'Rotation °', item.rotation || 0) +
+            position,
+          'Or drag it on the plan or in 3D.',
+        ) +
+        group(
+          'Look',
+          field('color', 'Color', item.color || '#a38b72', 'color') +
+            select(
+              'material',
+              'Finish',
+              Object.entries(FINISHES)
                 .map(([k, v]) => option(k, v))
                 .join(''),
-            ) + number('level', 'Elevation (m)', item.level || 0)
-          : '') +
-        '<p class="note wide">Drag a corner to reshape this area. Drag the area to move it.</p>' +
-        corners('vertex') +
-        nameControls(),
-      walls: () =>
-        number('length', 'Length (m)', Number(wallDimensions(item).length.toFixed(3))) +
-        number('angle', 'Angle (°)', Number(wallDimensions(item).angle.toFixed(3))) +
-        number('start0', 'Start X', startOf(item)[0]) +
-        number('start1', 'Start Z', startOf(item)[1]) +
-        number('to0', 'End X', item.to[0]) +
-        number('to1', 'End Z', item.to[1]) +
-        number('height', 'Cutaway height', item.height || 1.15) +
-        number('thickness', 'Thickness', item.thickness || 0.14) +
-        field('color', 'Wall color', item.color || '#e4e0d6', 'color') +
-        select(
-          'glass_partition',
-          'Wall type',
-          option('solid', 'Solid') + option('glass', 'Glass'),
-        ) +
-        button('wall-elevation', 'Wall elevation', 'class="wide"'),
-      rooms: () =>
-        field('name', 'Name', item.name) +
-        (item.polygon
-          ? ''
-          : number('w', 'Width', item.rect[2]) + number('d', 'Depth', item.rect[3])) +
-        '<p class="note wide">Drag the room to move it. Drag a corner or side handle to resize it. Its walls follow.</p>' +
-        (item.polygon ? corners('corner') : '') +
-        areaLink() +
-        select(
-          'material',
-          'Flooring',
-          Object.entries(MATERIALS)
-            .map(([k, v]) => option(k, v))
-            .join(''),
-        ) +
-        field('color', 'Floor color', item.color || '#ffffff', 'color') +
-        nameControls(),
-      openings: () =>
-        number('offset', 'Distance from wall start', item.offset) +
-        number('width', 'Width', item.width) +
-        number('height', 'Height', item.height ?? (item.kind === 'window' ? 1.1 : 2.05)) +
-        number('sill', 'Sill height', item.sill ?? 0) +
-        this.entityField('entity', 'Door or window contact', item.entity, 'binary_sensor') +
-        this.entityField('cover', 'Blind', item.cover, 'cover'),
-      stairs: () =>
-        ['X', 'Z', 'Width', 'Depth']
-          .map((label, i) => number('rect' + i, label, item.rect[i]))
-          .join('') +
-        number('rise', 'Rise', item.rise || 3) +
-        number('rotation', 'Rotation °', item.rotation || 0),
-      furniture: () =>
-        field('name', 'Name', item.name || FURNITURE[item.kind][0]) +
-        number('size0', 'Width', item.size[0]) +
-        number('size1', 'Depth', item.size[1]) +
-        number('height', 'Height', item.height ?? 0.8) +
-        number('rotation', 'Rotation °', item.rotation || 0) +
-        field('color', 'Color', item.color || '#a38b72', 'color') +
-        select(
-          'material',
-          'Finish',
-          Object.entries(FINISHES)
-            .map(([k, v]) => option(k, v))
-            .join(''),
-        ) +
-        this.entityField('entity', 'Linked entity', item.entity),
+            ),
+        ),
       markers: () =>
-        '<span class="note">' +
+        '<p class="note">' +
         esc(t(language(), item.kind === 'weather' ? 'Weather station' :
           classifyEntity(item.entity, this._hass?.states?.[item.entity], item).label)) +
-        '</span>' + this.entityField(
-          'entity',
-          'Home Assistant entity',
-          item.entity,
-          item.kind === 'weather' ? 'sensor,weather' : '',
+        '</p>' +
+        group(
+          'Home Assistant',
+          this.entityField(
+            'entity',
+            'Home Assistant entity',
+            item.entity,
+            item.kind === 'weather' ? 'sensor,weather' : '',
+          ),
+        ) +
+        group(
+          'Placement',
+          (item.kind === 'weather'
+            ? number('height', 'Station height (m)', item.height || 2.7) +
+              number('mount_height', 'Mount offset (m)', item.mount_height || 0)
+            : number('height', 'Mounting height', item.height ?? (item.kind === 'light' ? 2.6 : 0))) +
+            position,
+          'Or drag it on the plan or in 3D.',
         ) +
         (item.kind === 'weather'
-          ? number('height', 'Station height (m)', item.height || 2.7) +
-            number('mount_height', 'Mount offset (m)', item.mount_height || 0) +
-            Object.entries(WEATHER_FIELDS)
-              .map(([key, [label, domain]]) =>
-                this.entityField('weather-' + key, label, item.weather_entities?.[key], domain),
-              )
-              .join('')
-          : number('height', 'Mounting height', item.height ?? (item.kind === 'light' ? 2.6 : 0))) +
-        (item.kind === 'light'
-          ? select(
-              'fixture',
-              'Fixture model',
-              Object.entries(LIGHT_FIXTURES)
-                .map(([key, label]) => option(key, label))
+          ? group(
+              'Weather sensors',
+              Object.entries(WEATHER_FIELDS)
+                .map(([key, [label, domain]]) =>
+                  this.entityField('weather-' + key, label, item.weather_entities?.[key], domain),
+                )
                 .join(''),
-            ) +
-            (item.fixture === 'strip'
-              ? number('fixture_length', 'Length (m)', item.fixture_length || 1.2) +
-                number('fixture_rotation', 'Rotation (°)', item.fixture_rotation || 0)
-              : '')
+            )
+          : '') +
+        (item.kind === 'light'
+          ? group(
+              'Light fixture',
+              select(
+                'fixture',
+                'Fixture model',
+                Object.entries(LIGHT_FIXTURES)
+                  .map(([key, label]) => option(key, label))
+                  .join(''),
+              ) +
+                (item.fixture === 'strip'
+                  ? number('fixture_length', 'Length (m)', item.fixture_length || 1.2) +
+                    number('fixture_rotation', 'Rotation (°)', item.fixture_rotation || 0)
+                  : ''),
+            )
           : ''),
     };
     host.innerHTML =
       '<div class="stack"><b>' +
-      TITLE[kind] +
-      '</b><div class="fields">' +
-      dimensions[kind]() +
-      (item.position
-        ? number('position0', 'X', item.position[0]) + number('position1', 'Z', item.position[1])
+      ((kind === 'openings' && OPENING_TITLE[item.kind]) || TITLE[kind]) +
+      '</b>' +
+      lockNote(kind) +
+      sections[kind]() +
+      (kind === 'furniture'
+        ? '<div class="inspector-actions">' +
+          button('duplicate', 'Duplicate', 'title="Duplicate this piece (Ctrl+D)"') +
+          '</div>'
         : '') +
-      '</div>' +
-      (kind === 'furniture' ? button('duplicate', 'Duplicate', 'title="Ctrl+D"') : '') +
-      button('delete', 'Delete', 'class="danger"') +
+      danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z."')) +
       '</div>';
     for (const input of host.querySelectorAll('select'))
       input.value = input.dataset.field.startsWith('weather-')

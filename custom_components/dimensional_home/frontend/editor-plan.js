@@ -32,6 +32,11 @@ const circle = (p, r, extra = '') =>
   '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + r + '" ' + extra + '/>';
 const polygon = (points, extra = '') =>
   '<polygon points="' + points.map((p) => p.join(',')).join(' ') + '" ' + extra + '/>';
+// Adds a hover tooltip to a self-closing shape such as a handle circle.
+const titled = (shape, title) =>
+  title
+    ? shape.replace(/\/>$/, '><title>' + esc(title) + '</title></' + shape.slice(1, shape.indexOf(' ')) + '>')
+    : shape;
 const text = (p, s, extra = '') =>
   '<text x="' + p[0] + '" y="' + p[1] + '" ' + extra + '>' + esc(s) + '</text>';
 const selected = (selection, k, item) =>
@@ -64,7 +69,9 @@ export class FloorPlan {
       ...outdoor,
     ];
     const [x, z, w, d] = boxFor(points);
-    const pad = Math.max(minPadding, Math.max(w, d) * 0.14);
+    // A small margin keeps the dimension labels in view while the house
+    // fills most of the plan.
+    const pad = Math.max(minPadding, Math.max(w, d) * 0.08);
     this.bounds = [x - pad, z - pad, w + pad * 2, d + pad * 2];
   }
   closeTo(event, point) {
@@ -147,7 +154,8 @@ export class FloorPlan {
     this.svg.setAttribute('viewBox', this.bounds.join(' '));
   }
   // extras.badge is the floor shortcut text shown on the dashboard house view;
-  // extras.badgeTitle and extras.nameTitle are translated tooltips.
+  // extras.badgeTitle, nameTitle, cornerTitle, sideTitle and endTitle are
+  // translated tooltips.
   render(floor, layers, selection, snap, exterior = false, extras = {}) {
     if (!this.bounds) this.fit(floor, 0.9, exterior);
     this.svg.toggleAttribute('data-rooms-unlocked', !layers.walls.locked);
@@ -212,18 +220,18 @@ export class FloorPlan {
               points.forEach((point, i) => {
                 const next = points[(i + 1) % points.length];
                 roomHandles.push(
-                    circle(
+                    titled(circle(
                       point.map((n, axis) => (n + next[axis]) / 2),
                       Math.max(0.07, 6 / scale),
                       'class="handle edge-handle" data-edge="' + i + '" ' + attrs('rooms', room.id),
-                    ),
+                    ), extras.sideTitle),
                   );
                 roomHandles.push(
-                  circle(
+                  titled(circle(
                     point,
                     Math.max(0.1, 8 / scale),
                     'class="handle room-handle" data-vertex="' + i + '" ' + attrs('rooms', room.id),
-                  ),
+                  ), extras.cornerTitle),
                 );
               });
             }
@@ -275,11 +283,11 @@ export class FloorPlan {
                     ['to', b],
                   ]
                     .map(([end, p]) =>
-                      circle(
+                      titled(circle(
                         p,
                         0.11,
                         'class="handle" data-end="' + end + '" ' + attrs('walls', w.id),
-                      ),
+                      ), extras.endTitle),
                     )
                     .join('')
                 : '')
@@ -335,19 +343,19 @@ export class FloorPlan {
         ? activeArea.polygon
             .map(
               (p, i, polygon) =>
-                circle(
+                titled(circle(
                   p.map((n, axis) => (n + polygon[(i + 1) % polygon.length][axis]) / 2),
                   Math.max(0.07, 6 / scale),
                   'class="handle edge-handle" data-edge="' + i + '" ' + attrs('areas', activeArea.id),
-                ) +
-                circle(
+                ), extras.sideTitle) +
+                titled(circle(
                   p,
                   Math.max(0.1, 8 / scale),
                   'class="handle area-handle" data-vertex="' +
                     i +
                     '" ' +
                     attrs('areas', activeArea.id),
-                ),
+                ), extras.cornerTitle),
             )
             .join('')
         : '';
@@ -435,11 +443,11 @@ export class FloorPlan {
           ? ''
           : corners
               .map((p, i) =>
-                circle(
+                titled(circle(
                   p,
                   Math.max(0.11, 8 / scale),
                   'class="handle roof-handle" data-vertex="' + i + '" ' + target,
-                ),
+                ), extras.cornerTitle),
               )
               .join(''));
     }

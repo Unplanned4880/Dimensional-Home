@@ -258,6 +258,9 @@ async function workflow() {
       const v = window.testEditor.viewer;
       return v?.performanceStats.renderedFrames > 0 && !v.raf;
     });
+    // With nothing selected, Properties explains the active tool and how editing works.
+    assert.equal(await editor.locator('.inspector .inspector-tool b').textContent(), 'Room');
+    assert.ok(await editor.locator('.inspector .inspector-tips').isVisible());
     const picker = editor.locator('.tool-picker');
     const toolSearch = picker.getByRole('searchbox', { name: 'Find a tool' });
     await picker.locator('summary').click();
@@ -282,11 +285,17 @@ async function workflow() {
     assert.deepEqual((await floor()).rooms[0].rect, [1, 1, 6, 4.5]);
     await editor.locator('.ui-language').selectOption('de');
     await editor.getByRole('button', { name: 'Speichern', exact: true }).waitFor();
+    assert.equal(
+      await editor.locator('[data-action=fit]').getAttribute('title'),
+      'Grundriss und 3D-Ansicht an diese Etage anpassen',
+    );
+    assert.equal(await editor.locator('.inspector .inspector-group h3').first().textContent(), 'Name und Home Assistant');
     await count('rooms', 1);
     await editor.locator('.ui-language').selectOption('en');
     const save = editor.getByRole('button', { name: 'Save', exact: true });
     await save.waitFor();
     assert.equal(await save.getAttribute('title'), 'Save to dashboard');
+    assert.equal(await editor.locator('[data-action=undo]').getAttribute('title'), 'Undo (Ctrl+Z)');
     await action('undo');
     await count('rooms', 0);
     await action('redo');
@@ -1030,6 +1039,14 @@ async function workflow() {
     const roomCenter = await planPoint([x + 0.4, z + d - 0.4]);
     await page.mouse.dblclick(...roomCenter);
     assert.equal(await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field), 'name');
+    // Room properties are grouped, and Delete is set apart at the end.
+    assert.deepEqual(await editor.locator('.inspector .inspector-group h3').allTextContents(), [
+      'Name & Home Assistant',
+      'Size',
+      'Look',
+      'On the dashboard',
+    ]);
+    assert.equal(await editor.locator('.inspector .stack > .inspector-danger:last-child [data-action=delete]').count(), 1);
     // The floor shortcut text and position.
     await editor.locator('.floor-short-name').fill('GF');
     await editor.locator('.floor-short-name').press('Tab');
@@ -1045,8 +1062,10 @@ async function workflow() {
     assert.equal((await floor()).label_offset, undefined);
     // Delete a floor and bring it back with undo.
     const beforeDelete = await model();
+    assert.equal(await editor.locator('.floor-fields > .floor-danger:last-child [data-action=delete-floor]').count(), 1);
     await action('delete-floor');
     assert.equal((await model()).floors.length, beforeDelete.floors.length - 1);
+    assert.match(await editor.locator('footer .status').textContent(), /^Floor deleted\. Press Ctrl\+Z/);
     assert.ok((await model()).floors.every((f) => f.id !== setupFloor.id));
     await action('undo');
     assert.deepEqual(await model(), beforeDelete);
