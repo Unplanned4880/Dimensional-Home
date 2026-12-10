@@ -199,7 +199,9 @@ async function workflow() {
     });
     const editor = page.locator('dimensional-home-editor');
     const action = async (key) => {
-      const target = editor.locator('button[data-action="' + key + '"]' + (key === 'start-blank' ? ':visible' : ''));
+      // The first visible button: the everyday tools are in the tool bar and in
+      // the tool picker, and Add floor is in the Project panel and by the floor tabs.
+      const target = editor.locator('button[data-action="' + key + '"]:visible').first();
       if (
         (key === 'roof-settings' ||
           (key.startsWith('tool-') && !['tool-select', 'tool-pan'].includes(key))) &&
@@ -208,6 +210,9 @@ async function workflow() {
         await editor.locator('.tool-picker summary').click();
       if (/^(hide|lock)-/.test(key) && !(await target.isVisible()))
         await editor.locator('.sidebar-details summary').filter({ hasText: 'Layers' }).click();
+      // File and Home Assistant actions are in the header menus.
+      const menu = editor.locator('.header-menu:has(button[data-action="' + key + '"]) > summary');
+      if (!(await target.isVisible()) && (await menu.count())) await menu.click();
       await target.click();
     };
     const planClick = async (x, z) => {
@@ -300,6 +305,36 @@ async function workflow() {
     await count('rooms', 0);
     await action('redo');
     await count('walls', 4);
+    // Header menus work from the keyboard; Escape closes a menu without leaving the tool.
+    const fileMenu = editor.locator('.header-menu.file-menu');
+    await fileMenu.locator('summary').click();
+    assert.ok(await fileMenu.locator('[data-action=export]').isVisible());
+    await fileMenu.locator('summary').press('ArrowDown');
+    assert.equal(await editor.evaluate((el) => el.shadowRoot.activeElement.dataset.action), 'new-project');
+    await page.keyboard.press('Escape');
+    assert.equal(await fileMenu.getAttribute('open'), null);
+    assert.equal(await editor.evaluate((el) => el.shadowRoot.activeElement.tagName), 'SUMMARY');
+    assert.equal(await editor.evaluate((el) => el.tool), 'room');
+    // Single keys pick tools while the plan has focus, but not while typing.
+    const plan = editor.locator('svg.plan');
+    for (const [key, tool] of [['w', 'wall'], ['d', 'door'], ['n', 'window'], ['m', 'measure'], ['h', 'pan'], ['r', 'room'], ['v', 'select']]) {
+      await plan.press(key);
+      assert.equal(await editor.evaluate((el) => el.tool), tool);
+    }
+    assert.equal(await editor.locator('.tool-quick [data-tool=select]').getAttribute('aria-pressed'), 'true');
+    assert.match(await editor.locator('.inspector .inspector-keys').textContent(), /R · W\s*Room · Wall/);
+    await picker.locator('summary').click();
+    await toolSearch.press('w');
+    assert.equal(await editor.evaluate((el) => el.tool), 'select');
+    await toolSearch.press('Escape');
+    // Delete removes the selection; Ctrl+Z brings it back.
+    await planClick(2, 2);
+    assert.equal(await page.evaluate(() => window.testEditor.selection?.kind), 'rooms');
+    await plan.press('Delete');
+    await count('rooms', 0);
+    await count('walls', 4);
+    await plan.press('Control+z');
+    await count('rooms', 1);
     await action('tool-measure');
     await planClick(1, 1);
     await planClick(7, 1);
@@ -309,6 +344,16 @@ async function workflow() {
     await editor.locator('.floor-name').fill('Upper floor');
     await editor.locator('.floor-name').press('Tab');
     assert.equal((await model()).floors[1].name, 'Upper floor');
+    // Floor tabs show every floor and switch with one click.
+    const floorTabs = editor.locator('.floor-tab');
+    assert.equal(await floorTabs.count(), 2);
+    assert.match(await floorTabs.nth(1).textContent(), /Upper floor/);
+    assert.equal(await floorTabs.nth(1).getAttribute('aria-pressed'), 'true');
+    await floorTabs.nth(0).click();
+    assert.equal(await page.evaluate(() => window.testEditor.floor.id), (await model()).floors[0].id);
+    assert.equal(await editor.locator('.floor-select').inputValue(), (await model()).floors[0].id);
+    await floorTabs.nth(1).click();
+    assert.equal(await floorTabs.nth(1).getAttribute('aria-pressed'), 'true');
     await action('roof-settings');
     await action('add-roof');
     await editor.locator('[data-field=roof_type]').selectOption('slope');
