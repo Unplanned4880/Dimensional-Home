@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.0
+
+- **Delete floors.** **Delete floor** asks before removing a floor with everything on it, and you can undo it until you leave the editor. A house always keeps at least one floor.
+- **Resize rooms and areas after placing them.** Drag a corner or the middle of a side. The room's walls, doors and windows follow, and a neighbouring room keeps its own walls. Areas move by their sides as well as their corners.
+- **Place names yourself.** Select a room or area and drag the yellow dot above its name. The dashboard shows the name there. You can also hide a name on the dashboard.
+- **Floor shortcuts.** Give each floor a short name for the dashboard's floor buttons and house view, and drag its round badge on the plan to place it.
+- **Double-click** a room or area to rename it.
+- **Easier editor.**
+  - The header has **File** and **Home Assistant** menus. Undo, Redo, Preview and Save stay in view.
+  - The everyday tools (Room, Wall, Door, Window, Device, Furniture, Measure) are in the tool bar. **More tools** keeps the full searchable list.
+  - Each floor has a tab next to the plan.
+  - Single-key tools: V, H, R, W, D, N and M. **Delete** removes the selection.
+  - Properties are grouped into short sections, and the plan shows what the active tool expects next.
+  - The phone layout gives the plan and 3D view most of the screen.
+- **Complete German and English.** Device types, states, alarm and heating texts, the furniture catalog and error messages are translated.
+  - A door now reads "Offen", not "Öffnen".
+  - German numbers and dates use German formats.
+  - Without a language chosen in the editor, the card and editor follow your Home Assistant language.
+  - Names from your project and from Home Assistant are never translated.
+- Weather, lock, vacuum and climate states show readable text instead of raw values.
+
 ## 1.0.1
 
 - Weather works without a weather station. The card uses the first working `weather.*` entity.

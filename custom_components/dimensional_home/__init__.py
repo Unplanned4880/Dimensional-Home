@@ -15,7 +15,7 @@ from .project import InvalidProject, Project, RevisionConflict, validate
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "dimensional_home"
-STATIC_URL = "/dimensional_home/static/1.0.1"
+STATIC_URL = "/dimensional_home/static/1.1.0"
 # Sent to the frontend so open browser tabs notice an update and ask for a reload.
 VERSION = STATIC_URL.rsplit("/", 1)[-1]
 PANEL_URL = "dimensional-home"
