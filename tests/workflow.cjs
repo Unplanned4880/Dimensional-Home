@@ -1094,6 +1094,29 @@ async function workflow() {
       return null;
     }, [x, z, w + 1, d, (await floor()).rooms[0].id]);
     assert.ok(roomSpot, 'a free spot on the room floor');
+    // Record the input events and calls, so a failure shows which stage broke.
+    await page.evaluate(() => {
+      const ed = window.testEditor,
+        root = ed.shadowRoot,
+        trail = (window.renameTrail = []);
+      const log = (e) =>
+        trail.push([
+          e.type,
+          e.target?.getAttribute?.('class') || e.target?.tagName,
+          Math.round(e.timeStamp),
+          e.pointerId ?? '',
+          root.activeElement?.dataset?.field || root.activeElement?.tagName || '',
+        ]);
+      for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'click', 'dblclick', 'focusin', 'focusout'])
+        root.addEventListener(type, log, true);
+      for (const name of ['pickItem', 'focusName']) {
+        const original = ed[name].bind(ed);
+        ed[name] = (...args) => {
+          trail.push(['call', name, JSON.stringify(ed.lastClick)]);
+          return original(...args);
+        };
+      }
+    });
     await page.mouse.dblclick(...roomSpot);
     await page
       .waitForFunction(() => window.testEditor.shadowRoot.activeElement?.dataset.field === 'name', null, {
@@ -1103,11 +1126,12 @@ async function workflow() {
     assert.equal(
       await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field),
       'name',
-      await editor.evaluate((el, [px, py]) => {
-        const hit = el.shadowRoot.elementFromPoint(px, py);
-        return 'hit ' + hit?.outerHTML.slice(0, 160) + ' tool ' + el.tool + ' selection ' + JSON.stringify(el.selection);
-      }, roomSpot),
+      JSON.stringify(await page.evaluate(() => window.renameTrail)),
     );
+    await page.evaluate(() => {
+      delete window.testEditor.pickItem;
+      delete window.testEditor.focusName;
+    });
     // Room properties are grouped, and Delete is set apart at the end.
     assert.deepEqual(await editor.locator('.inspector .inspector-group h3').allTextContents(), [
       'Name & Home Assistant',
