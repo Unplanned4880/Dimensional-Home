@@ -2931,8 +2931,7 @@ class DimensionalHomeEditor extends HTMLElement {
       '" value="' +
       esc(this.floor.short_name || '') +
       '"></label>' +
-      '<p class="note">Shown on the dashboard floor buttons and the round floor shortcut. Up to 12 characters; empty shows the floor number.</p>' +
-      '<p class="note">Drag the round badge on the plan to move the shortcut.</p>' +
+      '<p class="note">Shown on the dashboard floor buttons and round badge. Drag the badge on the plan to move it.</p>' +
       (this.floor.label_offset ? button('reset-floor-badge', 'Reset shortcut position') : '') +
       '<div class="floor-actions">' +
       button('add-floor', '+ Add floor', 'title="Add an empty floor above the highest one"') +
@@ -3363,7 +3362,7 @@ class DimensionalHomeEditor extends HTMLElement {
         group(
           'Position',
           place,
-          item.end ? 'Drag it on the plan to move it, or drag its end point.' : 'Drag it on the plan to move it.',
+          item.end ? 'Or drag it or its end point on the plan.' : 'Or drag it on the plan.',
         ) +
         group('Details', details) +
         danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z."')) +
@@ -3390,21 +3389,19 @@ class DimensionalHomeEditor extends HTMLElement {
         '<p class="note">Select an object on the plan or in 3D to edit it here.</p>' +
         '<ul class="inspector-tips">' +
         '<li>Drag an object to move it.</li>' +
-        '<li>Select a room or area, then drag its corners or sides to resize it.</li>' +
-        '<li>Select a wall, then drag its round end handles to move its ends.</li>' +
-        '<li>Drag the yellow dot above a selected name to place the name on the dashboard.</li>' +
+        '<li>Select a room, area or wall, then drag its round handles to resize it.</li>' +
+        '<li>The yellow dot above a selected name places the name on the dashboard.</li>' +
         '<li>Double-click a room or area to rename it.</li>' +
-        '<li>Add rooms, walls, doors, furniture and devices with Add tool.</li>' +
-        '<li>The mouse wheel zooms. The middle mouse button or Pan moves the view.</li>' +
+        '<li>Mouse wheel: zoom. Middle mouse button or Pan: move the view.</li>' +
         '</ul>' +
         '<h3>Keyboard</h3>' +
         '<dl class="inspector-keys">' +
         [
           ['Ctrl+Z', 'Undo'],
           ['Ctrl+Y', 'Redo'],
-          ['Ctrl+S', 'Save to dashboard'],
+          ['Ctrl+S', 'Save'],
           ['Ctrl+D', 'Duplicate furniture'],
-          ['Esc', 'Clear the selection and switch to Pan'],
+          ['Esc', 'Deselect, Pan mode'],
           ['Enter', 'Finish polygon'],
         ]
           .map(([key, effect]) => '<dt>' + key + '</dt><dd>' + effect + '</dd>')
@@ -3420,7 +3417,7 @@ class DimensionalHomeEditor extends HTMLElement {
       (item.label_offset
         ? button('reset-name', 'Reset name position', 'class="wide"')
         : '');
-    const nameHint = 'Drag the yellow dot above the name on the plan to move the name. Double-click to rename.';
+    const nameHint = 'Drag the yellow dot on the plan to move the name.';
     const corners = (prefix) =>
       '<details class="wide"><summary>Corner coordinates</summary><div class="fields">' +
       item.polygon
@@ -3439,13 +3436,12 @@ class DimensionalHomeEditor extends HTMLElement {
         ? button('unlink-ha-area', 'Unlink HA area', 'title="Remove the link. The area stays in Home Assistant."')
         : '') +
       '</div>';
-    const linkHint = 'Review devices lists the devices of the linked area here.';
     const position = item.position
       ? number('position0', 'X', item.position[0]) + number('position1', 'Z', item.position[1])
       : '';
     const sections = {
       areas: () =>
-        group('Name & Home Assistant', wide(field('name', 'Name', item.name || 'Outdoor area')) + areaLink(), linkHint) +
+        group('Name & Home Assistant', wide(field('name', 'Name', item.name || 'Outdoor area')) + areaLink()) +
         (item.outdoor || this.floor.site?.surfaces?.some((a) => a.id === item.id)
           ? group(
               'Surface',
@@ -3461,7 +3457,7 @@ class DimensionalHomeEditor extends HTMLElement {
         group(
           'Shape',
           corners('vertex'),
-          'Drag a corner to reshape this area or a side to move that side. Drag the area to move it.',
+          'Or drag the corners and sides on the plan.',
         ) +
         group('On the dashboard', nameControls(), nameHint),
       walls: () =>
@@ -3473,7 +3469,7 @@ class DimensionalHomeEditor extends HTMLElement {
             number('start1', 'Start Z', startOf(item)[1]) +
             number('to0', 'End X', item.to[0]) +
             number('to1', 'End Z', item.to[1]),
-          'Drag the round handles at the wall ends to move them.',
+          'Or drag the wall ends on the plan.',
         ) +
         group(
           'Look',
@@ -3488,17 +3484,16 @@ class DimensionalHomeEditor extends HTMLElement {
         ) +
         group(
           'Doors & windows',
-          button('wall-elevation', 'Wall elevation', 'class="wide"'),
-          'Opens a front view of this wall to add doors and windows or to split the wall.',
+          button('wall-elevation', 'Wall elevation', 'class="wide" title="Open a front view to add doors and windows or to split the wall"'),
         ),
       rooms: () =>
-        group('Name & Home Assistant', wide(field('name', 'Name', item.name)) + areaLink(), linkHint) +
+        group('Name & Home Assistant', wide(field('name', 'Name', item.name)) + areaLink()) +
         group(
           'Size',
           item.polygon
             ? corners('corner')
             : number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3]),
-          'Drag the room to move it. Drag a corner or side handle to resize it. Its walls follow.',
+          'Or drag the corners and sides on the plan.',
         ) +
         group(
           'Look',
@@ -3518,13 +3513,12 @@ class DimensionalHomeEditor extends HTMLElement {
             number('width', 'Width', item.width) +
             number('height', 'Height', item.height ?? (item.kind === 'window' ? 1.1 : 2.05)) +
             number('sill', 'Sill height', item.sill ?? 0),
-          'Drag it along the wall on the plan to move it.',
+          'Or drag it along the wall on the plan.',
         ) +
         group(
           'Home Assistant',
           this.entityField('entity', 'Door or window contact', item.entity, 'binary_sensor') +
             this.entityField('cover', 'Blind', item.cover, 'cover'),
-          'Optional: link a contact sensor and a blind.',
         ),
       stairs: () =>
         group(
@@ -3534,14 +3528,14 @@ class DimensionalHomeEditor extends HTMLElement {
             .join('') +
             number('rise', 'Rise', item.rise || 3) +
             number('rotation', 'Rotation °', item.rotation || 0),
-          'Drag the stairs on the plan to move them.',
+          'Or drag the stairs on the plan.',
         ),
       furniture: () =>
         group(
           'Name & Home Assistant',
           wide(field('name', 'Name', item.name || FURNITURE[item.kind][0])) +
             this.entityField('entity', 'Linked entity', item.entity),
-          'Optional: the dashboard shows a button for the linked entity on this piece.',
+          'The linked entity appears as a button on the dashboard.',
         ) +
         group(
           'Size & position',
@@ -3550,7 +3544,7 @@ class DimensionalHomeEditor extends HTMLElement {
             number('height', 'Height', item.height ?? 0.8) +
             number('rotation', 'Rotation °', item.rotation || 0) +
             position,
-          'Drag it on the plan or in 3D to move it.',
+          'Or drag it on the plan or in 3D.',
         ) +
         group(
           'Look',
@@ -3584,7 +3578,7 @@ class DimensionalHomeEditor extends HTMLElement {
               number('mount_height', 'Mount offset (m)', item.mount_height || 0)
             : number('height', 'Mounting height', item.height ?? (item.kind === 'light' ? 2.6 : 0))) +
             position,
-          'Drag it on the plan or in 3D to move it.',
+          'Or drag it on the plan or in 3D.',
         ) +
         (item.kind === 'weather'
           ? group(
