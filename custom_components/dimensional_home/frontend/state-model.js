@@ -342,6 +342,24 @@ export function validateModel(model) {
       )
     )
       throw Error('Invalid solar panel geometry or entity.');
+    // Optional label placement set in the editor.
+    const offset = (value) =>
+      value === undefined ||
+      (Array.isArray(value) &&
+        value.length === 2 &&
+        value.every((n) => Number.isFinite(n) && Math.abs(n) <= 500));
+    if (
+      !offset(floor.label_offset) ||
+      (floor.short_name !== undefined &&
+        (typeof floor.short_name !== 'string' || floor.short_name.length > 12))
+    )
+      throw Error('Invalid floor shortcut.');
+    for (const item of [...floor.rooms, ...(floor.areas || []), ...(floor.site?.surfaces || [])])
+      if (
+        !offset(item.label_offset) ||
+        (item.hide_label !== undefined && typeof item.hide_label !== 'boolean')
+      )
+        throw Error('Invalid name position.');
     if (walls.size !== floor.walls.length) throw Error('Duplicate wall ID.');
     for (const wall of floor.walls) {
       const a = wall.from_ || wall.from;

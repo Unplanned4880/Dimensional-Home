@@ -7,10 +7,17 @@ import {
   blankModel,
   moveRoom,
   openingPoint,
+  addFloor,
   placeItem,
+  removeFloor,
+  reshapeRoom,
   saveWallOpening,
   startOf,
 } from '../custom_components/dimensional_home/frontend/editor-model.js';
+import {
+  floorBadgePoint,
+  roomNamePoint,
+} from '../custom_components/dimensional_home/frontend/area-data.js';
 import { applySetup } from '../custom_components/dimensional_home/frontend/setup-model.js';
 
 const draft = blankModel();
@@ -95,4 +102,73 @@ assert.deepEqual(freeform.polygon, corners.map(([x, z]) => [x - 0.5, z + 2.5]));
 assert.deepEqual(freeform.rect, [-5.5, 0.5, 6, 5]);
 assert.deepEqual(imported.footprint, oldFootprint.map(([x, z]) => [x - 0.5, z + 2.5]));
 
-console.log('PASS: room movement, linked contents and openings, shared walls, docking, and undo');
+const ends = (floor) => floor.walls.map((wall) => [startOf(wall), wall.to]);
+
+// Resizing a room moves its own walls; doors keep their place.
+const single = blankModel().floors[0];
+const resized = addRoom(single, [0, 0], [4, 4]);
+const frontDoor = saveWallOpening(single, single.walls[0], { kind: 'door', offset: 1, width: 0.9, height: 2 });
+const sideWindow = saveWallOpening(single, single.walls[1], {
+  kind: 'window', offset: 2, width: 1, height: 1, sill: 1,
+});
+reshapeRoom(single, resized, [[0, 0], [6, 0], [6, 4], [0, 4]]);
+assert.deepEqual(resized.rect, [0, 0, 6, 4]);
+assert.equal(resized.polygon, undefined);
+assert.deepEqual(ends(single), [[[0, 0], [6, 0]], [[6, 0], [6, 4]], [[6, 4], [0, 4]], [[0, 4], [0, 0]]]);
+assert.deepEqual(openingPoint(single, frontDoor), [1, 0]);
+assert.deepEqual(openingPoint(single, sideWindow), [6, 2]);
+assert.deepEqual([single.width, single.depth], [6, 4]);
+reshapeRoom(single, resized, [[0, 0], [5, 0], [5, 3], [0, 3]]);
+assert.deepEqual(ends(single), [[[0, 0], [5, 0]], [[5, 0], [5, 3]], [[5, 3], [0, 3]], [[0, 3], [0, 0]]]);
+assert.deepEqual(openingPoint(single, frontDoor), [1, 0]);
+assert.throws(() => reshapeRoom(single, resized, [[0, 0], [0.2, 0], [0.2, 3], [0, 3]]), /0.5 m/);
+assert.throws(() => reshapeRoom(single, resized, [[0, 0], [0.8, 0], [0.8, 3], [0, 3]]), /fit in its wall/);
+
+// A neighbor keeps its outline and its walls when a room grows into it.
+const pair = blankModel().floors[0];
+const growing = addRoom(pair, [0, 0], [4, 4]);
+const neighbor = addRoom(pair, [4, 0], [8, 4]);
+reshapeRoom(pair, growing, [[0, 0], [5, 0], [5, 4], [0, 4]]);
+assert.deepEqual(neighbor.rect, [4, 0, 4, 4]);
+assert.ok(ends(pair).some(([a, b]) => a[0] === 4 && b[0] === 4), 'the shared wall stays');
+assert.ok(ends(pair).some(([a, b]) => a[0] === 5 && b[0] === 5), 'the grown room has its own wall');
+
+// Moving one side out past a shared corner adds the missing wall piece.
+const corner = blankModel().floors[0];
+const upper = addRoom(corner, [0, 0], [4, 4]);
+addRoom(corner, [4, 0], [8, 4]);
+reshapeRoom(corner, upper, [[0, -1], [4, -1], [4, 4], [0, 4]]);
+assert.ok(ends(corner).some(([a, b]) => String([a, b]) === String([[4, 0], [4, -1]])));
+assert.ok(ends(corner).some(([a, b]) => String([a, b]) === String([[0, 4], [0, -1]])));
+
+// Freeform rooms move single corners; imported rooms without walls just change outline.
+const shaped = blankModel().floors[0];
+const pentagon = addPolygonRoom(shaped, [[0, 0], [4, 0], [4, 3], [2, 5], [0, 3]]);
+reshapeRoom(shaped, pentagon, [[0, 0], [4, 0], [4, 3], [2, 6], [0, 3]]);
+assert.deepEqual(pentagon.polygon[3], [2, 6]);
+assert.ok(ends(shaped).some(([a, b]) => String([a, b]) === String([[4, 3], [2, 6]])));
+const plain = blankModel().floors[0];
+plain.rooms.push({ id: 'plain', name: 'Plain', rect: [0, 0, 3, 3] });
+reshapeRoom(plain, plain.rooms[0], [[0, 0], [5, 0], [5, 3], [0, 3]]);
+assert.deepEqual(plain.rooms[0].rect, [0, 0, 5, 3]);
+
+// Names follow their room through moves and resizes.
+plain.rooms[0].label_offset = [1, -0.5];
+assert.deepEqual(roomNamePoint(plain.rooms[0]), [3.5, 1]);
+assert.deepEqual(roomNamePoint(plain.rooms[0], true), [2.5, 1.5]);
+plain.label_offset = [-1, 0];
+assert.deepEqual(floorBadgePoint(plain), [plain.width * 0.96 - 1, plain.depth * 0.78]);
+
+// Floors can be deleted, never the last one, and the default floor moves on.
+const floors = new EditorSession(blankModel());
+assert.throws(() => floors.change((draft) => removeFloor(draft, draft.floors[0].id)), /at least one floor/);
+floors.change((draft) => addFloor(draft));
+const [ground, upstairs] = floors.model.floors.map(({ id }) => id);
+floors.change((draft) => removeFloor(draft, ground));
+assert.deepEqual(floors.model.floors.map(({ id }) => id), [upstairs]);
+assert.equal(floors.model.default_floor, upstairs);
+floors.undo();
+assert.deepEqual(floors.model.floors.map(({ id }) => id), [ground, upstairs]);
+assert.equal(floors.model.default_floor, ground);
+
+console.log('PASS: room movement, linked contents and openings, shared walls, docking, undo, room resizing, name placement, and floor deletion');

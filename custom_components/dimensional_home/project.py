@@ -44,6 +44,10 @@ def _rect(value):
     )
 
 
+def _offset(value):
+    return value is None or _point(value)
+
+
 def _require(condition, message):
     if not condition:
         raise InvalidProject(message)
@@ -89,6 +93,15 @@ def validate(model):
             and _number(floor.get("depth"), 0.05, 200)
             and _polygon(floor.get("footprint")),
             "Invalid floor dimensions.",
+        )
+        _require(
+            _offset(floor.get("label_offset"))
+            and (
+                "short_name" not in floor
+                or isinstance(floor["short_name"], str)
+                and len(floor["short_name"]) <= 12
+            ),
+            "Invalid floor shortcut.",
         )
         reference = floor.get("reference_image")
         if reference is not None:
@@ -208,6 +221,15 @@ def validate(model):
                 and entity.startswith("sensor.")
                 and ENTITY.fullmatch(entity),
                 "Invalid solar panel entity.",
+            )
+        surfaces = site.get("surfaces") or []
+        _require(isinstance(surfaces, list), "Invalid outdoor site.")
+        for item in floor["rooms"] + areas + surfaces:
+            _require(
+                isinstance(item, dict)
+                and _offset(item.get("label_offset"))
+                and isinstance(item.get("hide_label", False), bool),
+                "Invalid name position.",
             )
         lengths = {}
         for wall in floor["walls"]:

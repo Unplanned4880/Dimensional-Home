@@ -669,6 +669,60 @@ svg.plan,
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
+/* Name and shortcut placement for the dashboard card. */
+.plan[data-tool='select'] :is(.name-pin, .floor-badge circle) {
+  cursor: move;
+}
+.name-pin {
+  fill: #ffcf6e;
+  stroke: #273552;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.plan .name-handle {
+  fill: #ffe3a3;
+  text-decoration: underline dotted;
+}
+.plan .hidden-name {
+  opacity: 0.45;
+  font-style: italic;
+}
+.floor-badge circle {
+  fill: #22314dd9;
+  stroke: #a9bfff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.plan .floor-badge text {
+  font-size: 0.22px;
+  font-weight: 700;
+}
+.edge-handle {
+  fill: #ffffff;
+  stroke: #273552;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.room-handle {
+  fill: #a9bfff;
+  stroke: #273552;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.floor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+label.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+label.toggle input {
+  width: auto;
+  min-height: 0;
+}
 .handle {
   fill: var(--mint);
   stroke: #101a22;

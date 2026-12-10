@@ -1,6 +1,7 @@
 """Test revision storage and migration without a running Home Assistant."""
 
 import asyncio
+from copy import deepcopy
 import json
 from pathlib import Path
 import sys
@@ -99,6 +100,27 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             reference["src"] = unsafe
             with self.assertRaises(InvalidProject):
                 validate(self.model)
+
+    async def test_label_placement_round_trip(self):
+        floor = self.model["floors"][0]
+        floor["short_name"] = "EG"
+        floor["label_offset"] = [0.5, -1.25]
+        floor["rooms"][0]["label_offset"] = [-0.4, 0.3]
+        floor["rooms"][0]["hide_label"] = True
+        validate(self.model)
+        for key, value in (
+            ("label_offset", [1, 2, 3]),
+            ("label_offset", ["1", 2]),
+            ("hide_label", "yes"),
+        ):
+            broken = deepcopy(self.model)
+            broken["floors"][0]["rooms"][0][key] = value
+            with self.assertRaises(InvalidProject):
+                validate(broken)
+        broken = deepcopy(self.model)
+        broken["floors"][0]["short_name"] = "x" * 13
+        with self.assertRaises(InvalidProject):
+            validate(broken)
 
     async def test_fixture_solar_and_weather_round_trip(self):
         floor = self.model["floors"][0]

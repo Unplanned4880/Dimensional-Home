@@ -22,6 +22,8 @@ import {
   placeItem,
   readModel,
   rectangle,
+  removeFloor,
+  reshapeRoom,
   saveWallOpening,
   setSurface,
   setWallDimensions,
@@ -1044,6 +1046,7 @@ class DimensionalHomeEditor extends HTMLElement {
     );
   }
   canEdit(kind) {
+    if (kind === 'floor-badge') return !this.layerState.walls.hidden;
     const layer =
       this.layerState[kind === 'outdoor' ? 'areas' : kind === 'roof' ? 'walls' : layerFor[kind]];
     return !!layer && !layer.hidden && !layer.locked;
@@ -1468,6 +1471,38 @@ class DimensionalHomeEditor extends HTMLElement {
         this.chooseFloor(floor.id);
         break;
       }
+      case 'delete-floor': {
+        const floor = this.floor,
+          model = this.session.model;
+        if (model.floors.length < 2) throw Error('A house needs at least one floor.');
+        const contents = floor.rooms.length + floor.markers.length + floor.furniture.length;
+        const question =
+          t(language(), 'Delete this floor?') +
+          ' ' +
+          floor.name +
+          (contents
+            ? ' · ' +
+              t(language(), floor.rooms.length + ' rooms, ' + floor.markers.length + ' devices and ' + floor.furniture.length + ' furniture items')
+            : '') +
+          '\n' +
+          t(language(), 'You can undo this until you leave the editor.');
+        if (!window.confirm(question)) return;
+        const next = this.session.change((draft) => removeFloor(draft, floor.id));
+        this.chooseFloor(next.id);
+        this.status('Floor deleted.');
+        break;
+      }
+      case 'reset-floor-badge':
+        this.edit((floor) => {
+          delete floor.label_offset;
+        }, undefined, false);
+        break;
+      case 'reset-name':
+        if (!this.item || !['rooms', 'areas'].includes(this.selection?.kind)) return;
+        this.edit((floor) => {
+          delete this.object(floor, this.selection.kind, this.selection.id).label_offset;
+        }, undefined, false);
+        break;
       case 'finish-polygon':
         this.finishPolygon();
         break;
@@ -1869,6 +1904,14 @@ class DimensionalHomeEditor extends HTMLElement {
       this.device = target.value;
       return;
     }
+    if (target.matches('.floor-short-name')) {
+      const value = target.value.trim().slice(0, 12);
+      this.edit((floor) => {
+        if (value) floor.short_name = value;
+        else delete floor.short_name;
+      }, undefined, false);
+      return;
+    }
     if (target.matches('.project-name,.floor-name,.floor-height')) {
       const value = target.value.trim();
       if (!value) return this.refresh();
@@ -1903,7 +1946,15 @@ class DimensionalHomeEditor extends HTMLElement {
           (!Number.isFinite(value) || Math.abs(value) > (key === 'angle' ? 360 : 200))
         )
           throw Error('Invalid dimension.');
-        if (kind === 'outdoor') {
+        if (key === 'show_name') {
+          if (target.checked) delete item.hide_label;
+          else item.hide_label = true;
+        } else if (kind === 'rooms' && key.startsWith('corner-')) {
+          const [, index, axis] = key.split('-'),
+            outline = item.polygon.map((point) => [...point]);
+          outline[Number(index)][Number(axis)] = value;
+          reshapeRoom(floor, item, outline);
+        } else if (kind === 'outdoor') {
           if (/^(from|end)[01]$/.test(key)) {
             const endpoint = key.startsWith('end'),
               point = [...(endpoint ? item.end : item.position)];
@@ -1980,25 +2031,9 @@ class DimensionalHomeEditor extends HTMLElement {
           setWallPoint(floor, item, end, point);
         } else if (kind === 'rooms' && /^[wd]$/.test(key)) {
           if (value < 0.5 || value > 100 || item.polygon) throw Error('Invalid room dimension.');
-          const old = rectangle(item.rect),
-            next = [...item.rect];
+          const next = [...item.rect];
           next[key === 'w' ? 2 : 3] = value;
-          const corners = rectangle(next);
-          for (let i = 0; i < 4; i++)
-            if (old[i].some((n, j) => n !== corners[i][j])) {
-              const wall = floor.walls.find((w) =>
-                [startOf(w), w.to].some((p) => p.every((n, j) => Math.abs(n - old[i][j]) < 0.0001)),
-              );
-              if (wall)
-                setWallPoint(
-                  floor,
-                  wall,
-                  startOf(wall).every((n, j) => Math.abs(n - old[i][j]) < 0.0001) ? 'start' : 'to',
-                  corners[i],
-                );
-            }
-          item.rect = next;
-          delete item.polygon;
+          reshapeRoom(floor, item, rectangle(next));
         } else if (/^position[01]$/.test(key)) {
           const point = [...item.position];
           point[Number(key.at(-1))] = value;
@@ -2109,7 +2144,7 @@ class DimensionalHomeEditor extends HTMLElement {
       this.canEdit(hit.kind) &&
       (hit.end ||
         ['openings', 'stairs', 'furniture', 'markers', 'outdoor'].includes(hit.kind) ||
-        (kind === 'plan' && ['rooms', 'areas', 'roof'].includes(hit.kind)));
+        (kind === 'plan' && ['rooms', 'areas', 'roof', 'floor-badge'].includes(hit.kind)));
     const placing =
       !['select', 'pan'].includes(this.tool) &&
       (kind === 'plan' || !PLAN_TOOLS.includes(this.tool));
@@ -2218,7 +2253,7 @@ class DimensionalHomeEditor extends HTMLElement {
       const floor = structuredClone(this.floor);
       try {
         this.applyDrag(floor, this.drag, point);
-        this.plan.render(floor, this.layerState, this.drag, this.snap, this.exterior);
+        this.plan.render(floor, this.layerState, this.drag, this.snap, this.exterior, this.planExtras());
         this.drag.planPreview = true;
       } catch {
         /* Keep the last valid position while dragging. */
@@ -2264,7 +2299,7 @@ class DimensionalHomeEditor extends HTMLElement {
       node.classList.remove('drag-preview');
     }
     if (this.drag?.planPreview)
-      this.plan.render(this.floor, this.layerState, this.selection, this.snap, this.exterior);
+      this.plan.render(this.floor, this.layerState, this.selection, this.snap, this.exterior, this.planExtras());
     if (!this.drag?.object || !this.viewer) return;
     this.drag.object.position.copy(this.drag.original);
     this.drag.object.rotation.y = this.drag.rotation;
@@ -2276,6 +2311,31 @@ class DimensionalHomeEditor extends HTMLElement {
       item = this.object(floor, kind, id);
     const translated = (position) =>
       position.map((n, i) => Math.round((n + point[i] - drag.point[i]) * 1000) / 1000);
+    if (kind === 'floor-badge' || drag.label) {
+      // Names and the floor shortcut store an offset from their automatic spot.
+      const target = kind === 'floor-badge' ? floor : item;
+      const offset = translated(target.label_offset || [0, 0]);
+      if (offset.some((n) => Math.abs(n) > 500)) throw Error('Invalid name position.');
+      if (offset.every((n) => Math.abs(n) < 0.0005)) delete target.label_offset;
+      else target.label_offset = offset;
+      return;
+    }
+    if (kind === 'rooms' && (vertex !== undefined || drag.edge !== undefined)) {
+      reshapeRoom(
+        floor,
+        item,
+        this.shapeOutline(item.polygon || rectangle(item.rect), !item.polygon, point, drag),
+      );
+      return;
+    }
+    if (kind === 'areas' && drag.edge !== undefined) {
+      this.updateOutline(
+        floor,
+        item,
+        this.shapeOutline(item.polygon, item.shape === 'rectangle', point, drag),
+      );
+      return;
+    }
     if (kind === 'roof') {
       if (vertex === undefined) item.center = translated(item.center);
       else {
@@ -2305,6 +2365,40 @@ class DimensionalHomeEditor extends HTMLElement {
         ),
       );
   }
+  // Double-clicking a room or area jumps to its name field.
+  focusName() {
+    if (this.$('#properties-sidebar').hidden) this.action('toggle-properties-sidebar');
+    const input = this.$('.inspector [data-field="name"]');
+    input?.focus();
+    input?.select();
+  }
+  // Corner and side handles of rooms and areas. A rectangle keeps its shape:
+  // a corner moves its two sides and a side moves in one direction. On a
+  // freeform shape a corner moves alone and a side moves with both corners.
+  shapeOutline(points, rectangular, point, { vertex, edge, point: start }) {
+    const outline = points.map((p) => [...p]);
+    if (edge === undefined)
+      return moveAreaOutline(
+        { polygon: outline, shape: rectangular ? 'rectangle' : 'polygon' },
+        point,
+        null,
+        vertex,
+      );
+    const i = Number(edge),
+      a = outline[i],
+      b = outline[(i + 1) % outline.length];
+    if (rectangular) {
+      const axis = Math.abs(a[1] - b[1]) < 0.0001 ? 1 : 0,
+        from = a[axis];
+      for (const corner of outline)
+        if (Math.abs(corner[axis] - from) < 0.0001) corner[axis] = point[axis];
+      return outline;
+    }
+    for (const corner of [a, b])
+      for (const axis of [0, 1])
+        corner[axis] = Math.round((corner[axis] + point[axis] - start[axis]) * 1000) / 1000;
+    return outline;
+  }
   pointerUp(kind, event) {
     const press = this.press,
       drag = this.drag;
@@ -2320,14 +2414,35 @@ class DimensionalHomeEditor extends HTMLElement {
     if (delta > 7 && !drag) return;
     this.perform(() => {
       if (this.tool === 'select') {
-        const hit = press.hit,
-          item = hit && this.object(this.floor, hit.kind, hit.id);
+        const hit = press.hit;
+        if (hit?.kind === 'floor-badge') {
+          const point = drag?.point && delta >= 5 && this.point(kind, event);
+          if (point) {
+            this.edit((floor) => this.applyDrag(floor, drag, point), undefined, false);
+            this.status('Floor shortcut placed.');
+          } else this.status('Drag the floor shortcut to place it on the dashboard house view.');
+          return;
+        }
+        const item = hit && this.object(this.floor, hit.kind, hit.id);
         if (!item) {
           if (kind === 'plan' || this.selection?.kind !== 'roof') this.pickItem();
           return;
         }
         if (!drag?.point || delta < 5) {
+          // The plan captures the pointer, so a double click is detected here.
+          const now = performance.now(),
+            last = this.lastClick;
+          this.lastClick = { kind: hit.kind, id: hit.id, at: now };
           this.pickItem(hit.kind, item);
+          if (
+            ['rooms', 'areas'].includes(hit.kind) &&
+            last?.kind === hit.kind &&
+            last.id === hit.id &&
+            now - last.at < 450
+          ) {
+            this.lastClick = null;
+            this.focusName();
+          }
           return;
         }
         const point = this.point(kind, event);
@@ -2338,7 +2453,9 @@ class DimensionalHomeEditor extends HTMLElement {
           this.edit(
             (floor) => this.applyDrag(floor, drag, point),
             hit.kind === 'furniture' ? hit.id : undefined,
+            !drag.label,
           );
+          if (drag.label) this.status('Name placed. The dashboard shows it here.');
         } catch (error) {
           this.selection = previous;
           throw error;
@@ -2543,7 +2660,7 @@ class DimensionalHomeEditor extends HTMLElement {
     this.$('.plan-view').hidden = this.view === 'scene';
     this.$('.scene-view').hidden = this.view === 'plan';
     this.$('.split-resize').hidden = this.view !== 'split';
-    this.plan.render(this.floor, this.layerState, this.selection, this.snap, this.exterior);
+    this.plan.render(this.floor, this.layerState, this.selection, this.snap, this.exterior, this.planExtras());
     if (this.measurement) this.plan.guide(...this.measurement, 'measure');
     if (this.calibrationPoints) this.plan.guide(...this.calibrationPoints, 'calibrate');
     if (this.drawingPolygon && this.points.length) this.plan.outlineGuide(this.points);
@@ -2556,6 +2673,15 @@ class DimensionalHomeEditor extends HTMLElement {
     }
     this.$('.sun-north-angle').value = this.session.model.north_angle ?? 0;
     this.renderSunPreview();
+  }
+  // The floor shortcut is shown on the plan so it can be dragged into place.
+  planExtras() {
+    const index = this.session.model.floors.indexOf(this.floor);
+    return {
+      badge: this.floor.short_name || String(index + 1),
+      badgeTitle: t(language(), 'Floor shortcut on the dashboard house view. Drag to place it.'),
+      nameTitle: t(language(), 'Drag to place the name on the dashboard.'),
+    };
   }
   render3D(rebuild) {
     try {
@@ -2718,7 +2844,21 @@ class DimensionalHomeEditor extends HTMLElement {
       '<label>Elevation (m)<input type="number" step="0.1" class="floor-height" value="' +
       this.floor.elevation +
       '"></label>' +
-      button('add-floor', '+ Add floor');
+      '<label>Floor shortcut<input class="floor-short-name" maxlength="12" placeholder="' +
+      (this.session.model.floors.indexOf(this.floor) + 1) +
+      '" value="' +
+      esc(this.floor.short_name || '') +
+      '"></label>' +
+      '<p class="note">Shown on the dashboard house view. Drag the round badge on the plan to place it.</p>' +
+      (this.floor.label_offset ? button('reset-floor-badge', 'Reset shortcut position') : '') +
+      '<div class="floor-actions">' +
+      button('add-floor', '+ Add floor') +
+      button(
+        'delete-floor',
+        'Delete floor',
+        'class="danger"' + (this.session.model.floors.length < 2 ? ' disabled title="A house needs at least one floor."' : ''),
+      ) +
+      '</div>';
     const projects = this.$('.project-select');
     const entries = new Map(this.projects.map((p) => [p.id, { ...p }]));
     for (const draft of this.drafts)
@@ -3114,6 +3254,25 @@ class DimensionalHomeEditor extends HTMLElement {
         '<p class="note">Select an object to edit its position, dimensions, or entity links. Drag an object or a wall endpoint to move it.</p>';
       return;
     }
+    // Where the name appears on the dashboard card.
+    const nameControls = () =>
+      '<label class="toggle wide"><input type="checkbox" data-field="show_name"' +
+      (item.hide_label ? '' : ' checked') +
+      '> Show name on the dashboard</label>' +
+      (item.label_offset
+        ? button('reset-name', 'Reset name position', 'class="wide"')
+        : '') +
+      '<p class="note wide">Drag the yellow dot above the name on the plan to place the name on the dashboard. Double-click a room or area to rename it.</p>';
+    const corners = (prefix) =>
+      '<details class="wide"><summary>Corner coordinates</summary><div class="fields">' +
+      item.polygon
+        .map(
+          ([x, z], i) =>
+            number(prefix + '-' + i + '-0', 'Point ' + (i + 1) + ' X', x) +
+            number(prefix + '-' + i + '-1', 'Point ' + (i + 1) + ' Z', z),
+        )
+        .join('') +
+      '</div></details>';
     const areaLink = () =>
       select('ha_area', 'Home Assistant area', this.areaOptions(item.ha_area)) +
       button('create-ha-area', 'Create HA area') +
@@ -3131,15 +3290,9 @@ class DimensionalHomeEditor extends HTMLElement {
                 .join(''),
             ) + number('level', 'Elevation (m)', item.level || 0)
           : '') +
-        '<p class="note wide">Drag a corner to reshape this area. Drag the area to move it.</p><details class="wide"><summary>Corner coordinates</summary><div class="fields">' +
-        item.polygon
-          .map(
-            ([x, z], i) =>
-              number('vertex-' + i + '-0', 'Point ' + (i + 1) + ' X', x) +
-              number('vertex-' + i + '-1', 'Point ' + (i + 1) + ' Z', z),
-          )
-          .join('') +
-        '</div></details>',
+        '<p class="note wide">Drag a corner to reshape this area. Drag the area to move it.</p>' +
+        corners('vertex') +
+        nameControls(),
       walls: () =>
         number('length', 'Length (m)', Number(wallDimensions(item).length.toFixed(3))) +
         number('angle', 'Angle (°)', Number(wallDimensions(item).angle.toFixed(3))) +
@@ -3158,9 +3311,11 @@ class DimensionalHomeEditor extends HTMLElement {
         button('wall-elevation', 'Wall elevation', 'class="wide"'),
       rooms: () =>
         field('name', 'Name', item.name) +
-        (item.editor_generated && !item.polygon
-          ? number('w', 'Width', item.rect[2]) + number('d', 'Depth', item.rect[3])
-          : '') +
+        (item.polygon
+          ? ''
+          : number('w', 'Width', item.rect[2]) + number('d', 'Depth', item.rect[3])) +
+        '<p class="note wide">Drag the room to move it. Drag a corner or side handle to resize it. Its walls follow.</p>' +
+        (item.polygon ? corners('corner') : '') +
         areaLink() +
         select(
           'material',
@@ -3169,7 +3324,8 @@ class DimensionalHomeEditor extends HTMLElement {
             .map(([k, v]) => option(k, v))
             .join(''),
         ) +
-        field('color', 'Floor color', item.color || '#ffffff', 'color'),
+        field('color', 'Floor color', item.color || '#ffffff', 'color') +
+        nameControls(),
       openings: () =>
         number('offset', 'Distance from wall start', item.offset) +
         number('width', 'Width', item.width) +

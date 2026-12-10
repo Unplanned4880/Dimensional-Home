@@ -1,5 +1,12 @@
 import { outdoorItems } from './outdoor-objects.js';
-import { areaLabelPoint, areasFor, areaNames, areaSize } from './area-data.js';
+import {
+  areasFor,
+  areaNames,
+  areaNamePoint,
+  areaSize,
+  floorBadgePoint,
+  roomNamePoint,
+} from './area-data.js';
 import {
   boxFor,
   distance,
@@ -139,7 +146,9 @@ export class FloorPlan {
     this.bounds = [p[0] + (x - p[0]) * factor, p[1] + (z - p[1]) * factor, w * factor, d * factor];
     this.svg.setAttribute('viewBox', this.bounds.join(' '));
   }
-  render(floor, layers, selection, snap, exterior = false) {
+  // extras.badge is the floor shortcut text shown on the dashboard house view;
+  // extras.badgeTitle and extras.nameTitle are translated tooltips.
+  render(floor, layers, selection, snap, exterior = false, extras = {}) {
     if (!this.bounds) this.fit(floor, 0.9, exterior);
     this.svg.toggleAttribute('data-rooms-unlocked', !layers.walls.locked);
     this.svg.setAttribute('viewBox', this.bounds.join(' '));
@@ -168,17 +177,56 @@ export class FloorPlan {
         points,
         'class="' + cls + selected(selection, collection, item) + '" ' + attrs(collection, item.id),
       );
-    const roomLabels = [];
+    const roomLabels = [],
+      scale = Math.max(0.01, this.svg.getScreenCTM()?.a || 1),
+      roomHandles = [];
+    // The dot above a selected name drags the name, so dragging the room or
+    // area itself still moves it.
+    const namePin = (collection, item, [x, z]) =>
+      '<circle class="name-pin" cx="' + x + '" cy="' + (z - 0.42) + '" r="' + Math.max(0.08, 7 / scale) +
+      '" ' + attrs(collection, item.id) + ' data-label="name"><title>' + esc(extras.nameTitle || '') +
+      '</title></circle>';
     const rooms = layers.walls.hidden
       ? ''
       : floor.rooms
           .map((room) => {
             const points = room.polygon || rectangle(room.rect),
-              [x, z] = areaLabelPoint({ polygon: points });
+              [x, z] = roomNamePoint(room),
+              editable = selected(selection, 'rooms', room) && !layers.walls.locked;
+            // The selected room's name can be dragged to place it on the dashboard.
             roomLabels.push(
-              text([x, z - 0.08], room.name, 'class="room-label" ' + attrs('rooms', room.id)),
+              text(
+                [x, z - 0.08],
+                room.name,
+                'class="room-label' +
+                  (room.hide_label ? ' hidden-name' : '') +
+                  (editable ? ' name-handle' : '') +
+                  '" ' +
+                  attrs('rooms', room.id),
+              ),
+              editable ? namePin('rooms', room, [x, z]) : '',
               text([x, z + 0.16], meters(areaSize(points)) + ' m²', 'class="measure"'),
             );
+            if (editable) {
+              // Corners resize the room; on a rectangle the sides resize one direction.
+              points.forEach((point, i) => {
+                const next = points[(i + 1) % points.length];
+                roomHandles.push(
+                    circle(
+                      point.map((n, axis) => (n + next[axis]) / 2),
+                      Math.max(0.07, 6 / scale),
+                      'class="handle edge-handle" data-edge="' + i + '" ' + attrs('rooms', room.id),
+                    ),
+                  );
+                roomHandles.push(
+                  circle(
+                    point,
+                    Math.max(0.1, 8 / scale),
+                    'class="handle room-handle" data-vertex="' + i + '" ' + attrs('rooms', room.id),
+                  ),
+                );
+              });
+            }
             return shape('rooms', room, points, 'room');
           })
           .join('');
@@ -260,35 +308,46 @@ export class FloorPlan {
       ? ''
       : areaItems
           .map((area, i) => {
-            const [x, z, w, d] = boxFor(area.polygon),
-              active = selected(selection, 'areas', area);
+            const [x, z] = areaNamePoint(area),
+              active = selected(selection, 'areas', area),
+              editable = active && !layers.areas.locked;
             return (
               shape('areas', area, area.polygon, area.outdoor ? 'outdoor-area' : 'indoor-area') +
-              text([x + w / 2, z + d / 2], names[i]) +
+              text(
+                [x, z],
+                names[i],
+                'class="area-name' +
+                  (area.hide_label ? ' hidden-name' : '') +
+                  (editable ? ' name-handle' : '') +
+                  '"',
+              ) +
+              (editable ? namePin('areas', area, [x, z + 0.08]) : '') +
               (active
-                ? text(
-                    [x + w / 2, z + d / 2 + 0.22],
-                    meters(areaSize(area.polygon)) + ' m²',
-                    'class="measure"',
-                  )
+                ? text([x, z + 0.22], meters(areaSize(area.polygon)) + ' m²', 'class="measure"')
                 : '')
             );
           })
           .join('');
     const activeArea = areaItems.find((area) => selected(selection, 'areas', area));
-    const scale = Math.max(0.01, this.svg.getScreenCTM()?.a || 1);
+    // Corners reshape the selected area; side handles move one side.
     const handles =
       !layers.areas.hidden && !layers.areas.locked && activeArea
         ? activeArea.polygon
-            .map((p, i) =>
-              circle(
-                p,
-                Math.max(0.1, 8 / scale),
-                'class="handle area-handle" data-vertex="' +
-                  i +
-                  '" ' +
-                  attrs('areas', activeArea.id),
-              ),
+            .map(
+              (p, i, polygon) =>
+                circle(
+                  p.map((n, axis) => (n + polygon[(i + 1) % polygon.length][axis]) / 2),
+                  Math.max(0.07, 6 / scale),
+                  'class="handle edge-handle" data-edge="' + i + '" ' + attrs('areas', activeArea.id),
+                ) +
+                circle(
+                  p,
+                  Math.max(0.1, 8 / scale),
+                  'class="handle area-handle" data-vertex="' +
+                    i +
+                    '" ' +
+                    attrs('areas', activeArea.id),
+                ),
             )
             .join('')
         : '';
@@ -395,7 +454,18 @@ export class FloorPlan {
       devices +
       outdoor +
       handles +
+      roomHandles.join('') +
       roof +
+      (extras.badge && !layers.walls.hidden
+        ? '<g class="floor-badge" data-kind="floor-badge" data-id="floor" transform="translate(' +
+          floorBadgePoint(floor).join(' ') +
+          ')"><title>' +
+          esc(extras.badgeTitle || '') +
+          '</title>' +
+          circle([0, 0], 0.3) +
+          text([0, 0.07], extras.badge) +
+          '</g>'
+        : '') +
       '<g class="guide" pointer-events="none"></g>';
   }
   outlineGuide(points, { closed = false, cursor = null } = {}) {

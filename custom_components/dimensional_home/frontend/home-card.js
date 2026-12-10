@@ -1,6 +1,13 @@
 import { VERSION } from './version.js';
 import { language, localizeUI, t, LANGUAGE_EVENT } from './i18n.js';
-import { areasFor, areaContains, areaNames, areaLabelPoint } from './area-data.js';
+import {
+  areasFor,
+  areaContains,
+  areaNames,
+  areaNamePoint,
+  roomNamePoint,
+  floorBadgePoint,
+} from './area-data.js';
 import { entityPresentation } from './entity-types.js';
 import { HomeScene } from './home-scene.js';
 import { pickWeatherEntity } from './live-effects.js';
@@ -2356,7 +2363,7 @@ export class DimensionalHomeView extends HTMLElement {
     this._areas = list.map((entry, i) => ({
       ...entry,
       name: names[i],
-      point: areaLabelPoint(entry.area),
+      point: areaNamePoint(entry.area),
     }));
     bar.hidden = this.config.show_areas === false || !list.length;
     bar.innerHTML = list
@@ -2417,7 +2424,7 @@ export class DimensionalHomeView extends HTMLElement {
   _areaModelLabels() {
     return (this._areas || [])
       .map(({ area, floor, name }, i) => {
-        if (area.roomId) return '';
+        if (area.roomId || area.hide_label) return '';
         const selected =
           this.focusedArea?.area.id === area.id && this.focusedArea.floor.id === floor.id;
         if (this.focusedArea && !selected) return '';
@@ -2630,7 +2637,7 @@ export class DimensionalHomeView extends HTMLElement {
     if (this._outdoorView()) {
       for (const el of this.shadowRoot.querySelectorAll('.house-floor')) {
         const floor = this.model.floors.find((f) => f.id === el.dataset.floor),
-          p = this.viewer.project(floor.width * 0.96, floor.depth * 0.78, floor.elevation + 0.4);
+          p = this.viewer.project(...floorBadgePoint(floor), floor.elevation + 0.4);
         el.style.left = p.x + 'px';
         el.style.top = p.y + 'px';
         el.hidden = !p.visible;
@@ -2671,9 +2678,13 @@ export class DimensionalHomeView extends HTMLElement {
       .map((item) => this.viewer.project(...item.position, 0.38));
     for (const el of this.shadowRoot.querySelectorAll('.room-label[data-room]')) {
       const room = floor.rooms.find((r) => r.id === el.dataset.room);
-      const [x, z, w, d] = room.rect;
-      const p = this.viewer.project(x + w / 2, z + d * 0.52, 0.1);
-      if (markerPoints.some((m) => Math.abs(m.x - p.x) < 55 && Math.abs(m.y - p.y) < 24)) p.y += 29;
+      const p = this.viewer.project(...roomNamePoint(room), 0.1);
+      // A name placed in the editor stays where it was put.
+      if (
+        !room.label_offset &&
+        markerPoints.some((m) => Math.abs(m.x - p.x) < 55 && Math.abs(m.y - p.y) < 24)
+      )
+        p.y += 29;
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';
       el.hidden = !p.visible || !this.showLabels;

@@ -94,6 +94,40 @@ export function areaLabelPoint(area) {
   return span ? center : area.polygon[0];
 }
 
+// Names and shortcuts sit at an automatic point. A label_offset [dx, dz] set in
+// the editor shifts them from there, so they follow when the room or area moves.
+const shifted = (point, offset) =>
+  Array.isArray(offset) && offset.length === 2 && offset.every(Number.isFinite)
+    ? [point[0] + offset[0], point[1] + offset[1]]
+    : point;
+
+export function areaNamePoint(area) {
+  return shifted(areaLabelPoint(area), area.label_offset);
+}
+
+export function roomOutlinePoints(room) {
+  const [x, z, w, d] = room.rect;
+  return (
+    room.polygon || [
+      [x, z],
+      [x + w, z],
+      [x + w, z + d],
+      [x, z + d],
+    ]
+  );
+}
+
+export function roomNamePoint(room, automatic = false) {
+  const point = areaLabelPoint({ polygon: roomOutlinePoints(room) });
+  return automatic ? point : shifted(point, room.label_offset);
+}
+
+// The floor shortcut on the whole-house view of the dashboard card.
+export function floorBadgePoint(floor, automatic = false) {
+  const point = [floor.width * 0.96, floor.depth * 0.78];
+  return automatic ? point : shifted(point, floor.label_offset);
+}
+
 export function areaSize(points) {
   return (
     Math.abs(

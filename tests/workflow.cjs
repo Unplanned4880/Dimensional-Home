@@ -475,6 +475,15 @@ async function workflow() {
     await dragPlan([8.25, 3.5], [8.5, 3.75]);
     assert.deepEqual((await floor()).areas[0].polygon[0], [7.75, 2.25]);
     await action('undo');
+    // A side handle moves one side of a rectangular area.
+    await dragPlan([9, 3.5], [10, 3.5]);
+    assert.deepEqual((await floor()).areas[0].polygon, [
+      [7.5, 2],
+      [10, 2],
+      [10, 5],
+      [7.5, 5],
+    ]);
+    await action('undo');
     const areaName = editor.locator('.inspector [data-field=name]');
     await areaName.fill('Test Terrace');
     await areaName.press('Tab');
@@ -993,6 +1002,59 @@ async function workflow() {
       position: [setupFloor.markers[0].position[0] + 0.75, setupFloor.markers[0].position[1] + 0.5],
     });
     await action('undo');
+    assert.deepEqual(await model(), guided);
+
+    // Resize a room by a side handle; its walls follow.
+    await planClick(x + w - 0.5, z + 0.5);
+    await editor.locator('.edge-handle[data-edge="1"]').waitFor();
+    await dragPlan([x + w, z + d / 2], [x + w + 1, z + d / 2]);
+    const grown = await floor();
+    assert.deepEqual(grown.rooms[0].rect, [x, z, w + 1, d]);
+    assert.equal(grown.rooms[0].polygon, undefined, 'a rectangle stays a rectangle');
+    assert.ok(grown.walls.some((wall) => (wall.from_ || wall.from)[0] === x + w + 1 && wall.to[0] === x + w + 1));
+    // Drag the selected room's name to place it on the dashboard.
+    const nameBox = await editor.locator('.plan .name-pin').boundingBox();
+    const meter = await editor.locator('svg.plan').evaluate((svg) => svg.getScreenCTM().a);
+    await page.mouse.move(nameBox.x + nameBox.width / 2, nameBox.y + nameBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(nameBox.x + nameBox.width / 2 + meter, nameBox.y + nameBox.height / 2, { steps: 5 });
+    await page.mouse.up();
+    const placed = (await floor()).rooms[0];
+    assert.ok(Math.abs(placed.label_offset[0] - 1) <= 0.25 && Math.abs(placed.label_offset[1]) <= 0.25);
+    assert.deepEqual(placed.rect, [x, z, w + 1, d], 'dragging the name does not move the room');
+    await action('reset-name');
+    assert.equal((await floor()).rooms[0].label_offset, undefined);
+    await editor.locator('.inspector [data-field="show_name"]').uncheck();
+    assert.equal((await floor()).rooms[0].hide_label, true);
+    // Double-click a room to rename it.
+    const roomCenter = await planPoint([x + 0.4, z + d - 0.4]);
+    await page.mouse.dblclick(...roomCenter);
+    assert.equal(await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field), 'name');
+    // The floor shortcut text and position.
+    await editor.locator('.floor-short-name').fill('GF');
+    await editor.locator('.floor-short-name').press('Tab');
+    assert.equal((await floor()).short_name, 'GF');
+    assert.equal(await editor.locator('.floor-badge text').textContent(), 'GF');
+    const badge = await editor.locator('.floor-badge circle').boundingBox();
+    await page.mouse.move(badge.x + badge.width / 2, badge.y + badge.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(badge.x + badge.width / 2 - 2 * meter, badge.y + badge.height / 2, { steps: 5 });
+    await page.mouse.up();
+    assert.ok((await floor()).label_offset[0] < -1);
+    await action('reset-floor-badge');
+    assert.equal((await floor()).label_offset, undefined);
+    // Delete a floor and bring it back with undo.
+    const beforeDelete = await model();
+    await action('delete-floor');
+    assert.equal((await model()).floors.length, beforeDelete.floors.length - 1);
+    assert.ok((await model()).floors.every((f) => f.id !== setupFloor.id));
+    await action('undo');
+    assert.deepEqual(await model(), beforeDelete);
+    await page.evaluate(([target, floorId]) => {
+      const session = window.testEditor.session;
+      while (session.undoStack.length && JSON.stringify(session.model) !== target) session.undo();
+      window.testEditor.chooseFloor(floorId);
+    }, [JSON.stringify(guided), setupFloor.id]);
     assert.deepEqual(await model(), guided);
     await action('view-' + startingView);
 

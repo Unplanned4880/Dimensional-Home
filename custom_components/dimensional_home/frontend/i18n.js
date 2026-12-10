@@ -342,6 +342,32 @@ Hail|Hagel
 Thunderstorms|Gewitter
 Weather appearance|Wetterdarstellung
 Weather entity|Wetter-Entität
+Floor shortcut on the dashboard house view. Drag to place it.|Etagen-Kürzel in der Hausansicht des Dashboards. Zum Platzieren ziehen.
+Floor shortcut placed.|Etagen-Kürzel platziert.
+Drag the floor shortcut to place it on the dashboard house view.|Ziehe das Etagen-Kürzel, um es in der Hausansicht des Dashboards zu platzieren.
+Name placed. The dashboard shows it here.|Name platziert. Das Dashboard zeigt ihn an dieser Stelle.
+Delete this floor?|Diese Etage löschen?
+You can undo this until you leave the editor.|Du kannst das rückgängig machen, solange der Editor geöffnet ist.
+Floor deleted.|Etage gelöscht.
+A house needs at least one floor.|Ein Haus braucht mindestens eine Etage.
+This floor no longer exists.|Diese Etage gibt es nicht mehr.
+Show name on the dashboard|Namen im Dashboard anzeigen
+Reset name position|Namensposition zurücksetzen
+Drag the yellow dot above the name on the plan to place the name on the dashboard. Double-click a room or area to rename it.|Ziehe den gelben Punkt über dem Namen im Grundriss, um den Namen im Dashboard zu platzieren. Doppelklicke auf einen Raum oder Bereich, um ihn umzubenennen.
+Drag to place the name on the dashboard.|Ziehen, um den Namen im Dashboard zu platzieren.
+Drag the room to move it. Drag a corner or side handle to resize it. Its walls follow.|Ziehe den Raum, um ihn zu verschieben. Ziehe an einer Ecke oder Seite, um seine Größe zu ändern. Die Wände passen sich an.
+Floor shortcut|Etagen-Kürzel
+Shown on the dashboard house view. Drag the round badge on the plan to place it.|Erscheint in der Hausansicht des Dashboards. Ziehe das runde Symbol im Grundriss, um es zu platzieren.
+Reset shortcut position|Kürzel-Position zurücksetzen
+Delete floor|Etage löschen
+Invalid name position.|Ungültige Namensposition.
+Invalid floor shortcut.|Ungültiges Etagen-Kürzel.
+Invalid room outline.|Ungültiger Raumumriss.
+Move the door or window at this room corner first.|Verschiebe zuerst die Tür oder das Fenster an dieser Raumecke.
+A door or window would no longer fit in its wall.|Eine Tür oder ein Fenster würde nicht mehr in die Wand passen.
+A door or window is in the way of this change.|Eine Tür oder ein Fenster steht dieser Änderung im Weg.
+The wall is too short.|Die Wand ist zu kurz.
+A room must be at least 0.5 m wide and deep.|Ein Raum muss mindestens 0,5 m breit und tief sein.
 Exceptional weather|Außergewöhnliches Wetter
 No weather entity found.|Keine Wetter-Entität gefunden.
 Automatic|Automatisch
@@ -540,6 +566,7 @@ const rules = [
   [/ · Exceptional weather$/, ' · Außergewöhnliches Wetter'],
   [/ · Rain unknown$/, ' · Regenstatus unbekannt'],
   [/\b(\d+) unknown\b/, '$1 unbekannt'],
+  [/^(\d+) rooms, (\d+) devices and (\d+) furniture items$/, '$1 Räume, $2 Geräte und $3 Möbelstücke'],
   [/^Saved · revision /, 'Gespeichert · Revision '],
   [/^Distance · /, 'Abstand · '],
   [

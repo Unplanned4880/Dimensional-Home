@@ -153,6 +153,19 @@ export function addFloor(model) {
   return next;
 }
 
+// Deleting a floor is undoable through the editor session. The house keeps at
+// least one floor, and the default floor moves to a remaining one.
+export function removeFloor(model, floorId) {
+  const index = model.floors.findIndex((floor) => floor.id === floorId);
+  if (index < 0) throw Error('This floor no longer exists.');
+  if (model.floors.length < 2) throw Error('A house needs at least one floor.');
+  model.floors.splice(index, 1);
+  const neighbor = model.floors[Math.min(index, model.floors.length - 1)];
+  if (!model.floors.some((floor) => floor.id === model.default_floor))
+    model.default_floor = neighbor.id;
+  return neighbor;
+}
+
 export function addWall(floor, a, b, glass = false) {
   const length = distance(a, b);
   if (length < 0.1) throw Error('The wall is too short.');
@@ -466,6 +479,33 @@ export function splitWall(floor, wall, offset) {
   const { length } = wallDimensions(wall);
   if (!Number.isFinite(offset) || offset < 0.1 || length - offset < 0.1)
     throw Error('Leave at least 0.1 m of wall on both sides.');
+  const start = startOf(wall),
+    end = wall.to;
+  const { second, point } = cutWall(floor, wall, offset);
+  for (const room of floor.rooms.filter((item) => item.editor_generated)) {
+    const polygon = room.polygon || rectangle(room.rect);
+    const edge = polygon.findIndex((a, i) => {
+      const b = polygon[(i + 1) % polygon.length];
+      if (
+        segmentRatio(a, start, end) === null &&
+        segmentRatio(b, start, end) === null &&
+        segmentRatio(start, a, b) === null &&
+        segmentRatio(end, a, b) === null
+      )
+        return false;
+      const ratio = segmentRatio(point, a, b);
+      return ratio !== null && ratio > 1e-6 && ratio < 1 - 1e-6;
+    });
+    if (edge >= 0)
+      room.polygon = [...polygon.slice(0, edge + 1), [...point], ...polygon.slice(edge + 1)];
+  }
+  updateFootprint(floor);
+  return second;
+}
+
+// Split a wall in two without changing any room outline.
+function cutWall(floor, wall, offset) {
+  const length = wallDimensions(wall).length;
   const openings = floor.openings.filter((item) => item.wall === wall.id);
   if (
     openings.some(
@@ -487,25 +527,226 @@ export function splitWall(floor, wall, offset) {
     opening.offset = round(opening.offset - offset);
   }
   if (floor.exterior_walls?.includes(wall.id)) floor.exterior_walls.push(second.id);
-  for (const room of floor.rooms.filter((item) => item.editor_generated)) {
-    const polygon = room.polygon || rectangle(room.rect);
-    const edge = polygon.findIndex((a, i) => {
-      const b = polygon[(i + 1) % polygon.length];
-      if (
-        segmentRatio(a, start, end) === null &&
-        segmentRatio(b, start, end) === null &&
-        segmentRatio(start, a, b) === null &&
-        segmentRatio(end, a, b) === null
-      )
-        return false;
-      const ratio = segmentRatio(point, a, b);
-      return ratio !== null && ratio > 1e-6 && ratio < 1 - 1e-6;
-    });
-    if (edge >= 0)
-      room.polygon = [...polygon.slice(0, edge + 1), [...point], ...polygon.slice(edge + 1)];
+  return { second, point };
+}
+
+const onLine = (point, a, b) => {
+  const length = distance(a, b);
+  return (
+    length > 0.0001 &&
+    Math.abs((point[0] - a[0]) * (b[1] - a[1]) - (point[1] - a[1]) * (b[0] - a[0])) / length <
+      0.0011
+  );
+};
+
+function lineIntersection(p, q, a, b) {
+  const r = [q[0] - p[0], q[1] - p[1]],
+    s = [b[0] - a[0], b[1] - a[1]],
+    denominator = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(denominator) < 1e-9) return null;
+  const t = ((a[0] - p[0]) * s[1] - (a[1] - p[1]) * s[0]) / denominator;
+  return [p[0] + r[0] * t, p[1] + r[1] * t];
+}
+
+// Resize or reshape a room by giving every corner a new position (same corner
+// count). The room's own walls follow the new outline and walls that end on a
+// moved edge stay attached. A wall shared with another room stays for that
+// room and this room gets its own copy, so a resize never reshapes a neighbor.
+// Doors and windows keep their place along a wall that is only lengthened or
+// shortened, and keep their relative place on a wall that moves.
+export function reshapeRoom(floor, room, outline) {
+  const before = roomOutline(room),
+    count = before.length;
+  if (!Array.isArray(outline) || outline.length !== count) throw Error('Invalid room outline.');
+  const next = outline.map((point) =>
+    point.map((n) => {
+      if (!Number.isFinite(n) || Math.abs(n) > 500)
+        throw Error('The room is outside the allowed coordinates.');
+      return round(n);
+    }),
+  );
+  if (next.every((point, i) => same(point, before[i]))) return;
+  validateAreaPolygon(next);
+  const rect = boxFor(next);
+  if (Math.min(rect[2], rect[3]) < 0.5)
+    throw Error('A room must be at least 0.5 m wide and deep.');
+  const neighbors = floor.rooms.filter((item) => item !== room).map(roomOutline);
+  const edges = before
+    .map((a, i) => {
+      const b = before[(i + 1) % count],
+        c = next[i],
+        d = next[(i + 1) % count];
+      return { a, b, c, d, changed: !same(a, c) || !same(b, d), collinear: onLine(c, a, b) && onLine(d, a, b) };
+    })
+    .filter((edge) => edge.changed);
+  // Split walls that run on past a moving corner, so each piece lies on one edge.
+  for (const { a, b } of edges)
+    for (const corner of [a, b])
+      for (const wall of [...floor.walls]) {
+        const start = startOf(wall),
+          end = wall.to;
+        if (!onLine(start, a, b) || !onLine(end, a, b)) continue;
+        const ratio = segmentRatio(corner, start, end);
+        if (ratio === null || ratio < 1e-6 || ratio > 1 - 1e-6) continue;
+        const length = distance(start, end);
+        if (ratio * length < 0.05 || length - ratio * length < 0.05) continue;
+        try {
+          cutWall(floor, wall, ratio * length);
+        } catch {
+          throw Error('Move the door or window at this room corner first.');
+        }
+      }
+  const original = new Map(floor.walls.map((wall) => [wall, [startOf(wall), wall.to]]));
+  const onEdge = (point, edge) => segmentRatio(point, edge.a, edge.b) !== null;
+  const isShared = ([start, end]) =>
+    neighbors.some((polygon) => boundarySpans(start, end, polygon).length > 0);
+  const pieces = new Map(edges.map((edge) => [edge, []]));
+  for (const wall of floor.walls) {
+    const [start, end] = original.get(wall);
+    const edge = edges.find((item) => onEdge(start, item) && onEdge(end, item));
+    if (edge) pieces.get(edge).push(wall);
   }
+  const exterior = floor.exterior_walls && new Set(floor.exterior_walls);
+  const added = [],
+    removed = new Set(),
+    updates = new Map();
+  const keyOf = (wall) => (wall.from_ ? 'from_' : 'from');
+  const openingsOf = (wall) => floor.openings.filter((opening) => opening.wall === wall.id);
+  // Doors and windows keep their absolute place on a wall that only changes
+  // length; on a wall that moves they keep their relative place.
+  const placeOpenings = (wall, [oldStart, oldEnd], [newStart, newEnd], openings, relative) => {
+    const oldLength = distance(oldStart, oldEnd),
+      newLength = distance(newStart, newEnd);
+    for (const opening of openings) {
+      let offset;
+      if (relative) offset = (opening.offset * newLength) / oldLength;
+      else {
+        const center = along(oldStart, oldEnd, opening.offset / oldLength);
+        offset =
+          ((center[0] - newStart[0]) * (newEnd[0] - newStart[0]) +
+            (center[1] - newStart[1]) * (newEnd[1] - newStart[1])) /
+          newLength;
+      }
+      if (offset - opening.width / 2 < -0.003 || offset + opening.width / 2 > newLength + 0.003)
+        throw Error('A door or window would no longer fit in its wall.');
+      updates.set(opening, {
+        wall: wall.id,
+        offset: round(Math.max(opening.width / 2, Math.min(newLength - opening.width / 2, offset))),
+      });
+    }
+  };
+  const setEnds = (wall, start, end) => {
+    if (distance(start, end) < 0.05) throw Error('The wall is too short.');
+    wall[keyOf(wall)] = start.map(round);
+    wall.to = end.map(round);
+  };
+  const copyWall = (wall, start, end) => {
+    const copy = { ...structuredClone(wall), id: id('wall') };
+    setEnds(copy, start, end);
+    added.push(copy);
+    if (exterior?.has(wall.id)) exterior.add(copy.id);
+    return copy;
+  };
+  const own = new Set();
+  for (const edge of edges) {
+    const { a, b, c, d } = edge,
+      list = pieces.get(edge);
+    if (!list.length) continue;
+    if (!edge.collinear) {
+      const map = (point) => along(c, d, segmentRatio(point, a, b));
+      for (const wall of list) {
+        const ends = original.get(wall),
+          moved = ends.map(map);
+        if (isShared(ends)) {
+          const copy = copyWall(wall, ...moved);
+          placeOpenings(copy, ends, moved, openingsOf(wall).filter((o) => o.room === room.id), true);
+        } else {
+          own.add(wall);
+          setEnds(wall, ...moved);
+          placeOpenings(wall, ends, moved, openingsOf(wall), true);
+        }
+      }
+      continue;
+    }
+    // The edge stays on its line and only gets longer or shorter.
+    const length = distance(a, b),
+      unit = [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
+      position = (point) => (point[0] - a[0]) * unit[0] + (point[1] - a[1]) * unit[1],
+      at = (t) => [a[0] + unit[0] * t, a[1] + unit[1] * t];
+    const low = position(c),
+      high = position(d);
+    if (high - low < 0.05) throw Error('Invalid room outline.');
+    const clip = (t) =>
+      Math.abs(t) < 0.0011 ? low : Math.abs(t - length) < 0.0011 ? high : Math.min(high, Math.max(low, t));
+    for (const wall of list) {
+      const ends = original.get(wall);
+      if (isShared(ends)) continue;
+      own.add(wall);
+      const span = ends.map((point) => clip(position(point)));
+      if (Math.abs(span[1] - span[0]) < 0.05) {
+        if (openingsOf(wall).length) throw Error('A door or window would no longer fit in its wall.');
+        removed.add(wall);
+        continue;
+      }
+      const moved = span.map(at);
+      setEnds(wall, ...moved);
+      placeOpenings(wall, ends, moved, openingsOf(wall), false);
+    }
+    // Close the gap when the edge grows past a corner whose wall stays.
+    for (const [corner, target, t] of [
+      [a, c, low],
+      [b, d, high],
+    ]) {
+      if (t >= -0.0011 && t <= length + 0.0011) continue;
+      const touching = list.filter((wall) => original.get(wall).some((point) => same(point, corner)));
+      if (!touching.length || touching.some((wall) => own.has(wall))) continue;
+      copyWall(touching[0], corner, target);
+    }
+  }
+  // Walls that end on a moved edge stay attached and stay straight.
+  for (const wall of floor.walls) {
+    if (own.has(wall) || removed.has(wall) || pieces.size === 0) continue;
+    if ([...pieces.values()].some((list) => list.includes(wall))) continue;
+    const ends = original.get(wall),
+      moved = [...ends];
+    ends.forEach((point, i) => {
+      const other = ends[1 - i];
+      for (const edge of edges) {
+        const piece = pieces
+          .get(edge)
+          .find((item) => own.has(item) && segmentRatio(point, ...original.get(item)) !== null);
+        if (!piece) continue;
+        if (!edge.collinear) {
+          const hit = lineIntersection(point, other, edge.c, edge.d);
+          if (hit && segmentRatio(hit, edge.c, edge.d) !== null) moved[i] = hit;
+        } else if (same(point, edge.a) || same(point, edge.b)) {
+          const target = same(point, edge.a) ? edge.c : edge.d;
+          if (onLine(target, point, other)) moved[i] = target;
+        }
+        break;
+      }
+    });
+    if (moved.every((point, i) => same(point, ends[i]))) continue;
+    const before = [ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]],
+      after = [moved[1][0] - moved[0][0], moved[1][1] - moved[0][1]];
+    if (before[0] * after[0] + before[1] * after[1] <= 0 || distance(...moved) < 0.05) {
+      if (openingsOf(wall).length) throw Error('A door or window is in the way of this change.');
+      removed.add(wall);
+      continue;
+    }
+    setEnds(wall, ...moved);
+    placeOpenings(wall, ends, moved, openingsOf(wall), false);
+  }
+  floor.walls = [...floor.walls.filter((wall) => !removed.has(wall)), ...added];
+  if (exterior) {
+    for (const wall of removed) exterior.delete(wall.id);
+    floor.exterior_walls = [...exterior];
+  }
+  for (const [opening, values] of updates) Object.assign(opening, values);
+  room.rect = rect;
+  if (room.polygon || !next.every((point, i) => same(point, rectangle(rect)[i])))
+    room.polygon = next;
   updateFootprint(floor);
-  return second;
 }
 
 export function saveWallOpening(floor, wall, values, openingId) {
