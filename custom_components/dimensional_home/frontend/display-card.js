@@ -12,7 +12,7 @@ const preloadFurniture = (model) =>
   import('./catalog-models.js').then((catalog) => catalog.preloadCatalog(model)).catch(() => {});
 
 import { VERSION } from './version.js';
-import { language, t } from './i18n.js';
+import { language, noteHomeAssistantLanguage, t } from './i18n.js';
 const GET = { type: 'dimensional_home/get' };
 // A card that Home Assistant detaches (view switch, edit mode, masonry
 // re-layout, visibility conditions) keeps its 3D view for this long, so coming
@@ -58,6 +58,7 @@ export class DimensionalHomeCard extends HTMLElement {
   set hass(hass) {
     const changed = this._hass?.connection !== hass?.connection;
     this._hass = hass;
+    noteHomeAssistantLanguage(hass);
     if (this.core && this.config.project_id) this.core.hass = hass;
     if (this.isConnected && hass?.callWS && this.config.project_id && (changed || !this.started))
       this.start();
@@ -241,6 +242,6 @@ if (!window.customCards.some((card) => card.type === 'dimensional-home-card'))
   window.customCards.push({
     type: 'dimensional-home-card',
     name: 'Dimensional Home',
-    description: 'Your home in live 3D: rooms, lights, covers and devices from Home Assistant.',
+    description: t(language(), 'Your home in live 3D: rooms, lights, covers and devices from Home Assistant.'),
     preview: true,
   });

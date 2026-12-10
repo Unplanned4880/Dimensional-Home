@@ -1,6 +1,6 @@
 import { VERSION } from './version.js';
 import { loadDemo } from './display-card.js';
-import { language, localizeUI } from './i18n.js';
+import { language, localizeUI, noteHomeAssistantLanguage } from './i18n.js';
 const details = [
   ['details', 'Show card details'],
   ['more-info', 'Open Home Assistant details'],
@@ -97,6 +97,7 @@ class DimensionalCardConfig extends HTMLElement {
   set hass(hass) {
     const changed = this._hass?.connection !== hass?.connection || !this._hass;
     this._hass = hass;
+    noteHomeAssistantLanguage(hass);
     if (changed) this.load();
   }
   // Weather forecasts for the picker; the card falls back to the first

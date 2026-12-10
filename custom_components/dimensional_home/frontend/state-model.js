@@ -216,12 +216,32 @@ export function lightState(state) {
     label: state.state === 'on' ? 'On' : 'Off',
   };
 }
-export function entityLabel(entity, state, deviceClass) {
+// Readable Home Assistant weather conditions.
+const WEATHER_CONDITIONS = {
+  'clear-night': 'Clear night',
+  cloudy: 'Cloudy',
+  exceptional: 'Exceptional weather',
+  fog: 'Fog',
+  hail: 'Hail',
+  lightning: 'Thunderstorms',
+  'lightning-rainy': 'Thunderstorms with rain',
+  partlycloudy: 'Partly cloudy',
+  pouring: 'Heavy rain',
+  rainy: 'Rain',
+  snowy: 'Snow',
+  'snowy-rainy': 'Sleet',
+  sunny: 'Sunny',
+  windy: 'Windy',
+  'windy-variant': 'Windy and cloudy',
+};
+export function entityLabel(entity, state, deviceClass, numberFormat = 'en-GB') {
   if (entity.startsWith('binary_sensor.')) return binarySensorLabel(state, deviceClass);
   if (entity.startsWith('cover.')) return coverState(state).label;
   if (entity.startsWith('light.')) return lightState(state).label;
   if (!state || ['unknown', 'unavailable'].includes(state.state))
     return state?.state === 'unavailable' ? 'Unavailable' : 'Unknown';
+  if (entity.startsWith('weather.'))
+    return WEATHER_CONDITIONS[state.state] || state.state;
   const dictionary = {
     on: 'On',
     off: 'Off',
@@ -236,16 +256,31 @@ export function entityLabel(entity, state, deviceClass) {
     paused: 'Paused',
     heat: 'Heating',
     auto: 'Auto',
+    cool: 'Cooling',
+    heat_cool: 'Heat and cool',
+    dry: 'Drying',
+    fan_only: 'Fan only',
+    locked: 'Locked',
+    unlocked: 'Unlocked',
+    locking: 'Locking',
+    unlocking: 'Unlocking',
+    jammed: 'Jammed',
+    open: 'Open',
+    closed: 'Closed',
+    docked: 'Docked',
+    cleaning: 'Cleaning',
+    returning: 'Returning',
+    error: 'Error',
   };
   if (entity.startsWith('climate.')) {
     const t = state.attributes?.current_temperature;
     return Number.isFinite(t)
-      ? `${t.toLocaleString('en-GB')} °C`
+      ? `${t.toLocaleString(numberFormat)} °C`
       : dictionary[state.state] || state.state;
   }
   if (entity.startsWith('sensor.') && state?.attributes?.unit_of_measurement) {
     const n = Number(state.state);
-    return `${Number.isFinite(n) ? n.toLocaleString('en-GB') : state.state} ${state.attributes.unit_of_measurement}`;
+    return `${Number.isFinite(n) ? n.toLocaleString(numberFormat) : state.state} ${state.attributes.unit_of_measurement}`;
   }
   return dictionary[state.state] || state.state;
 }

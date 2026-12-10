@@ -1,5 +1,14 @@
 import { VERSION } from './version.js';
-import { language, localizeUI, t, LANGUAGE_EVENT } from './i18n.js';
+import {
+  fill,
+  language,
+  localizeUI,
+  noteHomeAssistantLanguage,
+  numberLocale,
+  stateText,
+  t,
+  LANGUAGE_EVENT,
+} from './i18n.js';
 import {
   areasFor,
   areaContains,
@@ -2045,6 +2054,8 @@ export class DimensionalHomeView extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
+    noteHomeAssistantLanguage(hass);
+    if (this.viewer && this.lang !== this.locale) this._applyLanguage();
     // A parked card (see disconnectedCallback) catches up when it reconnects.
     if (!this.viewer || !this.isConnected) return;
     const states = hass?.states || {},
@@ -2109,6 +2120,10 @@ export class DimensionalHomeView extends HTMLElement {
   }
   _text(value) {
     return t(this.locale, value);
+  }
+  // Device state in the card language, e.g. a door reads "Offen", not "Öffnen".
+  _stateLabel(entity, state, deviceClass) {
+    return stateText(this.locale, entityLabel(entity, state, deviceClass, numberLocale(this.locale)));
   }
   _nameForDemo(value) {
     return this.config.demo ? this._text(value) : value;
@@ -2217,6 +2232,7 @@ export class DimensionalHomeView extends HTMLElement {
           this._refreshStateUI();
         },
       });
+      localizeUI(this.$('.canvas'), this.locale);
       this.viewer.floorView = this.floorView;
       this.viewer.setModel(this.model);
       this.viewer.setEffects(this._effects());
@@ -2325,7 +2341,7 @@ export class DimensionalHomeView extends HTMLElement {
     this.$('.floor-buttons').innerHTML = [{ id: 'house', name: 'House' }, ...this.model.floors]
       .map(
         (f, i) =>
-          `<button class="floor-button ${f.id === this.floorId ? 'active' : ''}" data-floor="${esc(f.id)}" aria-pressed="${f.id === this.floorId}" aria-label="${esc(f.id === 'house' ? this._text(f.name) : this._nameForDemo(f.name))}">${icon(f.id === 'house' ? 'home' : 'floor')}<span class="full-floor">${esc(f.short_name || (i === 0 ? this._text('House') : String(i)))}</span><span class="compact-floor">${esc(f.short_name || (i === 0 ? 'House' : String(i)))}</span></button>`,
+          `<button class="floor-button ${f.id === this.floorId ? 'active' : ''}" data-floor="${esc(f.id)}" aria-pressed="${f.id === this.floorId}" aria-label="${esc(f.id === 'house' ? this._text(f.name) : this._nameForDemo(f.name))}">${icon(f.id === 'house' ? 'home' : 'floor')}<span class="full-floor">${esc(f.short_name || (i === 0 ? this._text('House') : String(i)))}</span><span class="compact-floor">${esc(f.short_name || (i === 0 ? this._text('House') : String(i)))}</span></button>`,
       )
       .join('');
     this.$('.title').textContent = this._floor()
@@ -2374,7 +2390,7 @@ export class DimensionalHomeView extends HTMLElement {
           '" aria-pressed="' +
           (this.focusedArea?.area.id === area.id && this.focusedArea?.floor.id === floor.id) +
           '" title="' +
-          esc(floor.name) +
+          esc(this._nameForDemo(floor.name)) +
           '">' +
           esc(names[index]) +
           '</button>',
@@ -2428,7 +2444,7 @@ export class DimensionalHomeView extends HTMLElement {
         const selected =
           this.focusedArea?.area.id === area.id && this.focusedArea.floor.id === floor.id;
         if (this.focusedArea && !selected) return '';
-        return `<button class="room-label area-model-label" data-area-model="${i}" data-area-focus="${i}" aria-label="Focus ${esc(name)}" aria-pressed="${selected}">${esc(name)}</button>`;
+        return `<button class="room-label area-model-label" data-area-model="${i}" data-area-focus="${i}" aria-label="${esc(fill(this.locale, 'Focus {}', name))}" aria-pressed="${selected}">${esc(name)}</button>`;
       })
       .join('');
   }
@@ -2441,7 +2457,7 @@ export class DimensionalHomeView extends HTMLElement {
         (this.floorId === 'house' ? this.model.floors : [])
           .map(
             (f, i) =>
-              `<button class="room-label house-floor" data-floor="${esc(f.id)}" aria-label="${this._text('Open')} ${esc(this._nameForDemo(f.name))}">${esc(f.short_name || String(i + 1))}</button>`,
+              `<button class="room-label house-floor" data-floor="${esc(f.id)}" aria-label="${esc(fill(this.locale, 'Open {}', this._nameForDemo(f.name)))}">${esc(f.short_name || String(i + 1))}</button>`,
           )
           .join('') + areaLabels;
       this.$('.hotspots').innerHTML = this._weatherMarker()
@@ -2839,7 +2855,7 @@ export class DimensionalHomeView extends HTMLElement {
     const data = this._checkData || inspectHouse(this.model, this._states());
     const rows = (items, empty) =>
       items.length
-        ? items.map((row) => this._checkRow(row, checkLabel(row.kind, row.signal))).join('')
+        ? items.map((row) => this._checkRow(row, stateText(this.locale, checkLabel(row.kind, row.signal)))).join('')
         : `<p>${empty}</p>`;
     const ventilation = () =>
       data.ventilation.length
@@ -2859,7 +2875,7 @@ export class DimensionalHomeView extends HTMLElement {
     if (list === 'events') {
       title = 'Recent events';
       const targets = new Map(data.rows.map((row) => [row.entity, row]));
-      const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+      const date = new Intl.DateTimeFormat(numberLocale(this.locale), { dateStyle: 'short', timeStyle: 'short' });
       const history = this._checkHistory?.model === this.model ? this._checkHistory : null;
       const description =
         history?.status === 'ready'
@@ -3285,7 +3301,7 @@ export class DimensionalHomeView extends HTMLElement {
         stat(
           'weather-stat',
           'weather',
-          temp ? this._text('Outside') + ' ' + temp : 'Weather',
+          temp ? this._text('Outside') + ' ' + temp : this._text('Weather'),
           detail,
           'data-action="weather"',
           tone,
@@ -3367,7 +3383,7 @@ export class DimensionalHomeView extends HTMLElement {
       el.querySelector('.question').hidden = known;
       el.querySelector('path')?.setAttribute('d', paths[item.icon || item.kind] || paths.home);
       const deviceClass = item.opening && item.kind === 'contact' ? 'opening' : item.deviceClass;
-      el.title = `${this._name(item.entity)} · ${entries.length > 1 ? entries.length + ' linked controls' : entityLabel(item.entity, state, deviceClass)}`;
+      el.title = `${this._name(item.entity)} · ${entries.length > 1 ? entries.length + ' linked controls' : this._stateLabel(item.entity, state, deviceClass)}`;
       el.setAttribute('aria-label', el.title);
     }
     this._refreshActivity();
@@ -3478,7 +3494,7 @@ export class DimensionalHomeView extends HTMLElement {
     }
     if (this.selected.kind === 'lighting') {
       const settings = this.viewer.lightingSettings || { mode: 'auto', hour: 12 };
-      drawer.innerHTML = `${close}<h2>Daylight</h2><div class="status">${esc(this.viewer.daylight.label)} · ${esc(this.viewer.daylight.source)}</div>${[
+      drawer.innerHTML = `${close}<h2>Daylight</h2><div class="status">${esc(this._text(this.viewer.daylight.label))} · ${esc(this._text(this.viewer.daylight.source))}</div>${[
         ['auto', 'Automatic'],
         ['day', 'Day'],
         ['twilight', 'Twilight'],
@@ -3512,7 +3528,7 @@ export class DimensionalHomeView extends HTMLElement {
         esc(this._weatherLabel(report) || 'Unknown') +
         '</p>' +
         (id
-          ? `<button class="entity-row" data-entity="${esc(id)}">${icon('weather')}<span><strong>${esc(this._name(id))}</strong><small>${esc(entityLabel(id, this._states()[id]))}</small></span></button>`
+          ? `<button class="entity-row" data-entity="${esc(id)}">${icon('weather')}<span><strong>${esc(this._name(id))}</strong><small>${esc(this._stateLabel(id, this._states()[id]))}</small></span></button>`
           : '<p>No weather entity found.</p>');
       return;
     }
@@ -3532,7 +3548,7 @@ export class DimensionalHomeView extends HTMLElement {
             ].filter(Boolean),
           ),
         ];
-      drawer.innerHTML = `${close}<h2>Weather station</h2><div class="status">Outside the house</div>${ids.map((id) => `<button class="entity-row" data-entity="${esc(id)}">${icon('weather')}<span><strong>${esc(this._name(id).replace(/^Weather station /, ''))}</strong><small>${esc(entityLabel(id, this._states()[id]))}</small></span></button>`).join('')}`;
+      drawer.innerHTML = `${close}<h2>Weather station</h2><div class="status">Outside the house</div>${ids.map((id) => `<button class="entity-row" data-entity="${esc(id)}">${icon('weather')}<span><strong>${esc(this._name(id).replace(/^Weather station /, ''))}</strong><small>${esc(this._stateLabel(id, this._states()[id]))}</small></span></button>`).join('')}`;
       return;
     }
     if (this.selected.kind === 'about') {
@@ -3557,7 +3573,7 @@ export class DimensionalHomeView extends HTMLElement {
               '<span><strong>' +
               esc(this._name(entry.entity)) +
               '</strong><small>' +
-              esc(entityLabel(entry.entity, this._states()[entry.entity],
+              esc(this._stateLabel(entry.entity, this._states()[entry.entity],
                 entry.opening && entry.kind === 'contact' ? 'opening' : entry.deviceClass)) +
               '</small></span></button>',
           )
@@ -3589,10 +3605,10 @@ export class DimensionalHomeView extends HTMLElement {
           const target = targets.find((row) => row.entity === id),
             name = this._name(id);
           const detail = target
-            ? [this._checkContext(target), entityLabel(id, data.states[id])]
+            ? [this._checkContext(target), this._stateLabel(id, data.states[id])]
                 .filter(Boolean)
                 .join(' · ')
-            : entityLabel(id, data.states[id]);
+            : this._stateLabel(id, data.states[id]);
           const jump = target
             ? `<button class="check-locate" data-jump-entity="${esc(id)}" data-jump-floor="${esc(target.floorId)}" aria-label="${esc(name + ' locate in the house')}">↗</button>`
             : '';
@@ -3628,7 +3644,7 @@ export class DimensionalHomeView extends HTMLElement {
       }
       const rows = [...links].map(([id, details]) => {
         const deviceClass = details.opening && details.kind === 'contact' ? 'opening' : details.deviceClass;
-        return `<button class="entity-row" data-entity="${esc(id)}">${icon(details.icon)}<span><strong>${esc(this._name(id))}</strong><small>${esc(entityLabel(id, states[id], deviceClass))}</small></span></button>`;
+        return `<button class="entity-row" data-entity="${esc(id)}">${icon(details.icon)}<span><strong>${esc(this._name(id))}</strong><small>${esc(this._stateLabel(id, states[id], deviceClass))}</small></span></button>`;
       }).join('');
       drawer.innerHTML = `${close}<h2 data-user-text>${esc(room.name)}</h2><div class="status" data-user-text>${esc(floor.name)}</div>${rows || '<p>No entities are linked to this room.</p>'}`;
       return;
@@ -3644,7 +3660,7 @@ export class DimensionalHomeView extends HTMLElement {
       known = !!state && !['unknown', 'unavailable'].includes(state.state);
     const presentation = entityPresentation(entity, state, this.selected.marker);
     const deviceClass = this.selected.opening?.entity === entity ? 'opening' : presentation.deviceClass;
-    const label = entityLabel(entity, state, deviceClass);
+    const label = this._stateLabel(entity, state, deviceClass);
     if (this.config.read_only) {
       drawer.innerHTML = `${close}<h2>${esc(this._name(entity))}</h2><div class="status" data-status="${esc(entity)}">${esc(label)}</div><p>Device controls are available on the dashboard after applying the draft.</p>`;
       return;
@@ -3657,10 +3673,10 @@ export class DimensionalHomeView extends HTMLElement {
           control.hass = this._hass;
           control.stateObj = state;
         }
-        drawer.querySelector('.status').textContent = entityLabel(entity, state);
+        drawer.querySelector('.status').textContent = this._stateLabel(entity, state);
         return;
       }
-      drawer.innerHTML = `${close}<h2>${esc(this._name(entity))}</h2><div class="status" data-status="${esc(entity)}">${esc(entityLabel(entity, state))}</div><div class="native-light-host" data-entity="${esc(entity)}"><p class="native-loading">Loading light controls…</p></div><button class="action secondary" data-action="more-info">Open in Home Assistant</button>`;
+      drawer.innerHTML = `${close}<h2>${esc(this._name(entity))}</h2><div class="status" data-status="${esc(entity)}">${esc(this._stateLabel(entity, state))}</div><div class="native-light-host" data-entity="${esc(entity)}"><p class="native-loading">Loading light controls…</p></div><button class="action secondary" data-action="more-info">Open in Home Assistant</button>`;
       this._mountNativeLight(entity, drawer.querySelector('.native-light-host'));
       return;
     }
@@ -3691,7 +3707,7 @@ export class DimensionalHomeView extends HTMLElement {
     } else if (domain === 'climate') {
       const temp = attrs.temperature;
       if (Number.isFinite(temp))
-        controls = `<label class="range-label">Target temperature <span>${temp.toLocaleString('en-GB')} °C</span></label><input type="range" min="${esc(attrs.min_temp ?? 5)}" max="${esc(attrs.max_temp ?? 30)}" step="${esc(attrs.target_temp_step ?? 0.5)}" value="${temp}" data-control="temperature" aria-label="Target temperature" ${!known ? 'disabled' : ''}>`;
+        controls = `<label class="range-label">Target temperature <span>${temp.toLocaleString(numberLocale(this.locale))} °C</span></label><input type="range" min="${esc(attrs.min_temp ?? 5)}" max="${esc(attrs.max_temp ?? 30)}" step="${esc(attrs.target_temp_step ?? 0.5)}" value="${temp}" data-control="temperature" aria-label="Target temperature" ${!known ? 'disabled' : ''}>`;
       if (Array.isArray(attrs.hvac_modes) && attrs.hvac_modes.length)
         controls += `<label class="range-label">Mode</label><select data-control="hvac" aria-label="Operating mode">${attrs.hvac_modes.map((m) => `<option value="${esc(m)}" ${m === state?.state ? 'selected' : ''}>${esc({ auto: 'Auto', heat: 'Heating', off: 'Off', cool: 'Cooling' }[m] || m)}</option>`).join('')}</select>`;
     } else if (domain === 'switch')
@@ -3705,7 +3721,7 @@ export class DimensionalHomeView extends HTMLElement {
           .filter((id) => id !== entity)
       : [];
     if (related.length)
-      controls += `<div class="section-title">Shades</div>${related.map((id) => `<button class="entity-row" data-entity="${esc(id)}">${icon('cover')}<span><strong>${esc(this._name(id))}</strong><small>${esc(entityLabel(id, this._states()[id]))}</small></span></button>`).join('')}`;
+      controls += `<div class="section-title">Shades</div>${related.map((id) => `<button class="entity-row" data-entity="${esc(id)}">${icon('cover')}<span><strong>${esc(this._name(id))}</strong><small>${esc(this._stateLabel(id, this._states()[id]))}</small></span></button>`).join('')}`;
     drawer.innerHTML = `${close}<h2>${esc(this._name(entity))}</h2><div class="status" data-status="${esc(entity)}">${esc(label)}</div><div class="${this.busy ? 'busy' : ''}">${controls}</div><div class="section-title">In Home Assistant</div><button class="action secondary" data-action="more-info">Open details</button>`;
   }
   async _call(domain, service, data) {

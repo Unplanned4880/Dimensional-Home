@@ -72,7 +72,7 @@ Fabric|Stoff
 Metal|Metall
 Built-in|Integriert
 Pan mode.|Verschiebemodus.
-Home Assistant menu|Home Assistant-Menü
+Home Assistant menu|Home-Assistant-Menü
 New project|Neues Projekt
 Import|Importieren
 Export|Exportieren
@@ -110,7 +110,7 @@ Pick two points on the floor plan.|Wähle zwei Punkte im Grundriss.
 Choose an entity, then click where to place it.|Wähle eine Entität und klicke zum Platzieren.
 Click a position on the floor plan or in 3D.|Klicke auf eine Position im Grundriss oder in 3D.
 Polygon area created.|Polygonbereich erstellt.
-Home Assistant area link removed from this plan.|Die Verknüpfung zum Home Assistant-Bereich wurde entfernt.
+Home Assistant area link removed from this plan.|Die Verknüpfung zum Home-Assistant-Bereich wurde entfernt.
 Name the area before creating it in Home Assistant.|Gib dem Bereich einen Namen, bevor du ihn in Home Assistant anlegst.
 Discard the unsaved draft?|Ungespeicherten Entwurf verwerfen?
 Draft and entity links exported.|Entwurf und Entitätsverknüpfungen exportiert.
@@ -136,13 +136,13 @@ Wall added.|Wand hinzugefügt.
 The layer is hidden or locked.|Die Ebene ist ausgeblendet oder gesperrt.
 Select a Home Assistant light.|Wähle eine Leuchte aus Home Assistant.
 Add…|Hinzufügen…
-Structure|Bau
+Structure|Gebäude
 Contents|Einrichtung
 Exterior|Außenbereich
 Unsaved project|Ungespeichertes Projekt
 Unsaved changes|Ungespeicherte Änderungen
 Search name or entity ID|Name oder Entitäts-ID suchen
-Home Assistant entity|Home Assistant-Entität
+Home Assistant entity|Home-Assistant-Entität
 Clear link|Verknüpfung entfernen
 No matching entities|Keine passenden Entitäten
 Type|Typ
@@ -183,7 +183,7 @@ Surface|Oberfläche
 Power or temperature sensor|Leistungs- oder Temperatursensor
 Solar collector bank|Solarthermie-Kollektoren
 Delete|Löschen
-Home Assistant area|Home Assistant-Bereich
+Home Assistant area|Home-Assistant-Bereich
 Create HA area|HA-Bereich erstellen
 Unlink HA area|HA-Bereich trennen
 Start X|Start X
@@ -329,7 +329,7 @@ Off|Aus
 Closed|Geschlossen
 Unavailable|Nicht verfügbar
 Show card details|Kartendetails anzeigen
-Open Home Assistant details|Home Assistant-Details öffnen
+Open Home Assistant details|Home-Assistant-Details öffnen
 Do nothing|Nichts tun
 Toggle on/off|Ein- oder ausschalten
 Selected floor view|Ansicht der gewählten Etage
@@ -466,7 +466,7 @@ for (const [en, de] of [
   ['This project is too large for another reference image.', 'Dieses Projekt ist zu groß für ein weiteres Grundrissbild.'],
 ]) DE.set(en, de);
 for (const [en, de] of [
-  ['Choose a starting point', 'Projektstart wählen'],
+  ['Choose a starting point', 'Wie möchtest du starten?'],
   ['Open fictional demo', 'Beispielhaus öffnen'],
   ['Explore a furnished example house.', 'Sieh dir ein möbliertes Beispielhaus an.'],
   ['Start with a blank project', 'Mit einem leeren Projekt beginnen'],
@@ -535,6 +535,351 @@ for (const [en, de] of [
   ['Imported draft saved. Preview it before saving to the dashboard.', 'Importierter Entwurf gespeichert. Prüfe ihn vor dem Speichern im Dashboard in der Vorschau.'],
   ['Other geometry and entity links are included. Review the imported draft in Preview before saving to the dashboard.', 'Weitere Geometrie und Entitätsverknüpfungen werden übernommen. Prüfe den Entwurf vor dem Speichern im Dashboard in der Vorschau.'],
 ]) DE.set(en, de);
+// Dashboard card, device types and states.
+for (const row of `Low battery|Akku schwach
+Battery OK|Akku in Ordnung
+Battery sensor|Akkusensor
+Battery charging sensor|Ladesensor
+Charging|Lädt
+Not charging|Lädt nicht
+Carbon monoxide sensor|Kohlenmonoxidmelder
+Cold sensor|Kältesensor
+Cold|Kalt
+Normal|Normal
+Connectivity sensor|Verbindungssensor
+Connected|Verbunden
+Door contact|Türkontakt
+Garage door contact|Garagentorkontakt
+Gas sensor|Gasmelder
+Heat sensor|Hitzesensor
+Hot|Heiß
+Light sensor|Lichtsensor
+Lock sensor|Schlosssensor
+Unlocked|Entriegelt
+Locked|Verriegelt
+Moisture sensor|Wassermelder
+Wet|Nass
+Motion sensor|Bewegungsmelder
+Motion detected|Bewegung erkannt
+Movement sensor|Bewegungssensor
+Moving|Bewegt sich
+Stopped|Gestoppt
+Occupancy sensor|Belegungssensor
+Occupied|Belegt
+Opening contact|Öffnungskontakt
+Plug sensor|Steckersensor
+Plugged in|Eingesteckt
+Unplugged|Ausgesteckt
+Power sensor|Stromsensor
+Power detected|Strom erkannt
+No power|Kein Strom
+Presence sensor|Anwesenheitssensor
+Problem sensor|Problemsensor
+Problem detected|Problem erkannt
+Running sensor|Betriebssensor
+Running|Läuft
+Safety sensor|Sicherheitssensor
+Unsafe|Unsicher
+Safe|Sicher
+Smoke sensor|Rauchmelder
+Smoke detected|Rauch erkannt
+Sound sensor|Geräuschsensor
+Tamper sensor|Sabotagesensor
+Tampering detected|Sabotage erkannt
+Update sensor|Update-Sensor
+Update available|Update verfügbar
+Up to date|Aktuell
+Vibration sensor|Vibrationssensor
+Window contact|Fensterkontakt
+Awning|Markise
+Curtain|Vorhang
+Damper|Lüftungsklappe
+Motorized door|Motorisierte Tür
+Garage door opener|Garagentorantrieb
+Gate|Tor
+Shade|Beschattung
+Shutter|Fensterladen
+Motorized window|Motorisiertes Fenster
+Alarm panel|Alarmanlage
+Button|Taster
+Camera|Kamera
+Thermostat|Thermostat
+Cover|Abdeckung
+Device tracker|Geräte-Tracker
+Fan|Ventilator
+Humidifier|Luftbefeuchter
+Toggle helper|Schalter-Helfer
+Button helper|Taster-Helfer
+Lawn mower|Rasenmäher
+Light|Licht
+Lock|Schloss
+Media player|Mediaplayer
+Person|Person
+Remote control|Fernbedienung
+Sensor|Sensor
+Switch|Schalter
+Update|Update
+Vacuum|Staubsauger
+Valve|Ventil
+Water heater|Warmwasserbereiter
+Binary sensor|Binärsensor
+Smart plug|Zwischenstecker
+Speaker|Lautsprecher
+Television|Fernseher
+Receiver|Receiver
+Dehumidifier|Luftentfeuchter
+Doorbell|Türklingel
+Temperature sensor|Temperatursensor
+Humidity sensor|Luftfeuchtigkeitssensor
+Illuminance sensor|Helligkeitssensor
+Energy sensor|Energiesensor
+Pressure sensor|Drucksensor
+Carbon dioxide sensor|CO₂-Sensor
+Voltage sensor|Spannungssensor
+Current sensor|Stromstärkesensor
+Idle|Leerlauf
+Drying|Trocknen
+Fan on|Lüfter an
+Preheating|Vorheizen
+Defrosting|Abtauen
+Disarmed|Unscharf
+Armed · Home|Scharf · Anwesend
+Armed · Away|Scharf · Abwesend
+Armed · Night|Scharf · Nacht
+Armed · Vacation|Scharf · Urlaub
+Armed|Scharf
+Triggered|Ausgelöst
+Pending|Ausstehend
+Arming|Wird scharf geschaltet
+Disarming|Wird unscharf geschaltet
+Armed at home|Scharf · Anwesend
+Armed away|Scharf · Abwesend
+Armed at night|Scharf · Nacht
+Ready|Bereit
+Playing|Wiedergabe
+Paused|Pausiert
+Invalid Home Assistant history|Ungültiger Home-Assistant-Verlauf
+Sofa|Sofa
+Bed|Bett
+Cabinet|Schrank
+Chair|Stuhl
+Bar stool|Barhocker
+Kitchen unit|Küchenzeile
+Toilet|WC
+Bathtub|Badewanne
+Shower|Dusche
+Sink|Waschbecken
+Car|Auto
+Desk|Schreibtisch
+Washing machine|Waschmaschine
+Invalid card type.|Ungültiger Kartentyp.
+Invalid house file.|Ungültige Hausdatei.
+Invalid north bearing.|Ungültige Nordrichtung.
+Invalid or duplicate floor ID.|Ungültige oder doppelte Etagen-ID.
+Invalid area geometry.|Ungültige Bereichsgeometrie.
+Invalid solar panel geometry or entity.|Ungültige Geometrie oder Entität eines Solarmoduls.
+Duplicate wall ID.|Doppelte Wand-ID.
+Invalid wall.|Ungültige Wand.
+Invalid opening or contact link.|Ungültige Öffnung oder Kontaktverknüpfung.
+Duplicate or missing object ID.|Doppelte oder fehlende Objekt-ID.
+Invalid object position.|Ungültige Objektposition.
+Invalid device, light output, or mounting height.|Ungültiges Gerät, ungültige Lichtleistung oder Montagehöhe.
+Invalid light fixture.|Ungültige Leuchte.
+Invalid weather station entity.|Ungültige Entität der Wetterstation.
+Invalid furniture object.|Ungültiges Möbelstück.
+Timber decking|Holzterrasse
+Lawn|Rasen
+Garden soil|Gartenerde
+Draw between 3 and 100 corners.|Zeichne zwischen 3 und 100 Ecken.
+Area corners need at least 5 cm of separation.|Die Ecken eines Bereichs brauchen mindestens 5 cm Abstand.
+Area edges must not cross or touch.|Die Kanten eines Bereichs dürfen sich nicht kreuzen oder berühren.
+The area is too small.|Der Bereich ist zu klein.
+New area|Neuer Bereich
+An area must be at least 0.5 m wide and deep.|Ein Bereich muss mindestens 0,5 m breit und tief sein.
+Use a length of at least 0.25 m.|Verwende eine Länge von mindestens 0,25 m.
+Rotatable 3D house view|Drehbare 3D-Hausansicht
+The browser stopped the 3D view. Reload the card.|Der Browser hat die 3D-Ansicht angehalten. Lade die Karte neu.
+Your home in live 3D: rooms, lights, covers and devices from Home Assistant.|Dein Haus live in 3D: Räume, Lichter, Rollläden und Geräte aus Home Assistant.
+Loading Home Assistant history…|Home-Assistant-Verlauf wird geladen…
+Current state timestamps and changes since opening the card.|Aktuelle Zeitstempel und Änderungen seit dem Öffnen der Karte.
+Device status across the house|Gerätestatus im ganzen Haus
+Source not reported|Quelle nicht gemeldet
+Open the light controls in Home Assistant.|Öffne die Lichtsteuerung in Home Assistant.
+Timed out|Zeitüberschreitung
+Time for daylight|Uhrzeit für das Tageslicht
+Automatic mode follows the sun. This setting only changes the display.|Im Automatikmodus folgt das Licht der Sonne. Diese Einstellung ändert nur die Anzeige.
+Select a floor or area to look closer. Doors and windows follow the state of their linked contacts.|Wähle eine Etage oder einen Bereich für die Nahansicht. Türen und Fenster zeigen den Zustand ihrer verknüpften Kontakte.
+Daylight follows the sun and linked lights show their current colors.|Das Tageslicht folgt der Sonne, verknüpfte Lichter zeigen ihre aktuelle Farbe.
+Operate garage door|Garagentor bedienen
+Opening state reported by the linked contact|Öffnungszustand laut verknüpftem Kontakt
+In Home Assistant|In Home Assistant
+Open {}|{} öffnen
+Heat and cool|Heizen und Kühlen
+Fan only|Nur Lüfter
+Locking|Wird verriegelt
+Unlocking|Wird entriegelt
+Jammed|Blockiert
+Docked|Angedockt
+Cleaning|Reinigt
+Returning|Kehrt zurück
+Error|Fehler
+Clear night|Klare Nacht
+Thunderstorms with rain|Gewitter mit Regen
+Heavy rain|Starkregen
+Sleet|Schneeregen
+Sunny|Sonnig
+Windy and cloudy|Windig und bewölkt
+Focus {}|Auf {} zoomen
+Bathroom|Badezimmer
+Bedroom|Schlafzimmer
+Chairs|Stühle
+Decor|Deko
+Kitchen|Küche
+Laundry|Waschraum
+Lighting|Beleuchtung
+Office|Büro
+Seating|Sitzmöbel
+Storage|Stauraum
+Tables|Tische
+Built-in|Einbauten
+Bathroom cabinet|Badschrank
+Bathroom drawer cabinet|Bad-Schubladenschrank
+Bathroom mirror|Badspiegel
+Bathroom sink|Waschtisch
+Square bathroom sink|Eckiger Waschtisch
+Bear|Teddybär
+Bunk bed|Etagenbett
+Double bed|Doppelbett
+Single bed|Einzelbett
+Bench|Bank
+Cushioned bench|Gepolsterte Bank
+Low cushioned bench|Niedrige gepolsterte Bank
+Closed bookcase|Geschlossenes Bücherregal
+Bookcase with doors|Bücherregal mit Türen
+Wide closed bookcase|Breites geschlossenes Bücherregal
+Open bookcase|Offenes Bücherregal
+Low open bookcase|Niedriges offenes Bücherregal
+Books|Bücher
+Nightstand|Nachttisch
+Nightstand with drawer|Nachttisch mit Schublade
+Nightstand with shelf|Nachttisch mit Ablage
+TV cabinet|TV-Schrank
+TV cabinet with doors|TV-Schrank mit Türen
+Closed cardboard box|Geschlossener Karton
+Open cardboard box|Offener Karton
+Ceiling fan|Deckenventilator
+Cushioned chair|Polsterstuhl
+Desk chair|Bürostuhl
+Modern cushioned chair|Moderner Polsterstuhl
+Modern frame chair|Moderner Gestellstuhl
+Rounded chair|Abgerundeter Stuhl
+Coat rack|Garderobe
+Standing coat rack|Garderobenständer
+Computer keyboard|Tastatur
+Computer mouse|Computermaus
+Computer monitor|Monitor
+Corner desk|Eckschreibtisch
+Doorway|Türöffnung
+Front doorway|Eingangstür
+Open doorway|Offene Türöffnung
+Dryer|Trockner
+Floor corner|Bodenecke
+Rounded floor corner|Abgerundete Bodenecke
+Full floor tile|Bodenplatte
+Half floor tile|Halbe Bodenplatte
+Large range hood|Große Dunstabzugshaube
+Modern range hood|Moderne Dunstabzugshaube
+Breakfast bar|Frühstückstheke
+Breakfast bar end|Theken-Endstück
+Blender|Mixer
+Kitchen cabinet|Küchenschrank
+Inside corner cabinet|Innen-Eckschrank
+Rounded corner cabinet|Abgerundeter Eckschrank
+Kitchen drawer cabinet|Küchen-Schubladenschrank
+Wall cabinet|Hängeschrank
+Corner wall cabinet|Eck-Hängeschrank
+Double wall cabinet|Doppelter Hängeschrank
+Low wall cabinet|Niedriger Hängeschrank
+Coffee machine|Kaffeemaschine
+Refrigerator|Kühlschrank
+Built-in refrigerator|Einbaukühlschrank
+Large refrigerator|Großer Kühlschrank
+Small refrigerator|Kleiner Kühlschrank
+Microwave|Mikrowelle
+Kitchen sink|Spüle
+Stove|Herd
+Electric range|Elektroherd
+Round floor lamp|Runde Stehleuchte
+Round table lamp|Runde Tischleuchte
+Square ceiling light|Eckige Deckenleuchte
+Square floor lamp|Eckige Stehleuchte
+Square table lamp|Eckige Tischleuchte
+Wall light|Wandleuchte
+Laptop|Laptop
+Lounge chair|Loungesessel
+Reclining lounge chair|Liegesessel
+Modern lounge chair|Moderner Loungesessel
+Modern sofa|Modernes Sofa
+Modern corner sofa|Modernes Ecksofa
+Corner sofa|Ecksofa
+Chaise sofa|Sofa mit Liegeteil
+Ottoman|Hocker
+Paneling|Wandverkleidung
+Pillow|Kissen
+Blue cushion|Blaues Kissen
+Long blue cushion|Langes blaues Kissen
+Long cushion|Langes Kissen
+Small plant 1|Kleine Pflanze 1
+Small plant 2|Kleine Pflanze 2
+Small plant 3|Kleine Pflanze 3
+Potted plant|Topfpflanze
+Radio|Radio
+Doormat|Fußmatte
+Rectangular rug|Rechteckiger Teppich
+Round rug|Runder Teppich
+Rounded rectangle rug|Abgerundeter Teppich
+Square rug|Quadratischer Teppich
+Rounded shower|Runde Dusche
+Side table|Beistelltisch
+Side table with drawers|Beistelltisch mit Schubladen
+Small speaker|Kleiner Lautsprecher
+Corner stairs|Ecktreppe
+Open stairs|Offene Treppe
+Single open stair|Einzelne offene Stufe
+Square bar stool|Eckiger Barhocker
+Table|Tisch
+Dining table with cloth|Esstisch mit Tischdecke
+Coffee table|Couchtisch
+Glass coffee table|Glas-Couchtisch
+Square glass coffee table|Quadratischer Glas-Couchtisch
+Square coffee table|Quadratischer Couchtisch
+Cross-leg table|Tisch mit Kreuzbeinen
+Cross-leg table with cloth|Tisch mit Kreuzbeinen und Tischdecke
+Glass table|Glastisch
+Round table|Runder Tisch
+Antenna television|Fernseher mit Antenne
+Flat-screen television|Flachbildfernseher
+Vintage television|Retro-Fernseher
+Toaster|Toaster
+Square toilet|Eckiges WC
+Waste bin|Mülleimer
+Wall corner|Wandecke
+Rounded wall corner|Abgerundete Wandecke
+Wall with doorway|Wand mit Türöffnung
+Wall with wide doorway|Wand mit breiter Türöffnung
+Half-height wall|Halbhohe Wand
+Wall with window|Wand mit Fenster
+Wall with sliding window|Wand mit Schiebefenster
+Washer|Waschmaschine
+Stacked washer and dryer|Waschturm
+— No Home Assistant area —|— Kein Home-Assistant-Bereich —
+Project|Projekt
+Default|Standard
+LED strip|LED-Streifen
+New home|Neues Haus`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],
@@ -575,18 +920,73 @@ const rules = [
   ],
   [/^Search (.+)$/, (all, label) => 'Suchen: ' + (DE.get(label) || label)],
   [/^(\d+) of (\d+) models$/, '$1 von $2 Modellen'],
+  [/^Type to narrow (\d+) results\.$/, 'Tippe, um $1 Ergebnisse einzugrenzen.'],
+  [/^Open details for (.+)$/, 'Details zu $1 öffnen'],
+  [/^House check · (\d+)$/, 'Hauscheck · $1'],
+  [/^Ventilation and heating: (\d+) affected rooms$/, 'Lüften und Heizen: $1 betroffene Räume'],
+  [/^Heating · (.+) open$/, 'Heizung · $1 offen'],
+  [/^Alarm source: (.+)$/, 'Alarmquelle: $1'],
+  [/^Source: (.+)$/, 'Quelle: $1'],
+  [/^Action failed: (.+)$/, (all, message) => 'Aktion fehlgeschlagen: ' + (DE.get(message) || message)],
+  [/^(.+) locate in the house$/, '$1 im Haus zeigen'],
+  [/^Opening has no wall: (.+)$/, 'Öffnung ohne Wand: $1'],
+  [/^Opening is outside its wall: (.+)$/, 'Öffnung liegt außerhalb ihrer Wand: $1'],
+  [/^Invalid opening height or sill: (.+)$/, 'Ungültige Öffnungs- oder Brüstungshöhe: $1'],
+  [/^Openings overlap on wall (.+)\.$/, 'Öffnungen überlappen sich auf Wand $1.'],
+  [/^Duplicate opening: (.+)$/, 'Doppelte Öffnung: $1'],
+  [/^Invalid cover: (.+)$/, 'Ungültiger Rollladen: $1'],
+  [/^Point (\d+) ([XZ])$/, 'Punkt $1 $2'],
+  [/^(.+) show or hide$/, (all, name) => (DE.get(name) || name) + ' ein- oder ausblenden'],
+  [/^(.+) lock or unlock$/, (all, name) => (DE.get(name) || name) + ' sperren oder entsperren'],
+  [/^(.+) results$/, (all, name) => 'Ergebnisse: ' + (DE.get(name) || name)],
+  [/^(.+) sensor$/, (all, kind) => 'Sensor (' + (DE.get(kind) || kind) + ')'],
+  [/^([A-Z][^·]*) · ([a-z_]+\.[a-z0-9_]+)$/, (all, kind, id) => (DE.get(kind) || kind) + ' · ' + id],
 ];
+// Device states whose English word means something else as a button or label.
+const STATES = new Map([
+  ['Open', 'Offen'],
+  ['Opening', 'Öffnet'],
+  ['Closing', 'Schließt'],
+  ['Clear', 'Frei'],
+  ['Home', 'Anwesend'],
+  ['Away', 'Abwesend'],
+  ['Detected', 'Erkannt'],
+  ['Disabled', 'Unscharf'],
+]);
 const texts = new WeakMap(),
   attributes = new WeakMap();
 export const LANGUAGE_EVENT = 'dimensional-home-language-change';
+let homeAssistantLanguage = /^de\b/i.test(globalThis.document?.documentElement?.lang || '')
+  ? 'de'
+  : 'en';
+// Without a choice in the editor, follow the Home Assistant user's language.
+export function noteHomeAssistantLanguage(hass) {
+  const code = hass?.locale?.language || hass?.language;
+  if (typeof code === 'string') homeAssistantLanguage = /^de\b/i.test(code) ? 'de' : 'en';
+}
 export function language(override) {
   if (override === 'de' || override === 'en') return override;
   if (sessionLanguage) return sessionLanguage;
   try {
-    return localStorage.getItem(KEY) === 'de' ? 'de' : 'en';
-  } catch {
-    return 'en';
-  }
+    const stored = localStorage.getItem(KEY);
+    if (stored === 'de' || stored === 'en') return stored;
+  } catch {}
+  return homeAssistantLanguage;
+}
+export function numberLocale(locale) {
+  return locale === 'de' ? 'de-DE' : 'en-GB';
+}
+// A device state such as "Open" (Offen), not the action "Open" (Öffnen).
+export function stateText(locale, value) {
+  if (locale !== 'de' || typeof value !== 'string') return value;
+  return value
+    .split(' · ')
+    .map((part) => STATES.get(part) ?? t(locale, part))
+    .join(' · ');
+}
+// A sentence with one name in it, e.g. fill('de', 'Open {}', 'Kitchen').
+export function fill(locale, template, value) {
+  return t(locale, template).replace('{}', () => value);
 }
 export function setLanguage(value) {
   sessionLanguage = value === 'de' ? 'de' : 'en';
