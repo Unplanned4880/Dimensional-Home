@@ -54,9 +54,10 @@ main {
   overflow: hidden;
 }
 header {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 14px;
   padding: 10px 16px;
   background: linear-gradient(120deg, #1b2a34, #131e26 68%);
@@ -199,59 +200,164 @@ select:focus {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
 }
-/* Header: quiet project actions, an undo/redo pair, then Preview and Save. */
-header nav {
-  gap: 4px;
+/* Header: two labelled menus (File, Home Assistant) next to the name; undo/redo,
+   Preview, Save and the language stay in view on the right. */
+.icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-header nav > button {
+.header-menus {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.header-actions > button {
   white-space: nowrap;
 }
-header nav > button:not(.primary, [data-action="preview"]) {
-  background: #ffffff08;
-  border-color: transparent;
-  color: var(--text-2);
+.header-menu {
+  position: relative;
 }
-header nav > button:not(.primary, [data-action="preview"]):not(:disabled):hover,
+.header-menu > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--control-h);
+  padding: 6px 10px 6px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: #ffffff08;
+  color: var(--text-2);
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.header-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.header-menu > summary:hover,
 .brand > button:hover {
   background: #ffffff10;
   border-color: var(--line);
   color: var(--text);
 }
-header nav > button[data-action="undo"],
-header nav > button[data-action="redo"] {
+.header-menu[open] > summary {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.menu-chevron {
+  margin-top: -5px;
+  color: var(--muted);
+  line-height: 1;
+}
+.menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  width: 310px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.menu-popover button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: normal;
+  background: transparent;
+  border-color: transparent;
+}
+.menu-popover button > span {
+  font-weight: 600;
+}
+.menu-popover button small {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.menu-popover button:not(:disabled):hover {
+  background: #263951;
+  border-color: var(--line);
+}
+.header-actions > button[data-action="undo"],
+.header-actions > button[data-action="redo"] {
   width: 36px;
   padding: 0;
   font-size: 17px;
   line-height: 1;
   background: transparent;
   border-color: var(--line);
+  color: var(--text-2);
 }
-header nav > button[data-action="undo"] {
-  margin-inline-start: 8px;
+.header-actions > button[data-action="undo"] {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
-header nav > button[data-action="redo"] {
+.header-actions > button[data-action="redo"] {
   margin-inline-start: -5px;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-header nav > button[data-action="preview"] {
+.header-actions > button[data-action="preview"] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin-inline-start: 8px;
   border-color: var(--line-strong);
 }
-header nav > button.primary {
+.header-actions > button.primary {
   padding-inline: 16px;
 }
-header nav > button:focus-visible {
+.header-actions > button:focus-visible {
   position: relative;
   z-index: 1;
 }
-header select {
+/* The language select; on a phone it shows only EN or DE. */
+.language-picker {
+  position: relative;
+  display: flex;
   margin-inline-start: 4px;
+}
+.language-picker::after {
+  content: attr(data-code) ' ⌄';
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  pointer-events: none;
+}
+header select {
   background: transparent;
   border-color: var(--line);
   color: var(--text-2);
+}
+select option {
+  color: var(--text);
+  background: var(--surface-3);
 }
 .workspace {
   display: grid;
@@ -403,53 +509,243 @@ input[type="color"] {
 .studio {
   grid-column: 2;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   background: #121d25;
   min-width: 0;
   min-height: 0;
+  container: studio / inline-size;
 }
+/* Tool bar: the everyday tools with icon and name, then More tools. */
 .tools {
+  position: relative;
+  z-index: 6;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-2);
-  flex-wrap: wrap;
 }
-.tools button {
+.tools button,
+.view-bar button {
   padding: 5px 10px;
   font-size: 12.5px;
   min-height: var(--control-h-sm);
   white-space: nowrap;
 }
-.tools select {
+.view-bar select {
   min-height: var(--control-h-sm);
   font-size: 12.5px;
 }
-.tools label {
+.view-bar label {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
   white-space: nowrap;
 }
-/* Segmented controls: Select/Pan/Measure, 2D/Split/3D/Fit, Project/Properties. */
-.tool-row > button[data-tool="select"],
+.tool-quick {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8eafb340 transparent;
+  padding: 3px;
+  margin: -3px;
+}
+.tool-group {
+  display: flex;
+  gap: 2px;
+}
+.tool-divider {
+  flex: 0 0 1px;
+  align-self: stretch;
+  margin: 5px 4px;
+  background: var(--line-strong);
+}
+.tools .tool-quick button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 5px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.tools .tool-quick button:not(:disabled):hover {
+  background: #ffffff0d;
+  border-color: var(--line);
+  color: var(--text);
+}
+.tools .tool-quick button[aria-pressed="true"],
+.tools .tool-quick button[aria-pressed="true"]:not(:disabled):hover {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.tool-quick .tool-icon {
+  flex-basis: 22px;
+}
+.tool-quick button[aria-pressed="true"] .tool-icon {
+  background: var(--mint);
+  color: var(--on-accent);
+}
+/* View bar: floors on the left, the view controls on the right. */
+.view-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.floor-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 200px;
+}
+/* Labels that stay for screen readers while the control shows only its icon or value. */
+.option-label,
+.floor-tabs.compact .floor-tab-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.view-bar .floor-tabs.compact .floor-tab {
+  padding: 3px;
+}
+.view-bar .floor-picker {
+  position: relative;
+  flex: 0 0 auto;
+  gap: 4px;
+  min-height: var(--control-h-sm);
+  padding: 0 9px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+.floor-picker::after {
+  content: '⌄';
+  margin-top: -6px;
+  color: var(--muted);
+}
+.floor-picker:hover {
+  background: #ffffff0b;
+  border-color: var(--line-strong);
+}
+.floor-picker:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+/* The floor list opens from the whole "Floor" button. */
+.view-bar .floor-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.floor-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px;
+  margin: -3px;
+}
+.view-bar .floor-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 180px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 999px;
+  background: transparent;
+  border-color: var(--line);
+  color: var(--text-2);
+}
+.floor-tab-badge {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid #a9bfff59;
+  background: #22314d;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+.floor-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.view-bar .floor-tab[aria-pressed="true"] {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.floor-tab[aria-pressed="true"] .floor-tab-badge {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--on-accent);
+}
+.view-bar .floor-add {
+  flex: 0 0 auto;
+  width: var(--control-h-sm);
+  padding: 0;
+  border-radius: 999px;
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--mint);
+  font-size: 17px;
+  line-height: 1;
+}
+.view-controls [data-action="toggle-exterior"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline-start: 5px;
+}
+.view-controls > [data-action^="toggle-pro"] {
+  display: grid;
+  place-items: center;
+  padding: 0 7px;
+}
+.view-controls [data-action="toggle-exterior"] .tool-icon {
+  flex-basis: 20px;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+}
+/* Segmented controls: 2D/Split/3D/Fit, Project/Properties. */
 .view-controls > [data-action="view-plan"],
 .view-controls > [data-action="toggle-project-sidebar"] {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
-.tool-row > button[data-tool="pan"],
 .view-controls > [data-action="view-split"],
 .view-controls > [data-action="view-scene"] {
   margin-inline-start: -7px;
   border-radius: 0;
 }
-.tool-row > button[data-tool="measure"],
 .view-controls > [data-action="fit"],
 .view-controls > [data-action="toggle-properties-sidebar"] {
   margin-inline-start: -7px;
@@ -460,9 +756,39 @@ input[type="color"] {
 .view-controls > [data-action="toggle-project-sidebar"] {
   margin-inline-start: 4px;
 }
-.tools button:is([aria-pressed="true"], [aria-expanded="true"], :focus-visible) {
+.view-bar button:is([aria-pressed="true"], [aria-expanded="true"], :focus-visible) {
   position: relative;
   z-index: 1;
+}
+/* A narrow studio stacks each tool's name under its icon. */
+@container studio (max-width: 940px) {
+  .tools .tool-quick button {
+    flex-direction: column;
+    gap: 1px;
+    min-width: 48px;
+    padding: 3px 6px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .tool-quick .tool-icon {
+    flex-basis: auto;
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+  }
+  .tool-divider {
+    margin-inline: 3px;
+  }
+  .tools .tool-picker summary {
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 8px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .tool-picker .tool-chevron {
+    display: none;
+  }
 }
 .views {
   display: grid;
@@ -506,6 +832,40 @@ input[type="color"] {
 .split-resize:focus-visible {
   outline-offset: -2px;
   z-index: 2;
+}
+.plan-view.hint-shown .view-label {
+  visibility: hidden;
+}
+/* What the active tool expects next. It never takes clicks from the plan. */
+.plan-hint {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 6px 13px;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: #172833eb;
+  box-shadow: 0 6px 18px #050b1066;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+.plan-hint b {
+  margin-inline-end: 7px;
+  color: var(--accent-strong);
+}
+.plan-hint[data-error="true"] {
+  border-color: var(--danger-line);
+}
+.plan-hint[data-error="true"] span {
+  color: var(--danger);
 }
 .view-label {
   position: absolute;
@@ -849,23 +1209,12 @@ summary::marker {
 .view-controls {
   gap: 6px;
 }
-.floor-picker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 3px;
-}
-.floor-picker select {
-  max-width: min(180px, 40vw);
-  min-height: var(--control-h-sm);
-  padding: 4px 7px;
-}
-.tools button[aria-expanded="true"] {
+.view-bar button[aria-expanded="true"] {
   color: var(--accent-strong);
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
-.tools button[aria-expanded="true"]:not(:disabled):hover {
+.view-bar button[aria-expanded="true"]:not(:disabled):hover {
   background: var(--accent-soft-hover);
   border-color: var(--accent-line);
 }
@@ -1112,6 +1461,9 @@ label.toggle input {
 .tool-row {
   position: relative;
   z-index: 5;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
   gap: 6px;
 }
 .catalog-dialog {
@@ -1376,12 +1728,15 @@ dialog::backdrop {
   display: block;
   overflow-wrap: anywhere;
 }
+/* Without room for the name, the header keeps its menus and actions on one row. */
+@media (max-width: 1060px) {
+  .brand > div {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: var(--project-width, 168px) minmax(0, 1fr) var(--properties-width, 182px);
-  }
-  header {
-    flex-wrap: wrap;
   }
   .views[data-view="split"] {
     grid-template-columns: 1fr;
@@ -1403,34 +1758,110 @@ dialog::backdrop {
     min-height: 100dvh;
     overflow: visible;
   }
-  /* Phone: the header and the view controls become single scrolling rows. */
+  /* Phone: one header row where the menus and Preview show their icons, one
+     scrolling tool row, and one scrolling row with the floors and views. */
   header {
-    gap: 6px;
-    padding: 7px 8px;
+    gap: 4px;
+    padding: 6px 8px;
   }
   .mark {
-    width: 32px;
-    height: 32px;
-    font-size: 19px;
+    display: none;
   }
-  header nav,
-  .view-controls {
-    flex: 1 1 100%;
-    min-width: 0;
+  .brand > button {
+    width: 34px;
+  }
+  .menu-label,
+  .tool-picker .tool-picker-label,
+  .header-actions .action-label,
+  .floor-tab-name,
+  .view-controls [data-action="toggle-exterior"] .action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .menu-chevron {
+    display: none;
+  }
+  .tools .tool-picker summary {
+    flex-direction: row;
+    padding-inline: 9px;
+  }
+  .tools .tool-picker .tool-chevron {
+    display: inline;
+  }
+  .header-menu {
+    position: static;
+  }
+  .header-menu > summary {
+    padding-inline: 8px;
+  }
+  .menu-popover {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: calc(100% + 4px);
+  }
+  .header-actions {
+    gap: 3px;
+  }
+  .header-actions > button[data-action="undo"],
+  .header-actions > button[data-action="redo"] {
+    width: 32px;
+  }
+  .header-actions > button[data-action="preview"] {
+    margin-inline-start: 3px;
+    padding-inline: 8px;
+  }
+  .header-actions > button.primary {
+    padding-inline: 11px;
+  }
+  .language-picker {
+    margin-inline-start: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .language-picker::after {
+    display: grid;
+  }
+  .language-picker select {
+    width: 48px;
+    padding: 0;
+    opacity: 0;
+  }
+  .tools {
+    padding: 5px 8px;
+  }
+  .view-bar {
     flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 5px 8px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-    padding: 3px;
-    margin: -3px;
+    scrollbar-width: none;
   }
-  header nav > *,
+  .floor-switch,
+  .view-controls,
   .view-controls > * {
     flex: 0 0 auto;
   }
-  .tools {
-    gap: 6px;
-    padding: 6px 8px;
+  .floor-switch {
+    min-width: 0;
+  }
+  .view-controls {
+    flex-wrap: nowrap;
+  }
+  .floor-tabs {
+    overflow: visible;
+  }
+  .view-bar .floor-tab {
+    padding: 3px;
+  }
+  .view-controls [data-action="toggle-exterior"] {
+    padding-inline: 5px;
   }
   .workspace {
     grid-template-columns: 1fr;
@@ -1439,7 +1870,7 @@ dialog::backdrop {
   .studio {
     grid-column: 1;
     grid-row: 1;
-    min-height: max(440px, 60dvh);
+    min-height: max(440px, calc(100dvh - 100px));
   }
   .workspace aside {
     grid-column: 1;

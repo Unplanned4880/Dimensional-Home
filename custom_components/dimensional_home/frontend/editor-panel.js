@@ -103,7 +103,22 @@ const TOOL_ICONS = {
   room: '▣', wall: '│', door: '◧', window: '⊞', sliding: '⇆', stair: '▟',
   'roof-settings': '⌂', area: '▱', outdoor: '◇', furniture: '▰', device: '◉',
   light: '☀', tree: '♠', shrub: '✿', fence: '╫', railing: '╪', retaining: '▤',
-  thermal: '≋', pv: '▦', weather: '☁',
+  thermal: '≋', pv: '▦', weather: '☁', select: '↖', pan: '✥', measure: '↔',
+};
+// The tool bar: the everyday tools in groups. Every placing tool is also in More tools.
+const QUICK_TOOLS = [['select', 'pan'], ['room', 'wall', 'door', 'window'], ['device', 'furniture'], ['measure']];
+// Single-key tool shortcuts, used while no field has focus.
+const TOOL_KEYS = { v: 'select', h: 'pan', r: 'room', w: 'wall', d: 'door', n: 'window', m: 'measure' };
+const KEY_OF = Object.fromEntries(Object.entries(TOOL_KEYS).map(([key, tool]) => [tool, key.toUpperCase()]));
+// Small line icons for the header.
+const icon = (paths) =>
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths + '</svg>';
+const ICONS = {
+  file: icon('<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z"/>'),
+  home: icon('<path d="M3.5 11.5 12 4.5l8.5 7"/><path d="M6 9.8V19h12V9.8"/><path d="M10 19v-5h4v5"/>'),
+  preview: icon('<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>'),
+  leftPanel: icon('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>'),
+  rightPanel: icon('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>'),
 };
 // Tooltips that say what a tool does and how to use it.
 const TOOL_HINTS = {
@@ -124,6 +139,19 @@ const TOOL_HINTS = {
   light: 'Choose a Home Assistant light and a fixture, then click where it hangs.',
   weather: 'Place a weather station and link your weather sensors.',
 };
+// A tool's tooltip with its key, e.g. "… Shortcut: R".
+const toolTitle = (key) =>
+  TOOL_HINTS[key] && TOOL_HINTS[key] + (KEY_OF[key] ? ' Shortcut: ' + KEY_OF[key] : '');
+// A header menu: one button opens a short list of actions, each with a line
+// saying what it does: button('import', ...described('import', 'Import', 'What it does')).
+const described = (action, label, note) => [
+  '<span>' + label + '</span><small id="note-' + action + '" aria-hidden="true">' + note + '</small>',
+  'aria-describedby="note-' + action + '"',
+];
+const headerMenu = (opening, iconHtml, label, title, items) =>
+  opening + '<summary title="' + title + '">' + iconHtml +
+  '<span class="menu-label">' + label + '</span><span class="menu-chevron" aria-hidden="true">⌄</span></summary>' +
+  '<div class="menu-popover">' + items + '</div></details>';
 Object.assign(TOOLS, OUTDOOR_TOOLS, {
   'roof-settings': 'Roof',
   light: 'Light fixture',
@@ -257,6 +285,7 @@ class DimensionalHomeEditor extends HTMLElement {
   connectedCallback() {
     if (!this.$('main')) this.mount();
     this.splitResize.connect();
+    this.floorTabsFit.observe(this.$('.floor-switch'));
     document.addEventListener('keydown', this.onEscape);
     this.onBeforeUnload = (e) => {
       if (this.session?.model !== this.persistedModel) {
@@ -272,6 +301,7 @@ class DimensionalHomeEditor extends HTMLElement {
   }
   disconnectedCallback() {
     this.splitResize.disconnect();
+    this.floorTabsFit.disconnect();
     clearTimeout(this.draftTimer);
     void this.flushDraft().catch(() => {});
     window.removeEventListener('beforeunload', this.onBeforeUnload);
@@ -286,6 +316,7 @@ class DimensionalHomeEditor extends HTMLElement {
     this.onLanguage = () => {
       this.lang = language();
       this.$('.ui-language').value = this.lang;
+      this.$('.language-picker').dataset.code = this.lang.toUpperCase();
       localizeUI(this.shadowRoot, language());
       if (this.statusMessage) this.$('.status').textContent = t(language(), this.statusMessage);
       // Plan tooltips, the project list and device types are translated while
@@ -321,17 +352,30 @@ class DimensionalHomeEditor extends HTMLElement {
       button('menu', '☰', 'aria-label="Home Assistant menu"') +
       '<span class="mark" aria-hidden="true">◈</span><div><b>Dimensional Home</b><small>Studio · v' +
       VERSION +
-      '</small></div></div><nav>' +
-      button('new-project', 'New project', 'title="Start over with the demo house, a blank plan or your Home Assistant areas"') +
-      button('setup', 'Set up from Home Assistant', 'title="Add rooms and devices from your Home Assistant floors and areas"') +
-      button('device-review', 'Review devices', 'title="See which Home Assistant devices are placed on the plan"') +
-      button('import', 'Import', 'title="Open a project file (JSON) or apply a geometry repair"') +
-      button('export', 'Export', 'title="Download this project as a JSON file"') +
+      '</small></div></div><nav class="header-menus" aria-label="Menus">' +
+      headerMenu(
+        '<details class="header-menu file-menu">',
+        ICONS.file,
+        'File',
+        'New project, import and export',
+        button('new-project', ...described('new-project', 'New project', 'Start over with the demo house, a blank plan or your Home Assistant areas')) +
+          button('import', ...described('import', 'Import', 'Open a project file (JSON) or apply a geometry repair')) +
+          button('export', ...described('export', 'Export', 'Download this project as a JSON file')),
+      ) +
+      headerMenu(
+        '<details class="header-menu ha-menu">',
+        ICONS.home,
+        'Home Assistant',
+        'Add rooms and devices from Home Assistant, or check which are placed',
+        button('setup', ...described('setup', 'Set up from Home Assistant', 'Add rooms and devices from your Home Assistant floors and areas')) +
+          button('device-review', ...described('device-review', 'Review devices', 'See which Home Assistant devices are placed on the plan')),
+      ) +
+      '</nav><div class="header-actions">' +
       button('undo', '↶', 'aria-label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z"') +
       button('redo', '↷', 'aria-label="Redo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" aria-keyshortcuts="Control+Y"') +
-      button('preview', 'Preview', 'title="Preview the dashboard card with this draft"') +
-       button('apply', 'Save', 'class="primary" title="Save to dashboard" aria-keyshortcuts="Control+S"') +
-      '<select class="ui-language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select></nav></header>' +
+      button('preview', ICONS.preview + '<span class="action-label">Preview</span>', 'aria-label="Preview" title="Preview the dashboard card with this draft"') +
+      button('apply', 'Save', 'class="primary" title="Save to dashboard" aria-keyshortcuts="Control+S"') +
+      '<label class="language-picker" data-code="EN"><select class="ui-language" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option></select></label></div></header>' +
       '<div class="workspace"><aside id="project-sidebar"><section><label>Project<select class="project-select"></select></label><h2 class="floor-heading">Project &amp; floors</h2><div class="floor-fields stack"></div></section>' +
       '<details class="sidebar-details"><summary>Layers</summary><div class="layers"></div></details>' +
       '<details class="sidebar-details sun-settings"><summary>Sun path</summary><div class="stack">' +
@@ -343,19 +387,24 @@ class DimensionalHomeEditor extends HTMLElement {
       '<p class="note">Approximate daylight preview.</p></div></div></details>' +
       '<details class="sidebar-details reference-sidebar"><summary>Floor plan image</summary><p class="note">Reference images are saved with the project and included in exports.</p>' +
       '<input type="file" accept="image/png,image/jpeg,image/webp" class="reference-file" hidden><div class="reference-controls stack"></div></details></aside>' +
-      '<div class="studio"><div class="tools"><nav class="tool-row" aria-label="Editing tools"></nav><nav class="view-controls" aria-label="View controls">' +
-      '<span class="area-tools" hidden><label>Area shape<select class="area-shape"><option value="rectangle">Rectangle</option><option value="polygon">Polygon</option></select></label></span><span class="room-tools" hidden><label>Room shape<select class="room-shape"><option value="rectangle">Rectangle</option><option value="polygon">Freeform</option></select></label></span>' +
+      '<div class="studio"><div class="tools"><nav class="tool-row" aria-label="Editing tools"></nav></div>' +
+      '<div class="view-bar"><div class="floor-switch" role="group" aria-label="Floors">' +
+      '<label class="floor-picker" title="The floor you are editing"><span class="floor-picker-label">Floor</span><select class="floor-select"></select></label>' +
+      '<div class="floor-tabs"></div>' +
+      button('add-floor', '+', 'class="floor-add" aria-label="Add floor" title="Add an empty floor above the highest one"') +
+      '</div><nav class="view-controls" aria-label="View controls">' +
+      '<span class="area-tools" hidden><label title="Area shape"><span class="option-label">Area shape</span><select class="area-shape"><option value="rectangle">Rectangle</option><option value="polygon">Polygon</option></select></label></span><span class="room-tools" hidden><label title="Room shape"><span class="option-label">Room shape</span><select class="room-shape"><option value="rectangle">Rectangle</option><option value="polygon">Freeform</option></select></label></span>' +
       button('finish-polygon', 'Finish polygon', 'hidden title="Close the shape. You can also click the first corner or press Enter."') +
-      button('toggle-exterior', 'Outdoor editing', 'aria-pressed="false" title="Show and edit the garden, terrace and other things around the house"') +
-      '<label class="wall-options" hidden>Wall type<select class="wall-type"><option value="solid">Solid</option><option value="glass">Glass</option></select></label>' +
-      '<label class="floor-picker" title="The floor you are editing">Floor<select class="floor-select"></select></label>' +
+      '<label class="wall-options" hidden title="Wall type"><span class="option-label">Wall type</span><select class="wall-type"><option value="solid">Solid</option><option value="glass">Glass</option></select></label>' +
+      button('toggle-exterior', '<span class="tool-icon" aria-hidden="true">♠</span><span class="action-label">Outdoor editing</span>', 'aria-pressed="false" aria-label="Outdoor editing" title="Show and edit the garden, terrace and other things around the house"') +
       button('view-plan', '2D', 'title="Show only the floor plan"') +
       button('view-split', 'Split', 'title="Show the floor plan and 3D side by side"') +
       button('view-scene', '3D', 'title="Show only the 3D view"') +
       button('fit', 'Fit', 'title="Fit the floor plan and 3D view to this floor"') +
-      button('toggle-project-sidebar', 'Project', 'aria-controls="project-sidebar" aria-expanded="true" title="Show or hide the project and floor panel"') +
-      button('toggle-properties-sidebar', 'Properties', 'aria-controls="properties-sidebar" aria-expanded="true" title="Show or hide the properties panel"') +
-      '</nav></div><div class="views"><div class="view plan-view" id="plan-view"><span class="view-label">Floor plan · m</span><svg class="plan" tabindex="0" aria-label="2D floor plan"></svg>' +
+      button('toggle-project-sidebar', ICONS.leftPanel, 'aria-label="Project" aria-controls="project-sidebar" aria-expanded="true" title="Show or hide the project and floor panel"') +
+      button('toggle-properties-sidebar', ICONS.rightPanel, 'aria-label="Properties" aria-controls="properties-sidebar" aria-expanded="true" title="Show or hide the properties panel"') +
+      '</nav></div><div class="views"><div class="view plan-view" id="plan-view"><span class="view-label">Floor plan · m</span>' +
+      '<p class="plan-hint" aria-hidden="true" data-user-text hidden><b></b><span></span></p><svg class="plan" tabindex="0" aria-label="2D floor plan"></svg>' +
       SUN_COMPASS +
       '</div>' +
       '<div class="split-resize" role="separator" tabindex="0" aria-label="Resize 2D and 3D views" aria-controls="plan-view" aria-valuemin="24" aria-valuemax="76" aria-valuenow="50" hidden></div>' +
@@ -406,6 +455,7 @@ class DimensionalHomeEditor extends HTMLElement {
     this.plan = new FloorPlan(this.$('.plan'));
     this.mountTools();
     this.splitResize = new SplitResize(this.$('.views'), this.$('.split-resize'));
+    this.floorTabsFit = new ResizeObserver(() => this.fitFloorTabs());
     this.$('.plan').addEventListener('pointerleave', () => this.plan.showSnap(null));
     this.$('.sun-settings').addEventListener('toggle', () => {
       if (!this.$('.sun-settings').open) this.$('.sun-preview').checked = false;
@@ -425,8 +475,17 @@ class DimensionalHomeEditor extends HTMLElement {
         this.perform(() => this.setNorthAngle(Math.round((Math.atan2(dx, -dz) * 180) / Math.PI)));
     });
     this.$('.snap').value = '.25';
+    this.mountMenus();
     this.shadowRoot.addEventListener('click', (event) => {
-      if (!event.target.closest('.tool-picker')) this.$('.tool-picker')?.removeAttribute('open');
+      // A click outside an open menu closes it.
+      for (const menu of this.shadowRoot.querySelectorAll('.tool-picker[open], .header-menu[open]'))
+        if (!menu.contains(event.target)) menu.removeAttribute('open');
+      const floorTab = event.target.closest('[data-floor-tab]');
+      if (floorTab) {
+        if (this.session && floorTab.dataset.floorTab !== this.floor.id)
+          this.perform(() => this.chooseFloor(floorTab.dataset.floorTab));
+        return;
+      }
       if (event.target.closest('.elevation-diagram')) {
         this.pickWallElevation(event);
         return;
@@ -440,7 +499,7 @@ class DimensionalHomeEditor extends HTMLElement {
         this.filterEntities(event.target, '');
       const trigger = event.target.closest('button[data-action]');
       if (trigger) {
-        const picker = trigger.closest('.tool-picker');
+        const picker = trigger.closest('.tool-picker, .header-menu');
         if (picker) {
           picker.open = false;
           picker.querySelector('summary').focus({ preventScroll: true });
@@ -535,6 +594,21 @@ class DimensionalHomeEditor extends HTMLElement {
         return;
       const key = e.key.toLowerCase(),
         modifier = e.ctrlKey || e.metaKey;
+      // Single keys pick a tool; Delete or Backspace deletes the selection like
+      // its Delete button. Not inside an open menu, and not while a key repeats.
+      if (!modifier && !e.altKey && !e.isComposing && !e.repeat && !e.target.closest('.tool-picker[open], .header-menu[open]')) {
+        const tool = TOOL_KEYS[key];
+        const remove =
+          (key === 'delete' || key === 'backspace') &&
+          this.selection &&
+          this.$('.inspector [data-action="delete"]:not(:disabled)');
+        if (tool || remove) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.perform(() => this.action(tool ? 'tool-' + tool : 'delete'));
+          return;
+        }
+      }
       const action =
         modifier && key === 's'
           ? 'apply'
@@ -584,6 +658,7 @@ class DimensionalHomeEditor extends HTMLElement {
     this.statusMessage = message;
     this.$('.status').textContent = t(language(), message);
     this.$('.status').dataset.error = String(error);
+    this.renderToolHint();
   }
   async reload(restore = false, id = this.projectId) {
     if (this.busy || !this._hass?.callWS) return;
@@ -1603,7 +1678,7 @@ class DimensionalHomeEditor extends HTMLElement {
         this.viewer?.resetCamera();
         this.status(
           this.exterior
-            ? 'Outdoor editing is on. Use Add tool to draw terraces and lawns or to place plants.'
+            ? 'Outdoor editing is on. Use More tools to draw terraces and lawns or to place plants.'
             : 'Outdoor editing is off. Back to the house.',
         );
         break;
@@ -2841,18 +2916,63 @@ class DimensionalHomeEditor extends HTMLElement {
             : 'New project';
     this.$('.revision').textContent = t(language(), text);
   }
+  // Header menus: Escape closes and returns to the menu button, arrow keys move
+  // through the items, and leaving the menu with Tab closes it.
+  mountMenus() {
+    for (const menu of this.shadowRoot.querySelectorAll('.header-menu')) {
+      const summary = menu.querySelector('summary');
+      menu.addEventListener('toggle', () => {
+        if (menu.open)
+          for (const other of this.shadowRoot.querySelectorAll('.header-menu[open], .tool-picker[open]'))
+            if (other !== menu) other.open = false;
+      });
+      menu.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          if (!menu.open) return;
+          event.preventDefault();
+          menu.open = false;
+          summary.focus({ preventScroll: true });
+          return;
+        }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        menu.open = true;
+        const items = [...menu.querySelectorAll('.menu-popover button:not(:disabled)')];
+        const current = items.indexOf(event.target);
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? items.length - 1
+              : event.key === 'ArrowDown'
+                ? (current + 1) % items.length
+                : current <= 0
+                  ? items.length - 1
+                  : current - 1;
+        items[next]?.focus();
+      });
+      menu.addEventListener('focusout', (event) => {
+        if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+      });
+    }
+  }
   mountTools() {
     const row = this.$('.tool-row');
     const control = (key, icon = '') => button(
       key === 'roof-settings' ? key : 'tool-' + key,
       (icon ? '<span class="tool-icon" aria-hidden="true">' + icon + '</span>' : '') +
-        '<span>' + esc(TOOLS[key]) + '</span>',
+        '<span class="tool-label">' + esc(TOOLS[key]) + '</span>',
       'data-tool="' + key + '"' + (key === 'roof-settings' ? '' : ' aria-pressed="false"') +
-        (TOOL_HINTS[key] ? ' title="' + esc(TOOL_HINTS[key]) + '"' : ''),
+        (TOOL_HINTS[key] ? ' title="' + esc(toolTitle(key)) + '"' : '') +
+        (KEY_OF[key] ? ' aria-keyshortcuts="' + KEY_OF[key] + '"' : ''),
     );
     row.innerHTML =
-      ['select', 'pan', 'measure'].map((key) => control(key)).join('') +
-      '<details class="tool-picker"><summary title="Draw rooms and walls, or place doors, windows, furniture and devices"><span class="tool-add-icon" aria-hidden="true">+</span><span class="tool-picker-label">Add tool</span><span class="tool-chevron" aria-hidden="true">⌄</span></summary>' +
+      '<div class="tool-quick">' +
+      QUICK_TOOLS.map((keys) =>
+        '<div class="tool-group">' + keys.map((key) => control(key, TOOL_ICONS[key])).join('') + '</div>',
+      ).join('<span class="tool-divider" aria-hidden="true"></span>') +
+      '</div>' +
+      '<details class="tool-picker"><summary title="Draw rooms and walls, or place doors, windows, furniture and devices"><span class="tool-add-icon" aria-hidden="true">+</span><span class="tool-picker-label">More tools</span><span class="tool-chevron" aria-hidden="true">⌄</span></summary>' +
       '<div class="tool-menu"><div class="tool-search-bar"><input class="tool-search" type="search" aria-label="Find a tool" placeholder="Find a tool…"></div>' +
       '<div class="tool-sections">' +
       Object.entries(GROUPS).map(([label, keys]) =>
@@ -2920,9 +3040,13 @@ class DimensionalHomeEditor extends HTMLElement {
     this.$('[data-action="toggle-exterior"]').setAttribute('aria-pressed', String(this.exterior));
     for (const control of this.shadowRoot.querySelectorAll('.tool-row button[aria-pressed][data-tool]'))
       control.setAttribute('aria-pressed', String(control.dataset.tool === this.tool));
-    const placementSelected = Object.values(GROUPS).some((keys) => keys.includes(this.tool));
+    // More tools names the active tool only when the tool bar does not show it.
+    const placementSelected =
+      !QUICK_TOOLS.flat().includes(this.tool) &&
+      Object.values(GROUPS).some((keys) => keys.includes(this.tool));
     this.$('.tool-picker').classList.toggle('placement-active', placementSelected);
-    this.$('.tool-picker-label').textContent = placementSelected ? TOOLS[this.tool] : 'Add tool';
+    this.$('.tool-picker-label').textContent = placementSelected ? TOOLS[this.tool] : 'More tools';
+    this.renderToolHint();
     for (const view of ['plan', 'split', 'scene'])
       this.$('[data-action="view-' + view + '"]').setAttribute(
         'aria-pressed',
@@ -2980,6 +3104,7 @@ class DimensionalHomeEditor extends HTMLElement {
       this.floorOptions = floorOptions;
     }
     floorSelect.value = this.floor.id;
+    this.renderFloorTabs();
     this.renderReferenceControls();
     this.renderDrawing();
     this.$('.layers').innerHTML = Object.entries(layers)
@@ -3017,6 +3142,58 @@ class DimensionalHomeEditor extends HTMLElement {
       '.revision',
     ])
       localizeUI(this.$(selector), language());
+  }
+  // One tab per floor next to the plan. The tabs are rebuilt only when floors
+  // change, so a focused tab keeps its focus.
+  renderFloorTabs() {
+    const host = this.$('.floor-tabs');
+    const tabs = this.session.model.floors
+      .map(
+        (floor, index) =>
+          '<button type="button" class="floor-tab" data-user-text data-floor-tab="' +
+          esc(floor.id) +
+          '" aria-pressed="false" aria-label="' +
+          esc(floor.name) +
+          '" title="' +
+          esc(floor.name) +
+          '"><span class="floor-tab-badge" aria-hidden="true">' +
+          esc(floor.short_name || String(index + 1)) +
+          '</span><span class="floor-tab-name">' +
+          esc(floor.name) +
+          '</span></button>',
+      )
+      .join('');
+    if (this.floorTabs !== tabs) {
+      host.innerHTML = tabs;
+      this.floorTabs = tabs;
+      this.fitFloorTabs();
+    }
+    for (const tab of host.children)
+      tab.setAttribute('aria-pressed', String(tab.dataset.floorTab === this.floor.id));
+    // Keep the active tab in view when the tabs scroll sideways.
+    const active = host.querySelector('[aria-pressed="true"]');
+    if (active && this.floorTabShown !== this.floor.id) {
+      this.floorTabShown = this.floor.id;
+      if (active.offsetLeft < host.scrollLeft || active.offsetLeft + active.offsetWidth > host.scrollLeft + host.clientWidth)
+        host.scrollLeft = active.offsetLeft - 8;
+    }
+  }
+  // Floor tabs show their names when there is room, otherwise only their numbers.
+  fitFloorTabs() {
+    const host = this.$('.floor-tabs');
+    host.classList.remove('compact');
+    host.classList.toggle('compact', host.scrollWidth > host.clientWidth + 1);
+  }
+  // While a drawing or placing tool is active, the plan says what it expects next.
+  renderToolHint() {
+    const hint = this.$('.plan-hint');
+    const shown = !!this.session && !['select', 'pan'].includes(this.tool) && !!this.statusMessage;
+    hint.hidden = !shown;
+    this.$('.plan-view').classList.toggle('hint-shown', shown);
+    if (!shown) return;
+    hint.dataset.error = this.$('.status').dataset.error || 'false';
+    hint.querySelector('b').textContent = t(language(), TOOLS[this.tool] || '');
+    hint.querySelector('span').textContent = t(language(), this.statusMessage);
   }
   renderCatalog() {
     const query = this.$('.catalog-search').value.trim().toLowerCase().split(/\s+/);
@@ -3380,7 +3557,7 @@ class DimensionalHomeEditor extends HTMLElement {
           item.end ? 'Or drag it or its end point on the plan.' : 'Or drag it on the plan.',
         ) +
         group('Details', details) +
-        danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z."')) +
+        danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z." aria-keyshortcuts="Delete"')) +
         '</div>';
       for (const input of host.querySelectorAll('select'))
         input.value =
@@ -3416,6 +3593,11 @@ class DimensionalHomeEditor extends HTMLElement {
           ['Ctrl+Y', 'Redo'],
           ['Ctrl+S', 'Save'],
           ['Ctrl+D', 'Duplicate furniture'],
+          ['V · H', 'Select · Pan'],
+          ['R · W', 'Room · Wall'],
+          ['D · N', 'Door · Window'],
+          ['M', 'Measure'],
+          ['Del', 'Delete the selection'],
           ['Esc', 'Deselect, Pan mode'],
           ['Enter', 'Finish polygon'],
         ]
@@ -3633,7 +3815,7 @@ class DimensionalHomeEditor extends HTMLElement {
           button('duplicate', 'Duplicate', 'title="Duplicate this piece (Ctrl+D)"') +
           '</div>'
         : '') +
-      danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z."')) +
+      danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z." aria-keyshortcuts="Delete"')) +
       '</div>';
     for (const input of host.querySelectorAll('select'))
       input.value = input.dataset.field.startsWith('weather-')

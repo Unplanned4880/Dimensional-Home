@@ -1004,6 +1004,30 @@ for (const [en, de] of [
   ['Mouse wheel: zoom. Middle mouse button or Pan: move the view.', 'Mausrad: zoomen. Mittlere Maustaste oder „Verschieben“: Ansicht bewegen.'],
   ['Deselect, Pan mode', 'Auswahl aufheben, Verschiebemodus'],
 ]) DE.set(en, de);
+// Editor navigation.
+for (const row of `File|Datei
+Menus|Menüs
+New project, import and export|Neues Projekt, Import und Export
+Add rooms and devices from Home Assistant, or check which are placed|Räume und Geräte aus Home Assistant hinzufügen oder prüfen, welche platziert sind
+More tools|Weitere Werkzeuge
+Floors|Etagen
+Add floor|Etage hinzufügen
+Click an object to edit it. Drag to move it. Shortcut: V|Klicke auf ein Objekt, um es zu bearbeiten. Ziehe es, um es zu verschieben. Tastenkürzel: V
+Drag the plan to move the view. The mouse wheel zooms. Shortcut: H|Ziehe den Grundriss, um die Ansicht zu verschieben. Mit dem Mausrad zoomst du. Tastenkürzel: H
+Draw a room: click two opposite corners. Walls are added automatically. Shortcut: R|Raum zeichnen: Klicke auf zwei gegenüberliegende Ecken. Die Wände entstehen automatisch. Tastenkürzel: R
+Draw a wall: click its start and end. Shortcut: W|Wand zeichnen: Klicke auf ihren Anfang und ihr Ende. Tastenkürzel: W
+Click a wall to add a door. Shortcut: D|Klicke auf eine Wand, um eine Tür einzufügen. Tastenkürzel: D
+Click a wall to add a window. Shortcut: N|Klicke auf eine Wand, um ein Fenster einzufügen. Tastenkürzel: N
+Click two points to measure the distance between them. Shortcut: M|Klicke auf zwei Punkte, um ihren Abstand zu messen. Tastenkürzel: M
+Select · Pan|Auswählen · Verschieben
+Room · Wall|Raum · Wand
+Door · Window|Tür · Fenster
+Del|Entf
+Delete the selection|Auswahl löschen
+Outdoor editing is on. Use More tools to draw terraces and lawns or to place plants.|Außenbereich bearbeiten ist an. Mit „Weitere Werkzeuge“ zeichnest du Terrassen und Rasen oder platzierst Pflanzen.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],
