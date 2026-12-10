@@ -1095,6 +1095,11 @@ async function workflow() {
     }, [x, z, w + 1, d, (await floor()).rooms[0].id]);
     assert.ok(roomSpot, 'a free spot on the room floor');
     await page.mouse.dblclick(...roomSpot);
+    await page
+      .waitForFunction(() => window.testEditor.shadowRoot.activeElement?.dataset.field === 'name', null, {
+        timeout: 5000,
+      })
+      .catch(() => {});
     assert.equal(
       await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field),
       'name',

@@ -3394,8 +3394,22 @@ class DimensionalHomeEditor extends HTMLElement {
     next.scrollIntoView({ block: 'nearest' });
   }
   renderInspector() {
+    // A re-render must not throw the user out of the field they are in.
+    const host = this.$('.inspector'),
+      active = this.shadowRoot.activeElement,
+      key = JSON.stringify(this.selection),
+      field = host.contains(active) && active?.dataset?.field,
+      range =
+        field && typeof active.selectionStart === 'number'
+          ? [active.selectionStart, active.selectionEnd]
+          : null;
     this._renderInspector();
-    localizeUI(this.$('.inspector'), language());
+    localizeUI(host, language());
+    if (!field || JSON.stringify(this.selection) !== key) return;
+    const again = host.querySelector('[data-field="' + CSS.escape(field) + '"]');
+    if (!again) return;
+    again.focus({ preventScroll: true });
+    if (range) again.setSelectionRange?.(...range);
   }
   _renderInspector() {
     const host = this.$('.inspector'),
