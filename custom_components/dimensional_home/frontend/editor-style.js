@@ -1058,4 +1058,81 @@ dialog::backdrop {
     z-index: 3;
   }
 }
+/* Usability */
+.inspector-group {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.inspector-group h3,
+.inspector-help h3,
+.floor-subheading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: #dce6ec;
+}
+.inspector-group .fields > button {
+  white-space: normal;
+}
+.floor-subheading {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inspector-danger,
+.floor-danger {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed #ff9fa840;
+}
+.inspector-danger button {
+  width: 100%;
+}
+.inspector-help {
+  gap: 10px;
+}
+.inspector-tips {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.inspector-tool {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #a9bfff12;
+}
+.inspector-locked {
+  color: #ffd27a;
+}
+.inspector-keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 10px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.inspector-keys dt {
+  font-weight: 650;
+  color: #dce6ec;
+  white-space: nowrap;
+}
+.inspector-keys dd {
+  margin: 0;
+  color: var(--muted);
+}
 `;
