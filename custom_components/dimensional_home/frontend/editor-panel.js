@@ -59,7 +59,14 @@ import { classifyEntity } from './entity-types.js';
 import { FINISHES, ROOM_SETS, placeFurnishing, placeRoomSet, roomSetDimensions, roomSetModels } from './furnishing-data.js';
 import { deviceReview } from './device-review.js';
 import { VERSION } from './version.js';
-import { language, localizeUI, setLanguage, t, LANGUAGE_EVENT } from './i18n.js';
+import {
+  language,
+  localizeUI,
+  noteHomeAssistantLanguage,
+  setLanguage,
+  t,
+  LANGUAGE_EVENT,
+} from './i18n.js';
 import { loadCardCore } from './display-card.js';
 
 const BASE = 'dimensional_home/';
@@ -228,6 +235,10 @@ class DimensionalHomeEditor extends HTMLElement {
   set hass(hass) {
     const old = this._hass;
     this._hass = hass;
+    // Without a language chosen here, follow the Home Assistant user's language.
+    const shown = language();
+    noteHomeAssistantLanguage(hass);
+    if (language() !== shown && this.shadowRoot?.querySelector('.ui-language')) this.onLanguage?.();
     const preview = this.$('dialog dimensional-home-card-core');
     if (preview) preview.hass = { states: hass?.states || {} };
     if (this.viewer && old?.states !== hass?.states) {
@@ -943,13 +954,13 @@ class DimensionalHomeEditor extends HTMLElement {
       this.setupGroups = setupFloorGroups(registry, this.setupOptions);
       const roomOptions = (area) =>
         '<div class="setup-room"><label class="make-default"><input type="checkbox" data-setup-area="' +
-        this.setupOptions.indexOf(area) + '" checked> ' + esc(area.name) +
+        this.setupOptions.indexOf(area) + '" checked> <span data-user-text>' + esc(area.name) + '</span>' +
         '</label><small>' + (area.existing ? 'Linked room' : 'New room') + '</small>' +
         (area.entities.length
           ? '<details><summary>Optional device links</summary><div class="stack">' +
             area.entities.map((entity) =>
               '<label class="make-default"><input type="checkbox" data-setup-entity="' +
-              esc(entity.id) + '"> ' + esc(entity.name) + ' <small>' +
+              esc(entity.id) + '"> <span data-user-text>' + esc(entity.name) + '</span> <small>' +
               esc(t(language(), entity.label)) + ' · ' + esc(entity.id) +
               '</small></label>',
             ).join('') + '</div></details>'
@@ -960,7 +971,7 @@ class DimensionalHomeEditor extends HTMLElement {
           ? '<p class="note" role="status">Some Home Assistant registries could not be read. Available rooms and devices are listed below.</p>'
           : '') +
         this.setupGroups.map((group, index) =>
-          '<section class="setup-floor"><strong>' + esc(group.floorName) + '</strong>' +
+          '<section class="setup-floor"><strong data-user-text>' + esc(group.floorName) + '</strong>' +
           (group.floorId !== null
             ? '<label class="make-default"><input type="checkbox" data-setup-floor="' + index +
               '" checked> Include floor</label>'
@@ -1050,14 +1061,17 @@ class DimensionalHomeEditor extends HTMLElement {
             const target = !row.isLinked && row.available
               ? button('review-place-' + (this.reviewTargets.push({ id: row.id, floorId: group.floorId }) - 1), 'Place on plan')
               : '';
-            return '<div class="device-review-row"><div><strong>' + esc(row.name) +
+            return '<div class="device-review-row"><div><strong data-user-text>' + esc(row.name) +
               '</strong><small>' + esc(row.id) + (status === 'unavailable' && row.isLinked ? ' · ' + t(language(), 'Linked') : '') +
               '</small></div>' + target + '</div>';
           }).join('');
         }).join('');
         return '<details class="device-review-group"' + (group.floorId === this.floor.id && rows ? ' open' : '') +
-          '><summary><strong>' + esc(t(language(), title)) + '</strong>' +
-          (group.floorName ? '<small>' + esc(group.floorName) + '</small>' : '') +
+          '><summary>' +
+          (group.name
+            ? '<strong data-user-text>' + esc(group.name) + '</strong>'
+            : '<strong>' + esc(t(language(), title)) + '</strong>') +
+          (group.floorName ? '<small data-user-text>' + esc(group.floorName) + '</small>' : '') +
           (group.undrawn ? '<small>Area without a drawn room</small>' : '') +
           '</summary>' + (rows || '<p class="note">No devices found here.</p>') + '</details>';
       }).join('') +
@@ -1066,12 +1080,13 @@ class DimensionalHomeEditor extends HTMLElement {
   }
   areaOptions(value) {
     const choices = new Map(this.haAreas.map((area) => [area.area_id, area.name]));
-    if (value && !choices.has(value)) choices.set(value, value + ' (unavailable)');
+    if (value && !choices.has(value))
+      choices.set(value, value + ' (' + t(language(), 'Unavailable').toLowerCase() + ')');
     return (
       option('', '— No Home Assistant area —') +
       [...choices]
         .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([id, name]) => option(id, name))
+        .map(([id, name]) => option(id, name).replace('<option ', '<option data-user-text '))
         .join('')
     );
   }

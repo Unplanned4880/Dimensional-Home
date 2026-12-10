@@ -947,6 +947,7 @@ summary::marker {
   stroke: #122832;
   stroke-width: 0.03;
 }
+/* Plan units are metres, so filters here blur by metres: keep them to the selection. */
 .plan .selected {
   stroke: #d3dcff;
   filter: drop-shadow(0 0 3px #9aacffaa);
@@ -966,13 +967,11 @@ summary::marker {
   stroke: #fff8e6;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 1px 2px #000000b3) drop-shadow(0 0 3px #ffcf6e66);
 }
 .plan .name-pin:hover {
   fill: #ffdc8f;
   stroke: #ffffff;
   stroke-width: 3;
-  filter: drop-shadow(0 1px 2px #000000b3) drop-shadow(0 0 6px #ffcf6ecc);
 }
 .plan .name-handle {
   fill: #ffe3a3;
@@ -987,13 +986,11 @@ summary::marker {
   stroke: #a9bfff;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 1px 3px #000000b3);
 }
 .plan .floor-badge:hover circle {
   fill: #2e4170;
   stroke: #ffffff;
   stroke-width: 2.5;
-  filter: drop-shadow(0 1px 3px #000000b3) drop-shadow(0 0 5px #a9bfffaa);
 }
 .plan .floor-badge text {
   font-size: 0.22px;
@@ -1034,7 +1031,6 @@ label.toggle input {
 }
 .plan .handle:hover {
   fill: #ffffff;
-  filter: drop-shadow(0 0 4px #a9bfffcc);
 }
 .plan :is(.room-handle, .area-handle, .edge-handle):hover {
   stroke: #6f88d6;
