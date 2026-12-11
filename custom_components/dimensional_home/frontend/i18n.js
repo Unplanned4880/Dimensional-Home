@@ -1061,6 +1061,7 @@ Click points along the middle of the path, then double-click the last point or p
 Click at least two points for a path.|Klicke mindestens zwei Punkte für einen Weg.
 Enter a path width.|Gib eine Wegbreite ein.
 The path crosses itself. Draw it with gentler turns.|Der Weg kreuzt sich selbst. Zeichne ihn mit sanfteren Kurven.
+Show and unlock Areas to edit outdoor objects.|Blende „Bereiche“ ein und entsperre sie, um Außenobjekte zu bearbeiten.
 Finish the path before adding more points.|Schließe den Weg ab, bevor du weitere Punkte hinzufügst.
 Choose a path width from 0.2 to 20 m.|Wähle eine Wegbreite von 0,2 bis 20 m.
 Path created. Drag its corners to adjust it, or change its surface in Properties.|Weg erstellt. Ziehe an den Ecken, um ihn anzupassen, oder ändere den Belag unter Eigenschaften.
