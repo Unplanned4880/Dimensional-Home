@@ -2917,7 +2917,8 @@ class DimensionalHomeEditor extends HTMLElement {
         return;
       }
       if (this.tool === 'path') {
-        if (kind !== 'plan' || !this.canEdit('areas')) return;
+        if (kind !== 'plan') return;
+        if (!this.canEdit('areas')) throw Error('Show and unlock Areas to edit outdoor objects.');
         // A second click on the last point, as in a double-click, finishes the path.
         const last = this.points.at(-1);
         if (last && (this.plan.closeTo(event, last) || (last[0] === point[0] && last[1] === point[1]))) {
