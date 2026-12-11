@@ -15,14 +15,18 @@ import {
   addWall,
   blankModel,
   boxFor,
+  keepResting,
   layers,
   layerFor,
   moveItem,
+  moveResting,
   moveRoom,
   placeItem,
   readModel,
   rectangle,
   removeFloor,
+  removeFurniture,
+  restingOn,
   reshapeRoom,
   saveWallOpening,
   setElevation,
@@ -50,6 +54,8 @@ import {
   OUTDOOR_MATERIALS,
   OUTDOOR_NAMES,
   validHill,
+  PATH_PRESETS,
+  pathOutline,
 } from './area-data.js';
 import { applyGeometryRepair } from './geometry-repair.js';
 import {
@@ -96,7 +102,7 @@ const TOOLS = {
   device: 'Device',
 };
 const AREA_TOOLS = ['area', 'outdoor'];
-const PLAN_TOOLS = ['pan', 'measure', 'wall', 'room', 'roof-draw', 'calibrate', ...AREA_TOOLS];
+const PLAN_TOOLS = ['pan', 'measure', 'wall', 'room', 'roof-draw', 'calibrate', 'path', ...AREA_TOOLS];
 const WEATHER_FIELDS = {
   weather_entity: ['Weather forecast', 'weather'],
   rain_entity: ['Rain contact', 'binary_sensor'],
@@ -109,18 +115,18 @@ const GROUPS = {
   Structure: ['room', 'wall', 'door', 'window', 'sliding', 'stair', 'roof-settings'],
   Areas: ['area', 'outdoor'],
   Contents: ['furniture', 'device', 'light'],
-  Exterior: [...Object.keys(OUTDOOR_TOOLS), 'weather'],
+  Exterior: ['path', ...Object.keys(OUTDOOR_TOOLS), 'weather'],
 };
 const TOOL_ICONS = {
   room: '▣', wall: '│', door: '◧', window: '⊞', sliding: '⇆', stair: '▟',
-  'roof-settings': '⌂', area: '▱', outdoor: '◇', furniture: '▰', device: '◉',
+  'roof-settings': '⌂', area: '▱', outdoor: '◇', path: '∥', furniture: '▰', device: '◉',
   light: '☀', tree: '♠', shrub: '✿', fence: '╫', railing: '╪', retaining: '▤',
   thermal: '≋', pv: '▦', weather: '☁', select: '↖', pan: '✥', measure: '↔',
 };
 // The tool bar: the everyday tools in groups. Every placing tool is also in More tools.
 const QUICK_TOOLS = [['select', 'pan'], ['room', 'wall', 'door', 'window'], ['device', 'furniture'], ['measure']];
 // Shown in the tool bar while outdoor editing is on.
-const OUTDOOR_QUICK = ['outdoor', 'tree', 'shrub', 'fence'];
+const OUTDOOR_QUICK = ['outdoor', 'path', 'tree', 'shrub', 'fence'];
 // Where a sloped outdoor surface rises to, in degrees on the plan.
 const INCLINE_TOWARD = [
   [0, 'Right →'],
@@ -159,6 +165,7 @@ const TOOL_HINTS = {
   'roof-settings': 'Add, draw or edit the roof of this floor.',
   area: 'Mark a named zone inside the house, such as a reading corner.',
   outdoor: 'Choose a surface such as lawn, gravel or asphalt, then draw it outside the house.',
+  path: 'Choose a path, driveway or road, click points along its middle, then double-click the last point.',
   furniture: 'Choose a model from the catalog, then click where it goes.',
   device: 'Choose a Home Assistant entity, then click where it is in the house.',
   light: 'Choose a Home Assistant light and a fixture, then click where it hangs.',
@@ -185,6 +192,7 @@ Object.assign(TOOLS, OUTDOOR_TOOLS, {
   calibrate: 'Calibrate image',
   area: 'Indoor area',
   outdoor: 'Outdoor area',
+  path: 'Path',
 });
 // Handles on the plan: corners, sides, wall ends, name pins and any later kind.
 // A press on one of them drags it and is never half of a double-click rename.
@@ -270,6 +278,8 @@ class DimensionalHomeEditor extends HTMLElement {
     this.wallType = 'solid';
     this.areaShape = 'rectangle';
     this.outdoorMaterial = 'deck';
+    this.pathPreset = 'garden';
+    this.pathWidth = PATH_PRESETS.garden.width;
     this.roomShape = 'rectangle';
     this.points = [];
     this.catalog = Object.entries(FURNITURE).map(([kind, [label, w, d]]) => ({
@@ -428,7 +438,11 @@ class DimensionalHomeEditor extends HTMLElement {
       '</div><nav class="view-controls" aria-label="View controls">' +
       '<span class="area-tools" hidden><label title="Area shape"><span class="option-label">Area shape</span><select class="area-shape"><option value="rectangle">Rectangle</option><option value="polygon">Polygon</option></select></label></span><label class="outdoor-material-tools" hidden title="The surface of the new outdoor area"><span class="option-label">Surface</span><select class="outdoor-material">' +
       Object.entries(OUTDOOR_MATERIALS).map(([key, name]) => option(key, name)).join('') +
-      '</select></label><span class="room-tools" hidden><label title="Room shape"><span class="option-label">Room shape</span><select class="room-shape"><option value="rectangle">Rectangle</option><option value="polygon">Freeform</option></select></label></span>' +
+      '</select></label><span class="path-tools" hidden><label title="The kind of path to draw"><span class="option-label">Path type</span><select class="path-preset">' +
+      Object.entries(PATH_PRESETS).map(([key, { name }]) => option(key, name)).join('') +
+      '</select></label><label title="The width of the new path"><span>Width (m)</span><input class="path-width" type="number" min="0.2" max="20" step="0.1"></label>' +
+      button('finish-path', 'Finish path', 'title="Create the path. You can also double-click the last point or press Enter."') +
+      '</span><span class="room-tools" hidden><label title="Room shape"><span class="option-label">Room shape</span><select class="room-shape"><option value="rectangle">Rectangle</option><option value="polygon">Freeform</option></select></label></span>' +
       button('finish-polygon', 'Finish polygon', 'hidden title="Close the shape. You can also click the first corner or press Enter."') +
       '<label class="wall-options" hidden title="Wall type"><span class="option-label">Wall type</span><select class="wall-type"><option value="solid">Solid</option><option value="glass">Glass</option></select></label>' +
       button('toggle-exterior', '<span class="tool-icon" aria-hidden="true">♠</span><span class="action-label">Outdoor editing</span>', 'aria-pressed="false" aria-label="Outdoor editing" title="Show and edit the garden, terrace and other things around the house"') +
@@ -615,7 +629,7 @@ class DimensionalHomeEditor extends HTMLElement {
         this.perform(() => this.applyReferenceScale());
         return;
       }
-      if (e.key === 'Enter' && e.target.matches('svg.plan') && this.drawingPolygon) {
+      if (e.key === 'Enter' && e.target.matches('svg.plan') && (this.drawingPolygon || this.tool === 'path')) {
         e.preventDefault();
         this.perform(() => this.finishPolygon());
       }
@@ -1229,8 +1243,8 @@ class DimensionalHomeEditor extends HTMLElement {
     this.calibrationPoints = null;
     if (tool === 'light' && !this.device?.startsWith('light.')) this.device = '';
     if (tool === 'weather' && !/^(weather|sensor)\./.test(this.device || '')) this.device = '';
-    if (tool === 'outdoor' || tool === 'weather' || Object.hasOwn(OUTDOOR_TOOLS, tool)) {
-      if (!this.exterior || tool === 'outdoor') this.plan.fit(this.floor, 3, true);
+    if (['outdoor', 'path', 'weather'].includes(tool) || Object.hasOwn(OUTDOOR_TOOLS, tool)) {
+      if (!this.exterior || tool === 'outdoor' || tool === 'path') this.plan.fit(this.floor, 3, true);
       this.exterior = true;
     }
     this.anchor = null;
@@ -1253,6 +1267,8 @@ class DimensionalHomeEditor extends HTMLElement {
           ? 'Click an object to edit it, or drag it to move it.'
           : tool === 'pan'
             ? 'Drag the floor plan to pan.'
+            : tool === 'path'
+              ? 'Click points along the middle of the path, then double-click the last point or press Enter.'
             : this.drawingPolygon
               ? 'Click the corners, then click the first corner or Finish polygon.'
               : tool === 'room'
@@ -1279,6 +1295,10 @@ class DimensionalHomeEditor extends HTMLElement {
     this.$('.area-tools').hidden = !AREA_TOOLS.includes(this.tool);
     this.$('.outdoor-material-tools').hidden = this.tool !== 'outdoor';
     this.$('.outdoor-material').value = this.outdoorMaterial;
+    this.$('.path-tools').hidden = this.tool !== 'path';
+    this.$('.path-preset').value = this.pathPreset;
+    this.$('.path-width').value = this.pathWidth;
+    this.$('[data-action="finish-path"]').disabled = this.points.length < 2;
     this.$('.room-tools').hidden = this.tool !== 'room';
     this.$('.room-shape').value = this.roomShape;
     this.$('.wall-options').hidden = this.tool !== 'wall';
@@ -1341,7 +1361,39 @@ class DimensionalHomeEditor extends HTMLElement {
     const material = this.outdoorMaterial in OUTDOOR_MATERIALS ? this.outdoorMaterial : 'deck';
     return { material, name: t(language(), OUTDOOR_NAMES[material]) };
   }
+  // The preview while drawing: the outline so far, or the strip of a path.
+  drawGuide(cursor = null) {
+    if (this.tool !== 'path') {
+      this.plan.outlineGuide(this.points, { cursor });
+      return;
+    }
+    const line = cursor ? [...this.points, cursor] : this.points;
+    let outline = null;
+    try {
+      if (line.length >= 2) outline = pathOutline(line, this.pathWidth);
+    } catch {
+      /* Too short to widen yet. */
+    }
+    this.plan.pathGuide(this.points, outline, cursor);
+  }
+  finishPath() {
+    if (this.tool !== 'path' || !this.canEdit('areas')) return;
+    if (this.points.length < 2) throw Error('Click at least two points for a path.');
+    const preset = PATH_PRESETS[this.pathPreset] || PATH_PRESETS.garden,
+      outline = pathOutline(this.points, this.pathWidth);
+    if (!outline) throw Error('The path crosses itself. Draw it with gentler turns.');
+    const item = this.edit((floor) =>
+      addPolygonArea(floor, outline, true, false, {
+        material: preset.material,
+        name: t(language(), preset.name),
+      }),
+    );
+    this.setTool('select');
+    this.pickItem('areas', item);
+    this.status('Path created. Drag its corners to adjust it, or change its surface in Properties.');
+  }
   finishPolygon() {
+    if (this.tool === 'path') return this.finishPath();
     const room = this.tool === 'room',
       collection = room ? 'rooms' : 'areas';
     if (!this.drawingPolygon || !this.canEdit(collection)) return;
@@ -1713,9 +1765,9 @@ class DimensionalHomeEditor extends HTMLElement {
         break;
       case 'undo':
       case 'redo': {
-        if (action === 'undo' && this.drawingPolygon && this.points.length) {
+        if (action === 'undo' && (this.drawingPolygon || this.tool === 'path') && this.points.length) {
           this.points.pop();
-          this.plan.outlineGuide(this.points);
+          this.drawGuide();
           this.renderDrawing();
           this.status('Last corner removed.');
           break;
@@ -1827,6 +1879,9 @@ class DimensionalHomeEditor extends HTMLElement {
         break;
       case 'finish-polygon':
         this.finishPolygon();
+        break;
+      case 'finish-path':
+        this.finishPath();
         break;
       case 'wall-elevation':
         this.openWallElevation();
@@ -2011,6 +2066,7 @@ class DimensionalHomeEditor extends HTMLElement {
       this.tool === 'calibrate' ||
       this.tool === 'weather' ||
       this.tool === 'outdoor' ||
+      this.tool === 'path' ||
       Object.hasOwn(OUTDOOR_TOOLS, this.tool)
     )
       this.tool = 'select';
@@ -2045,7 +2101,12 @@ class DimensionalHomeEditor extends HTMLElement {
       this.status('There is no furniture below this object.', true);
       return;
     }
-    this.edit((floor) => setElevation(this.object(floor, kind, id), elevation));
+    this.edit((floor) => {
+      const item = this.object(floor, kind, id),
+        follow = kind === 'furniture' ? keepResting(floor, item) : () => {};
+      setElevation(item, elevation);
+      follow();
+    });
     this.status('Placed on the furniture below.');
   }
   deleteItem() {
@@ -2055,6 +2116,7 @@ class DimensionalHomeEditor extends HTMLElement {
       if (kind === 'walls' && floor.openings.some((o) => o.wall === id))
         throw Error('Remove the openings on this wall first.');
       if (kind === 'outdoor') removeOutdoor(floor, this.object(floor, kind, id));
+      else if (kind === 'furniture') removeFurniture(floor, this.object(floor, kind, id));
       else if (kind === 'areas') {
         if (floor.areas) floor.areas = floor.areas.filter((item) => item.id !== id);
         if (floor.site) floor.site.surfaces = floor.site.surfaces.filter((item) => item.id !== id);
@@ -2237,6 +2299,25 @@ class DimensionalHomeEditor extends HTMLElement {
       this.setTool(this.tool);
       return;
     }
+    if (target.matches('.path-preset')) {
+      const preset = PATH_PRESETS[target.value];
+      if (!preset) return;
+      this.pathPreset = target.value;
+      this.pathWidth = preset.width;
+      this.renderDrawing();
+      if (this.tool === 'path' && this.points.length) this.drawGuide();
+      return;
+    }
+    if (target.matches('.path-width')) {
+      const width = target.valueAsNumber;
+      if (!Number.isFinite(width) || width < 0.2 || width > 20) {
+        target.value = this.pathWidth;
+        throw Error('Choose a path width from 0.2 to 20 m.');
+      }
+      this.pathWidth = Math.round(width * 1000) / 1000;
+      if (this.tool === 'path' && this.points.length) this.drawGuide();
+      return;
+    }
     if (target.matches('.outdoor-material')) {
       this.outdoorMaterial = target.value;
       this.status('New outdoor areas get this surface: ' + OUTDOOR_MATERIALS[target.value] + '.');
@@ -2290,7 +2371,12 @@ class DimensionalHomeEditor extends HTMLElement {
     const value = target.type === 'number' ? target.valueAsNumber : target.value.trim();
     try {
       this.edit((floor) => {
-        const item = this.object(floor, kind, id);
+        const item = this.object(floor, kind, id),
+          // What rests on a piece stays on it when the piece turns or changes size.
+          follow =
+            kind === 'furniture' && /^(rotation|height|elevation|size[01])$/.test(key)
+              ? keepResting(floor, item)
+              : null;
         if (
           target.type === 'number' &&
           (!Number.isFinite(value) || Math.abs(value) > (key === 'angle' ? 360 : 200))
@@ -2409,7 +2495,7 @@ class DimensionalHomeEditor extends HTMLElement {
         } else if (/^position[01]$/.test(key)) {
           const point = [...item.position];
           point[Number(key.at(-1))] = value;
-          moveItem(floor, kind, item, point);
+          moveResting(floor, kind, item, point);
         } else if (key === 'elevation' && ['furniture', 'markers'].includes(kind))
           setElevation(item, value);
         else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
@@ -2435,6 +2521,7 @@ class DimensionalHomeEditor extends HTMLElement {
         }
         if (kind === 'areas' && (['level', 'incline', 'incline_toward'].includes(key) || key.startsWith('hill-')))
           for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
+        follow?.();
       });
     } catch (error) {
       this.renderInspector();
@@ -2622,8 +2709,8 @@ class DimensionalHomeEditor extends HTMLElement {
       !(kind === 'plan' && this.snap && ['wall', 'room'].includes(this.tool)))) return;
     const point = this.point(kind, event);
     if (!point) return;
-    if (kind === 'plan' && this.drawingPolygon && this.points.length)
-      this.plan.outlineGuide(this.points, { cursor: point });
+    if (kind === 'plan' && (this.drawingPolygon || this.tool === 'path') && this.points.length)
+      this.drawGuide(point);
     else if (this.drag?.point && this.drag.targets?.length) {
       const { targets, object, original, point: start } = this.drag,
         dx = point[0] - start[0],
@@ -2768,7 +2855,7 @@ class DimensionalHomeEditor extends HTMLElement {
     else if (end) setWallPoint(floor, item, end, point);
     else if (kind === 'openings') moveItem(floor, kind, item, point);
     else
-      moveItem(
+      moveResting(
         floor,
         kind,
         item,
@@ -2876,7 +2963,8 @@ class DimensionalHomeEditor extends HTMLElement {
         try {
           this.edit(
             (floor) => this.applyDrag(floor, drag, point),
-            hit.kind === 'furniture' ? hit.id : undefined,
+            // Redraw everything when the piece carries objects resting on it.
+            hit.kind === 'furniture' && !restingOn(this.floor, item).length ? hit.id : undefined,
             !drag.label,
           );
           if (drag.label) this.status('Name placed. The dashboard shows it here.');
@@ -2927,6 +3015,21 @@ class DimensionalHomeEditor extends HTMLElement {
         this.setTool('select');
         this.pickItem('outdoor', item);
         this.status('Placed. Drag it to adjust its position.');
+        return;
+      }
+      if (this.tool === 'path') {
+        if (kind !== 'plan') return;
+        if (!this.canEdit('areas')) throw Error('Show and unlock Areas to edit outdoor objects.');
+        // A second click on the last point, as in a double-click, finishes the path.
+        const last = this.points.at(-1);
+        if (last && (this.plan.closeTo(event, last) || (last[0] === point[0] && last[1] === point[1]))) {
+          if (this.points.length >= 2) this.finishPath();
+          return;
+        }
+        if (this.points.length >= 48) throw Error('Finish the path before adding more points.');
+        this.points.push(point);
+        this.drawGuide();
+        this.renderDrawing();
         return;
       }
       if (PLAN_TOOLS.includes(this.tool)) {
@@ -3099,7 +3202,7 @@ class DimensionalHomeEditor extends HTMLElement {
     this.plan.render(this.floor, this.layerState, this.selection, this.snap, this.exterior, this.planExtras());
     if (this.measurement) this.plan.guide(...this.measurement, 'measure');
     if (this.calibrationPoints) this.plan.guide(...this.calibrationPoints, 'calibrate');
-    if (this.drawingPolygon && this.points.length) this.plan.outlineGuide(this.points);
+    if ((this.drawingPolygon || this.tool === 'path') && this.points.length) this.drawGuide();
     this.renderControls();
     this.renderInspector();
     if (this.view !== 'plan') this.render3D(rebuild);

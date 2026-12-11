@@ -494,3 +494,80 @@ export function surfaceLevel(floor, position) {
       .map((area) => surfaceHeight(area, position)),
   );
 }
+
+// Ready-made strips for the Path tool: name, width in metres and surface.
+export const PATH_PRESETS = {
+  garden: { name: 'Garden path', width: 1, material: 'stone' },
+  gravel: { name: 'Gravel path', width: 1, material: 'gravel' },
+  sidewalk: { name: 'Sidewalk', width: 1.5, material: 'concrete' },
+  driveway: { name: 'Driveway', width: 3, material: 'asphalt' },
+  road: { name: 'Road', width: 6, material: 'asphalt' },
+};
+// A mitred corner reaches at most this many half widths out; a sharper turn
+// gets a flat (bevelled) corner instead of a long spike.
+const MITER_LIMIT = 2;
+
+// The outline of a strip `width` metres wide along a centre line: both sides
+// offset by half the width, mitred joins (bevelled beyond the limit) and flat
+// ends, rounded to mm. Returns null when the outline would cross itself.
+export function pathOutline(points, width) {
+  if (!Number.isFinite(width) || width <= 0) throw Error('Enter a path width.');
+  const line = points.filter(
+    (p, i) => !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-6,
+  );
+  if (line.length < 2) throw Error('Click at least two points for a path.');
+  const half = width / 2,
+    directions = line.slice(1).map((b, i) => {
+      const a = line[i],
+        length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    }),
+    normals = directions.map(([dx, dz]) => [-dz, dx]),
+    offset = (p, n, side, scale = 1) => [p[0] + n[0] * half * side * scale, p[1] + n[1] * half * side * scale];
+  // Each centre point gets where the side arrives and where it leaves (two
+  // points at a bevel). A side that would run backward means the turn is too
+  // tight for this width.
+  const sideOf = (side) => {
+    const joins = [[offset(line[0], normals[0], side)]];
+    for (let i = 1; i < line.length - 1; i++) {
+      const [ax, az] = directions[i - 1],
+        [bx, bz] = directions[i],
+        turn = ax * bz - az * bx,
+        along = ax * bx + az * bz,
+        a = normals[i - 1],
+        b = normals[i];
+      if (along < -1 + 1e-9) return null; // the line turns straight back
+      if (Math.abs(turn) < 1e-9) {
+        joins.push([offset(line[i], b, side)]);
+        continue;
+      }
+      // The point where both offset sides meet: (a + b) / (1 + cos turn).
+      const miter = [(a[0] + b[0]) / (1 + along), (a[1] + b[1]) / (1 + along)],
+        outer = side * turn < 0;
+      joins.push(
+        outer && Math.hypot(...miter) > MITER_LIMIT
+          ? [offset(line[i], a, side), offset(line[i], b, side)]
+          : [offset(line[i], miter, side)],
+      );
+    }
+    joins.push([offset(line.at(-1), normals.at(-1), side)]);
+    for (let i = 0; i < directions.length; i++) {
+      const from = joins[i].at(-1),
+        to = joins[i + 1][0];
+      if ((to[0] - from[0]) * directions[i][0] + (to[1] - from[1]) * directions[i][1] <= 1e-6)
+        return null;
+    }
+    return joins.flat();
+  };
+  const left = sideOf(1),
+    right = sideOf(-1);
+  if (!left || !right) return null;
+  const outline = [...left, ...right.reverse()].map((p) => p.map((n) => Math.round(n * 1000) / 1000 || 0));
+  try {
+    validateAreaPolygon(outline);
+  } catch (error) {
+    if (/cross or touch/.test(error.message)) return null;
+    throw error;
+  }
+  return outline;
+}

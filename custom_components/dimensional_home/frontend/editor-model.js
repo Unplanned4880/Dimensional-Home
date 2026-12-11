@@ -369,6 +369,15 @@ export function moveRoom(floor, room, delta) {
   const items = [...floor.furniture, ...floor.markers]
     .filter((item) => ownsPoint(item, item.position))
     .map((item) => [item, { position: translated(item.position) }]);
+  // What rests on moved furniture goes along once, even if the room does not own it.
+  const carried = new Set(items.map(([item]) => item));
+  for (const [piece] of items)
+    if (floor.furniture.includes(piece))
+      for (const object of restingOn(floor, piece))
+        if (!carried.has(object)) {
+          carried.add(object);
+          items.push([object, { position: translated(object.position) }]);
+        }
   for (const stair of floor.stairs) {
     const [x, z, width, depth] = stair.rect;
     if (stair.exterior && stair.room !== room.id) continue;
@@ -940,6 +949,93 @@ export function moveItem(floor, collection, item, point) {
     item.position = point;
     setSurface(floor, item);
     if (collection === 'markers') assignRoom(floor, item);
+  }
+}
+
+// Objects resting on furniture. An object rests on a piece when it stands at
+// the height of the piece's top (within 5 mm) and inside its footprint.
+const groundOf = (object) => (Number.isFinite(object.base_height) ? object.base_height : 0);
+export function restsOn(object, piece) {
+  if (object === piece || (object.id && object.id === piece.id)) return false;
+  if (!Number.isFinite(object.elevation) || !Array.isArray(object.position)) return false;
+  const bottom = groundOf(object) + object.elevation,
+    top = groundOf(piece) + furnitureTop(piece);
+  return Math.abs(bottom - top) <= 0.005 && footprintContains(piece, object.position);
+}
+export const restingOn = (floor, piece) =>
+  [...floor.furniture, ...floor.markers].filter((object) => restsOn(object, piece));
+
+const setHeight = (object, elevation) => {
+  const value = round(elevation);
+  if (value) object.elevation = value;
+  else delete object.elevation;
+};
+// Puts an object on the furniture under it, or on the floor.
+function settle(floor, object) {
+  setHeight(object, stackElevation(floor, object) ?? 0);
+}
+
+// Call before changing a piece of furniture. The returned function, called
+// after the change, carries what rests on the piece along (turned with it
+// around its centre) and keeps it on the piece's top. Something no longer over
+// the piece drops onto the furniture below or the floor. Stacks follow too.
+export function keepResting(floor, piece, seen = new Set([piece])) {
+  const center = [...piece.position],
+    turn = piece.rotation || 0;
+  const followers = restingOn(floor, piece)
+    .filter((object) => !seen.has(object) && seen.add(object))
+    .map((object) => [object, keepResting(floor, object, seen)]);
+  return () => {
+    const degrees = (piece.rotation || 0) - turn,
+      angle = (degrees * Math.PI) / 180,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle),
+      [x, z] = piece.position;
+    for (const [object, follow] of followers) {
+      const dx = object.position[0] - center[0],
+        dz = object.position[1] - center[1];
+      // footprintContains turns the plan by +rotation into the piece's own
+      // axes; a turned piece takes its load the opposite way.
+      const position = degrees
+        ? [x + dx * cos + dz * sin, z - dx * sin + dz * cos]
+        : [x + dx, z + dz];
+      if (position.some((n, i) => Math.abs(n - object.position[i]) > 1e-9)) {
+        object.position = position.map(round);
+        setSurface(floor, object);
+        if (floor.markers.includes(object)) assignRoom(floor, object);
+      }
+      if (degrees && Array.isArray(object.size)) {
+        const rotation = ((((object.rotation || 0) + degrees + 180) % 360) + 360) % 360 - 180;
+        object.rotation = round(rotation === -180 ? 180 : rotation);
+      }
+      if (footprintContains(piece, object.position))
+        setHeight(object, groundOf(piece) + furnitureTop(piece) - groundOf(object));
+      else settle(floor, object);
+      follow();
+    }
+  };
+}
+
+// Moves furniture or a device. What rests on a moved piece goes along; a moved
+// object that rested on furniture lands on the furniture under its new spot,
+// or on the floor. An object raised by hand keeps its height.
+export function moveResting(floor, collection, item, point) {
+  if (!['furniture', 'markers'].includes(collection)) return moveItem(floor, collection, item, point);
+  const resting = floor.furniture.some((piece) => restsOn(item, piece)),
+    follow = collection === 'furniture' ? keepResting(floor, item) : () => {};
+  moveItem(floor, collection, item, point);
+  if (resting) settle(floor, item);
+  follow();
+}
+
+// Deletes a piece of furniture. What rested on it goes onto the furniture
+// below, or the floor.
+export function removeFurniture(floor, piece) {
+  const followers = restingOn(floor, piece).map((object) => [object, keepResting(floor, object)]);
+  floor.furniture = floor.furniture.filter((item) => item.id !== piece.id);
+  for (const [object, follow] of followers) {
+    settle(floor, object);
+    follow();
   }
 }
 
