@@ -8,9 +8,11 @@
   - With **Outdoor editing** on, the outdoor tools are in the tool bar.
   - Choose the **Surface** before you draw: lawn, timber decking, garden soil, stone, concrete, and the new **gravel** and **asphalt**. The new area is named after it.
   - **Slopes**: give an outdoor surface a **Rise** and the direction it **rises toward**, for a driveway or the street in front of the house. The plan shows an arrow uphill, and furniture, devices, plants and snow on the surface follow the slope.
+  - **Hills and hollows**: press **Add hill** on an outdoor area, then set the hill's height and size or drag its dot on the plan. A negative height makes a hollow. The ground, furniture, devices, plants and snow follow it.
 - **More corners, curves.**
   - Middle-click a side of a room or area to add a corner there, or middle-click a corner to remove it. **Alt+click** does the same on a trackpad.
   - On an area, **Add corner** and **Round corners** in Properties do the same. **Round corners** turns the corners into curves, so you can draw round lawns and curved paths.
+  - Drag the white diamond beside a side of an area to bend just that side into a curve.
   - A room only takes or loses a corner on a straight side, so its walls, doors and windows stay as they are.
 
 ## 1.1.0
