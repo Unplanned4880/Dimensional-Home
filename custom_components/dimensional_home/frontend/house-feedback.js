@@ -1,6 +1,21 @@
 import * as THREE from './vendor/three.module.js';
 import { modelBounds, rectanglePolygon } from './geometry-data.js';
-import { areaSize, outdoorSurfaces } from './area-data.js';
+import { areaSize, outdoorSurfaces, surfaceHeight, surfaceIncline } from './area-data.js';
+
+// Snow on a sloped surface follows the slope.
+function inclineFlat(mesh, surface) {
+  if (!surfaceIncline(surface)) return;
+  const position = mesh.geometry.attributes.position,
+    base = surface.level || 0;
+  for (let i = 0; i < position.count; i++)
+    position.setZ(
+      i,
+      position.getZ(i) + surfaceHeight(surface, [position.getX(i), -position.getY(i)]) - base,
+    );
+  position.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
+  mesh.geometry.computeBoundingSphere();
+}
 import { roomEmbers } from './effect-particles.js';
 import { softBox } from './visuals.js';
 
@@ -224,6 +239,7 @@ export class HouseFeedback {
           mesh.name = 'winter_snow_' + surface.id + '_' + index++;
           mesh.rotation.x = -Math.PI / 2;
           mesh.position.y = (surface.level || 0) + (surface.material === 'deck' ? 0.072 : 0.035);
+          inclineFlat(mesh, surface);
           mesh.receiveShadow = true;
           mesh.userData = { transientEffect: true, ignoreFit: true, snowCover: true, polygon };
           viewer.floorGroups.get(floor.id).add(mesh);

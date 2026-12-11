@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { outdoorSurfaces } from './area-data.js';
+import { outdoorSurfaces, surfaceHeight } from './area-data.js';
 
 function contains(x, z, poly) {
   let inside = false;
@@ -59,7 +59,7 @@ export class SeasonalDetails {
             )
               continue;
           }
-          samples.push({ x, z, y: surface.level || 0 });
+          samples.push({ x, z, y: surfaceHeight(surface, [x, z]) });
         }
       }
       if (!samples.length) continue;

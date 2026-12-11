@@ -94,3 +94,65 @@ import {
   geometrySnap,
   referenceCorners,
 } from '../custom_components/dimensional_home/frontend/floor-reference.js';
+import {
+  addPolygonArea,
+  insertCorner,
+  outdoorSurfaces,
+  outlineTarget,
+  removeCorner,
+  roundOutline,
+  surfaceHeight,
+  surfaceLevel,
+  surfaceMiddle,
+} from '../custom_components/dimensional_home/frontend/area-data.js';
+
+// Sloped outdoor surfaces: a flat incline from the low side (level) up by `incline`.
+{
+  const street = { polygon: [[0, 0], [10, 0], [10, 4], [0, 4]], level: 0.5, incline: 2, outdoor: true };
+  assert.equal(surfaceHeight(street, [0, 2]), 0.5);
+  assert.equal(surfaceHeight(street, [10, 2]), 2.5);
+  assert.equal(surfaceHeight(street, [5, 1]), 1.5);
+  assert.equal(surfaceHeight(street, [-3, 1]), 0.5, 'outside the low side it stays low');
+  assert.equal(surfaceMiddle(street), 1.5);
+  const down = { ...street, incline_toward: 90 };
+  assert.equal(surfaceHeight(down, [5, 0]), 0.5);
+  assert.equal(surfaceHeight(down, [5, 4]), 2.5);
+  assert.equal(surfaceHeight({ ...street, incline: 0 }, [10, 2]), 0.5, 'no rise is flat');
+  const slopeModel = blankModel(),
+    slopeFloor = slopeModel.floors[0];
+  slopeFloor.areas = [{ ...street, id: 'area-street', name: 'Road', material: 'asphalt' }];
+  assert.equal(surfaceLevel(slopeFloor, [7.5, 2]), 2);
+  const flatCopy = { ...street, id: 'area-flat', name: 'Road', material: 'asphalt', incline: 0 };
+  slopeFloor.areas.push(flatCopy);
+  assert.equal(outdoorSurfaces(slopeFloor).length, 2, 'a slope is not merged with a flat copy');
+  assert.equal(validateModel(slopeModel).floors[0].areas[0].incline, 2);
+  for (const incline of [-1, 31, '2'])
+    assert.throws(() => validateModel({ ...slopeModel, floors: [{ ...slopeFloor, areas: [{ ...street, incline }] }] }), /Invalid area geometry/);
+
+  // A new outdoor area takes the chosen surface and name.
+  const lawn = addPolygonArea(slopeFloor, [[20, 0], [24, 0], [24, 3]], true, false, { material: 'grass', name: 'Lawn' });
+  assert.equal(lawn.material, 'grass');
+  assert.equal(lawn.name, 'Lawn');
+  assert.equal(lawn.outdoor, true);
+
+  // Corners: round, add on a side, remove.
+  const square = [[0, 0], [4, 0], [4, 4], [0, 4]];
+  const round = roundOutline(square);
+  assert.equal(round.length, 8);
+  assert.deepEqual(round.slice(0, 2), [[1, 0], [3, 0]]);
+  let outline = square;
+  for (let i = 0; i < 4; i++) outline = roundOutline(outline);
+  assert.equal(outline.length, 64);
+  assert.equal(roundOutline(outline), null, 'more than 100 corners is refused');
+  assert.equal(outlineTarget(square, [3.95, 0.04], 0.2).corner, 1);
+  const side = outlineTarget(square, [2, 0.1], 0.2);
+  assert.equal(side.side, 0);
+  assert.deepEqual(side.at, [2, 0]);
+  assert.equal(outlineTarget(square, [2, 2], 0.2), null);
+  const five = insertCorner(square, side.side, side.at);
+  assert.deepEqual(five, [[0, 0], [2, 0], [4, 0], [4, 4], [0, 4]]);
+  assert.deepEqual(removeCorner(five, 1), square);
+  assert.throws(() => removeCorner([[0, 0], [1, 0], [0, 1]], 0), /at least 3 corners/);
+  assert.throws(() => insertCorner(square, 0, [0.01, 0]), /5 cm/);
+}
+console.log('PASS: sloped outdoor surfaces, surface choice and corner editing.');

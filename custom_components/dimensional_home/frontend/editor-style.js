@@ -1972,4 +1972,41 @@ dialog::backdrop {
   margin: 0;
   color: var(--muted);
 }
+/* Outdoor surfaces */
+.outdoor-material-tools {
+  min-width: 110px;
+}
+.outdoor-material-tools select {
+  min-height: 30px;
+  padding: 4px 6px;
+}
+.incline-mark polyline {
+  fill: none;
+  stroke: #f0c36a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.plan .incline-label {
+  fill: #f0c36a;
+  pointer-events: none;
+}
+.corner-remove {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+.link-button {
+  min-height: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+}
+.link-button:hover {
+  color: #dce6ec;
+}
 `;

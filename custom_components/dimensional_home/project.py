@@ -187,7 +187,15 @@ def validate(model):
             if area.get("outdoor"):
                 _require(
                     area.get("material")
-                    in ("deck", "grass", "garden", "stone", "concrete"),
+                    in (
+                        "deck",
+                        "grass",
+                        "garden",
+                        "stone",
+                        "concrete",
+                        "gravel",
+                        "asphalt",
+                    ),
                     "Invalid outdoor material.",
                 )
         site = floor.get("site") or {}
@@ -224,6 +232,13 @@ def validate(model):
             )
         surfaces = site.get("surfaces") or []
         _require(isinstance(surfaces, list), "Invalid outdoor site.")
+        for item in areas + surfaces:
+            _require(
+                isinstance(item, dict)
+                and _number(item.get("incline", 0), 0, 30)
+                and _number(item.get("incline_toward", 0), -360, 360),
+                "Invalid outdoor slope.",
+            )
         for item in floor["rooms"] + areas + surfaces:
             _require(
                 isinstance(item, dict)

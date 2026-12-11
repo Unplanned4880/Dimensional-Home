@@ -4,7 +4,45 @@ export const OUTDOOR_MATERIALS = {
   garden: 'Garden soil',
   stone: 'Stone',
   concrete: 'Concrete',
+  gravel: 'Gravel',
+  asphalt: 'Asphalt',
 };
+// The name a new outdoor surface gets, by its surface.
+export const OUTDOOR_NAMES = {
+  deck: 'Terrace',
+  grass: 'Lawn',
+  garden: 'Garden bed',
+  stone: 'Paved area',
+  concrete: 'Concrete area',
+  gravel: 'Gravel path',
+  asphalt: 'Road',
+};
+
+// An outdoor surface can rise as one flat incline: `incline` metres from its
+// low side (at `level`) to its high side, toward `incline_toward` degrees on
+// the plan (0 = right, 90 = down, 180 = left, 270 = up).
+export function surfaceIncline(area) {
+  const rise = area.incline;
+  if (!Number.isFinite(rise) || rise <= 0 || !Array.isArray(area.polygon)) return null;
+  const angle = ((area.incline_toward || 0) * Math.PI) / 180,
+    direction = [Math.cos(angle), Math.sin(angle)],
+    along = area.polygon.map(([x, z]) => x * direction[0] + z * direction[1]),
+    low = Math.min(...along),
+    span = Math.max(...along) - low;
+  return span > 1e-6 ? { direction, low, span, rise } : null;
+}
+
+// The height of an outdoor surface at a point of the plan.
+export function surfaceHeight(area, [x, z]) {
+  const base = area.level || 0,
+    incline = surfaceIncline(area);
+  if (!incline) return base;
+  const t = (x * incline.direction[0] + z * incline.direction[1] - incline.low) / incline.span;
+  return Math.round((base + incline.rise * Math.min(1, Math.max(0, t))) * 10000) / 10000;
+}
+
+// The height halfway up an outdoor surface, for buttons and the camera.
+export const surfaceMiddle = (area) => (area.level || 0) + (surfaceIncline(area)?.rise || 0) / 2;
 
 export function outdoorSurfaces(floor) {
   const seen = new Set();
@@ -16,7 +54,12 @@ export function outdoorSurfaces(floor) {
     const edges = points
       .map((point, i) => [point, points[(i + 1) % points.length]].sort().join('/'))
       .sort();
-    const key = JSON.stringify([Number((area.level || 0).toFixed(3)), edges]);
+    const key = JSON.stringify([
+      Number((area.level || 0).toFixed(3)),
+      area.incline || 0,
+      area.incline_toward || 0,
+      edges,
+    ]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -168,7 +211,7 @@ export function validateAreaPolygon(points) {
   if (areaSize(points) < 0.05) throw Error('The area is too small.');
 }
 
-export function addPolygonArea(floor, points, outdoor, rectangle = false) {
+export function addPolygonArea(floor, points, outdoor, rectangle = false, extra = {}) {
   validateAreaPolygon(points);
   const id =
     'area-' +
@@ -183,12 +226,13 @@ export function addPolygonArea(floor, points, outdoor, rectangle = false) {
     level: 0,
     ...(outdoor ? { material: 'deck' } : {}),
     ...(rectangle ? { shape: 'rectangle' } : {}),
+    ...extra,
   };
   (floor.areas ??= []).push(area);
   return area;
 }
 
-export function addArea(floor, a, b, outdoor) {
+export function addArea(floor, a, b, outdoor, extra = {}) {
   const [x, z] = a,
     [right, back] = b;
   if (Math.abs(right - x) < 0.5 || Math.abs(back - z) < 0.5)
@@ -203,7 +247,61 @@ export function addArea(floor, a, b, outdoor) {
     ],
     outdoor,
     true,
+    extra,
   );
+}
+
+// Rounds an outline: every corner is cut into two (Chaikin), so a few clicks
+// turn corners into curves. Returns null when the result would not be valid.
+export function roundOutline(points) {
+  const next = points.flatMap((a, i) => {
+    const b = points[(i + 1) % points.length];
+    return [0.25, 0.75].map((t) => a.map((n, axis) => Math.round((n + (b[axis] - n) * t) * 1000) / 1000));
+  });
+  try {
+    validateAreaPolygon(next);
+    return next;
+  } catch {
+    return null;
+  }
+}
+
+// The corner or side of an outline nearest to a point, within `reach` metres.
+export function outlineTarget(points, point, reach) {
+  let best = null;
+  points.forEach((corner, index) => {
+    const gap = Math.hypot(corner[0] - point[0], corner[1] - point[1]);
+    if (gap <= reach && (!best || best.corner === undefined || gap < best.gap))
+      best = { corner: index, gap };
+  });
+  if (best) return best;
+  points.forEach((a, index) => {
+    const b = points[(index + 1) % points.length],
+      dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      length = dx * dx + dz * dz;
+    if (!length) return;
+    const t = Math.min(1, Math.max(0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / length)),
+      at = [a[0] + dx * t, a[1] + dz * t],
+      gap = Math.hypot(at[0] - point[0], at[1] - point[1]);
+    if (gap <= reach && (!best || gap < best.gap))
+      best = { side: index, gap, at: at.map((n) => Math.round(n * 1000) / 1000) };
+  });
+  return best;
+}
+
+// Adds a corner on a side (after corner `side`), or removes a corner.
+export function insertCorner(points, side, at) {
+  const next = points.map((p) => [...p]);
+  next.splice(side + 1, 0, [...at]);
+  validateAreaPolygon(next);
+  return next;
+}
+export function removeCorner(points, index) {
+  if (points.length <= 3) throw Error('A shape needs at least 3 corners.');
+  const next = points.filter((_, i) => i !== index).map((p) => [...p]);
+  validateAreaPolygon(next);
+  return next;
 }
 
 export function moveAreaOutline(area, point, start, vertex) {
@@ -241,6 +339,6 @@ export function surfaceLevel(floor, position) {
     -Infinity,
     ...areasFor(floor)
       .filter((area) => area.outdoor && areaContains(area, position))
-      .map((area) => area.level || 0),
+      .map((area) => surfaceHeight(area, position)),
   );
 }

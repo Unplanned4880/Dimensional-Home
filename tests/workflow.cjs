@@ -554,6 +554,64 @@ async function workflow() {
     await chooseEntity('Home Assistant entity', 'switch.terrace_light');
     await planClick(8.25, 3.5);
     assert.equal((await floor()).markers.at(-1).base_height, -0.5);
+    // Outdoor surfaces: choose the surface before drawing, make it a slope,
+    // and add, remove and round corners. Everything is undone afterwards.
+    const beforeSurfaces = await model();
+    assert.ok(
+      await editor.locator('.tool-row .tool-group.outdoor-quick').isVisible(),
+      'outdoor tools are in the tool bar while outdoor editing is on',
+    );
+    await action('tool-outdoor');
+    await editor.locator('.outdoor-material').selectOption('asphalt');
+    await planClick(7.5, 5.5);
+    await planClick(9.5, 6.5);
+    const road = () => floor().then((f) => f.areas.at(-1));
+    assert.deepEqual(
+      [(await road()).material, (await road()).name, (await road()).polygon.length],
+      ['asphalt', 'Road', 4],
+    );
+    const incline = editor.locator('.inspector [data-field=incline]');
+    await incline.fill('1.2');
+    await incline.press('Tab');
+    await editor.locator('.inspector [data-field=incline_toward]').selectOption('90');
+    assert.deepEqual([(await road()).incline, (await road()).incline_toward], [1.2, 90]);
+    assert.ok(await editor.locator('svg.plan .incline-mark').count(), 'the plan shows the slope');
+    const roadRise = await page.evaluate((id) => {
+      const mesh = window.testEditor.viewer?.scene.getObjectByName('site_' + id);
+      if (!mesh) return null;
+      mesh.updateMatrixWorld(true);
+      mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+      return box.max.y - box.min.y;
+    }, (await road()).id);
+    assert.ok(roadRise > 1.3 && roadRise < 1.45, 'the 3D road rises by 1.2 m: ' + roadRise);
+    // Middle-click a side: a corner is added there. Middle-click it again: removed.
+    const sidePoint = await planPoint([8.5, 5.5]);
+    const cornerTrail = () =>
+      page.evaluate(() => JSON.stringify({ status: window.testEditor.statusMessage, selection: window.testEditor.selection }));
+    await page.mouse.click(...sidePoint, { button: 'middle' });
+    let corners = (await road()).polygon;
+    assert.equal(corners.length, 5, 'middle-click adds a corner ' + (await cornerTrail()));
+    assert.ok(Math.hypot(corners[1][0] - 8.5, corners[1][1] - 5.5) < 0.02, JSON.stringify(corners));
+    await page.mouse.click(...sidePoint, { button: 'middle' });
+    assert.equal((await road()).polygon.length, 4, 'middle-click on a corner removes it ' + (await cornerTrail()));
+    // Alt+click does the same for trackpads.
+    await page.keyboard.down('Alt');
+    await page.mouse.click(...(await planPoint([9.5, 6])));
+    await page.keyboard.up('Alt');
+    assert.equal((await road()).polygon.length, 5, 'Alt+click adds a corner ' + (await cornerTrail()));
+    await action('add-corner');
+    assert.equal((await road()).polygon.length, 6);
+    await action('round-corners');
+    assert.equal((await road()).polygon.length, 12);
+    await editor.locator('.inspector details summary').filter({ hasText: 'Corner coordinates' }).click();
+    await action('remove-corner-0');
+    assert.equal((await road()).polygon.length, 11);
+    for (let i = 0; i < 9; i++) await action('undo');
+    assert.deepEqual(await model(), beforeSurfaces, 'undo restores the plan before the road');
+    await action('tool-outdoor');
+    await editor.locator('.outdoor-material').selectOption('deck');
+    await action('tool-select');
     await action('tool-area');
     await editor.locator('.area-shape').selectOption('polygon');
     for (const point of [

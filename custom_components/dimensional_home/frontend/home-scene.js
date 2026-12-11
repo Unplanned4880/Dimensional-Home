@@ -23,7 +23,15 @@ import { LiveEffects } from './live-effects.js';
 import { plantingBed, sculptedPlant } from './landscape.js';
 import { MotionBudget } from './motion-budget.js';
 import { compactStaticMeshes } from './static-batches.js';
-import { areaBounds, areaContains, outdoorSurfaces, surfaceLevel } from './area-data.js';
+import {
+  areaBounds,
+  areaContains,
+  outdoorSurfaces,
+  surfaceHeight,
+  surfaceIncline,
+  surfaceLevel,
+  surfaceMiddle,
+} from './area-data.js';
 import { roofHeight, roofPlanes, roofExtensions } from './roof-data.js';
 import { exteriorWallIds, terrainBottom, wallOutsideSign } from './geometry-data.js';
 import {
@@ -820,6 +828,27 @@ export class HomeScene {
       garden: basic('#789152', { map: grass.map, roughness: 1 }),
       stone,
       concrete: this.floorMaterials.concrete,
+      gravel: basic('#a39a89', { roughness: 1 }),
+      asphalt: basic('#43484b', { roughness: 0.92 }),
+    };
+    // A sloped surface: lift every vertex (or only the top ones) by the
+    // incline at its place. The mesh lies in shape space: x, -z, height.
+    const incline = (mesh, area, topOnly = false) => {
+      if (!surfaceIncline(area)) return;
+      const position = mesh.geometry.attributes.position,
+        top = mesh.geometry.parameters?.options?.depth ?? 0,
+        base = area.level || 0;
+      for (let i = 0; i < position.count; i++) {
+        if (topOnly && position.getZ(i) < top - 1e-6) continue;
+        position.setZ(
+          i,
+          position.getZ(i) + surfaceHeight(area, [position.getX(i), -position.getY(i)]) - base,
+        );
+      }
+      position.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.computeBoundingBox();
+      mesh.geometry.computeBoundingSphere();
     };
     const polygonMesh = (polygon, bottom, top, material) => {
       const shape = new THREE.Shape(polygon.map(([x, z]) => new THREE.Vector2(x, -z))),
@@ -848,6 +877,7 @@ export class HomeScene {
     for (const area of site.surfaces)
       if (area.material === 'grass' || area.material === 'garden') {
         const terrain = polygonMesh(area.polygon, groundBase, (area.level || 0) - 0.18, soil);
+        incline(terrain, area, true);
         terrain.name = 'terrain_' + area.id;
         terrain.userData.wholeHouseOnly = true;
         terrain.layers.set(OVERVIEW_LAYER);
@@ -860,7 +890,8 @@ export class HomeScene {
           area.material === 'deck' ? [deck, this.materials.facade] : surfaceMaterial[area.material],
         );
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = area.level - 0.18;
+      mesh.position.y = (area.level || 0) - 0.18;
+      incline(mesh, area);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.name = 'site_' + area.id;
@@ -872,7 +903,9 @@ export class HomeScene {
       };
       if (area.material === 'deck') deckUV(mesh);
       ((area.show_in_floor ??
-      (!['grass', 'garden'].includes(area.material) && (area.level || 0) === 0))
+      (!['grass', 'garden'].includes(area.material) &&
+        (area.level || 0) === 0 &&
+        !surfaceIncline(area)))
         ? terrace
         : root
       ).add(mesh);
@@ -2538,7 +2571,7 @@ export class HomeScene {
   focusArea(area, floor) {
     this.cancelTransition();
     const [x, z, right, back] = areaBounds(area),
-      y = (this.floorId === 'house' ? floor.elevation : 0) + (area.level || 0);
+      y = (this.floorId === 'house' ? floor.elevation : 0) + surfaceMiddle(area);
     const center = new THREE.Vector3((x + right) / 2, y, (z + back) / 2);
     const direction = new THREE.Vector3(0.54, 1.18, 0.82).normalize();
     const span = Math.max(back - z, (right - x) / Math.max(0.5, this.camera.aspect));
@@ -3012,8 +3045,10 @@ export class HomeScene {
   }
   showAreaOutline(area, floor) {
     this.showSelection(null);
-    const y = (this.floorId === 'house' ? floor?.elevation || 0 : 0) + (area.level || 0) + 0.065;
-    const points = area.polygon.map(([x, z]) => new THREE.Vector3(x, y, z));
+    const y = (this.floorId === 'house' ? floor?.elevation || 0 : 0) + 0.065;
+    const points = area.polygon.map(
+      ([x, z]) => new THREE.Vector3(x, y + surfaceHeight(area, [x, z]), z),
+    );
     this.areaOutline = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(points),
       new THREE.LineBasicMaterial({ color: '#b4caff', transparent: true, opacity: 0.9 }),

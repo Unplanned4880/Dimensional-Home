@@ -16,6 +16,7 @@ import {
   areaNamePoint,
   roomNamePoint,
   floorBadgePoint,
+  surfaceHeight,
 } from './area-data.js';
 import { entityPresentation } from './entity-types.js';
 import { HomeScene } from './home-scene.js';
@@ -2644,7 +2645,8 @@ export class DimensionalHomeView extends HTMLElement {
     this._positionCheckJump();
     for (const el of this.shadowRoot.querySelectorAll('[data-area-model]')) {
       const { area, floor, point } = this._areas[Number(el.dataset.areaModel)];
-      const elevation = (this.floorId === 'house' ? floor.elevation : 0) + (area.level || 0);
+      const elevation =
+        (this.floorId === 'house' ? floor.elevation : 0) + surfaceHeight(area, point);
       const p = this.viewer.project(...point, elevation + 0.17);
       el.style.left = p.x + 'px';
       el.style.top = p.y + 'px';

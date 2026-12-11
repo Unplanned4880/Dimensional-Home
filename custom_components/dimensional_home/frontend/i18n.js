@@ -1028,6 +1028,47 @@ Outdoor editing is on. Use More tools to draw terraces and lawns or to place pla
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
+// Outdoor surfaces, slopes and corners.
+for (const row of `Gravel|Kies
+Asphalt|Asphalt
+Garden bed|Beet
+Paved area|Pflasterfläche
+Concrete area|Betonfläche
+Gravel path|Kiesweg
+Road|Straße
+Outdoor|Außen
+Choose a surface such as lawn, gravel or asphalt, then draw it outside the house.|Wähle einen Belag wie Rasen, Kies oder Asphalt und zeichne die Fläche rund ums Haus.
+The surface of the new outdoor area|Belag der neuen Außenfläche
+Outdoor editing is on. Use the outdoor tools in the tool bar to draw lawns, paths and roads or to place plants.|Außenbereich bearbeiten ist an. Mit den Außenwerkzeugen in der Werkzeugleiste zeichnest du Rasen, Wege und Straßen oder platzierst Pflanzen.
+Rise (m)|Anstieg (m)
+Rises toward|Steigt an nach
+Right →|Rechts →
+Bottom right ↘|Unten rechts ↘
+Bottom ↓|Unten ↓
+Bottom left ↙|Unten links ↙
+Left ←|Links ←
+Top left ↖|Oben links ↖
+Top ↑|Oben ↑
+Top right ↗|Oben rechts ↗
+Elevation is the low side. Rise makes the surface a slope, for a driveway or the street.|Die Höhe gilt für die tiefe Seite. Mit dem Anstieg wird die Fläche zur Schräge, etwa für eine Einfahrt oder die Straße.
+Add corner|Ecke hinzufügen
+Round corners|Ecken abrunden
+Add a corner in the middle of the longest side|Fügt in der Mitte der längsten Seite eine Ecke hinzu
+Cut every corner into two. Click again for rounder curves.|Teilt jede Ecke in zwei. Klicke erneut für rundere Kurven.
+Or drag the corners and sides on the plan. Middle-click or Alt+click a side to add a corner there, or a corner to remove it.|Oder ziehe Ecken und Seiten im Grundriss. Ein Mittelklick oder Alt+Klick auf eine Seite fügt dort eine Ecke hinzu, auf eine Ecke entfernt er sie.
+The outline cannot be rounded further.|Die Form lässt sich nicht weiter abrunden.
+Corners rounded. Click again for a rounder outline.|Ecken abgerundet. Klicke erneut für eine rundere Form.
+Corner added in the middle of the longest side. Drag it to shape the outline.|Ecke in der Mitte der längsten Seite hinzugefügt. Ziehe sie, um die Form anzupassen.
+Corner added. Drag it to shape the outline.|Ecke hinzugefügt. Ziehe sie, um die Form anzupassen.
+Corner removed.|Ecke entfernt.
+Only a room corner on a straight side can be removed. Drag it in line with its neighbours first.|Nur eine Raumecke auf einer geraden Seite lässt sich entfernen. Ziehe sie zuerst auf eine Linie mit den Nachbarecken.
+Middle-click or Alt+click a side of a room or area to add a corner, or a corner to remove it.|Ein Mittelklick oder Alt+Klick auf eine Seite eines Raums oder Bereichs fügt eine Ecke hinzu, auf eine Ecke entfernt er sie.
+A shape needs at least 3 corners.|Eine Form braucht mindestens 3 Ecken.
+Choose a rise from 0 to 30 m.|Wähle einen Anstieg zwischen 0 und 30 m.
+Invalid outdoor slope.|Ungültige Schräge einer Außenfläche.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],
@@ -1085,6 +1126,8 @@ const rules = [
   [/^Duplicate opening: (.+)$/, 'Doppelte Öffnung: $1'],
   [/^Invalid cover: (.+)$/, 'Ungültiger Rollladen: $1'],
   [/^Point (\d+) ([XZ])$/, 'Punkt $1 $2'],
+  [/^Remove point (\d+)$/, 'Punkt $1 entfernen'],
+  [/^New outdoor areas get this surface: (.+)\.$/, (all, name) => 'Neue Außenflächen bekommen diesen Belag: ' + (DE.get(name) || name) + '.'],
   [/^(.+) show or hide$/, (all, name) => (DE.get(name) || name) + ' ein- oder ausblenden'],
   [/^(.+) lock or unlock$/, (all, name) => (DE.get(name) || name) + ' sperren oder entsperren'],
   [/^(.+) results$/, (all, name) => 'Ergebnisse: ' + (DE.get(name) || name)],

@@ -258,5 +258,33 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             validate(self.model)
 
 
+    def test_outdoor_surfaces_and_slopes(self):
+        model = deepcopy(self.model)
+        floor = model["floors"][0]
+        street = {
+            "id": "area-street",
+            "name": "Road",
+            "polygon": [[0, 0], [10, 0], [10, 4], [0, 4]],
+            "outdoor": True,
+            "material": "asphalt",
+            "level": 0,
+            "incline": 1.5,
+            "incline_toward": 90,
+        }
+        floor["areas"] = [*floor.get("areas", []), street, {**street, "id": "area-path", "material": "gravel"}]
+        validate(model)
+        for change, message in (
+            ({"incline": 31}, "Invalid outdoor slope."),
+            ({"incline": -1}, "Invalid outdoor slope."),
+            ({"incline": "2"}, "Invalid outdoor slope."),
+            ({"incline_toward": 400}, "Invalid outdoor slope."),
+            ({"material": "lava"}, "Invalid outdoor material."),
+        ):
+            broken = deepcopy(model)
+            broken["floors"][0]["areas"][-1].update(change)
+            with self.assertRaisesRegex(InvalidProject, message):
+                validate(broken)
+
+
 if __name__ == "__main__":
     unittest.main()

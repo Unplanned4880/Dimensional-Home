@@ -6,6 +6,7 @@ import {
   areaSize,
   floorBadgePoint,
   roomNamePoint,
+  surfaceIncline,
 } from './area-data.js';
 import {
   boxFor,
@@ -312,6 +313,27 @@ export class FloorPlan {
           .join('');
     const areaItems = areasFor(floor).filter((area) => exterior || !area.outdoor),
       names = areaNames(areaItems);
+    // A sloped surface shows an arrow uphill and how much it rises.
+    const inclineMark = (area, [x, z]) => {
+      const incline = surfaceIncline(area);
+      if (!incline) return '';
+      const [dx, dz] = incline.direction,
+        middle = [x, z + 0.55],
+        start = [middle[0] - dx * 0.45, middle[1] - dz * 0.45],
+        end = [middle[0] + dx * 0.45, middle[1] + dz * 0.45],
+        wing = (turn) => [
+          end[0] - 0.18 * (dx * Math.cos(turn) - dz * Math.sin(turn)),
+          end[1] - 0.18 * (dx * Math.sin(turn) + dz * Math.cos(turn)),
+        ];
+      return (
+        '<g class="incline-mark" pointer-events="none"><polyline points="' +
+        [start, end].map((p) => p.join(',')).join(' ') +
+        '"/><polyline points="' +
+        [wing(0.5), end, wing(-0.5)].map((p) => p.join(',')).join(' ') +
+        '"/></g>' +
+        text([x, z + 0.95], '+' + meters(incline.rise) + ' m', 'class="measure incline-label"')
+      );
+    };
     const areas = layers.areas.hidden
       ? ''
       : areaItems
@@ -330,6 +352,7 @@ export class FloorPlan {
                   '"',
               ) +
               (editable ? namePin('areas', area, [x, z + 0.08]) : '') +
+              inclineMark(area, [x, z]) +
               (active
                 ? text([x, z + 0.22], meters(areaSize(area.polygon)) + ' m²', 'class="measure"')
                 : '')

@@ -338,7 +338,11 @@ export function validateModel(model) {
             p.length === 2 &&
             p.every((n) => Number.isFinite(n) && Math.abs(n) <= 500),
         ) ||
-        (area.level !== undefined && (!Number.isFinite(area.level) || Math.abs(area.level) > 100))
+        (area.level !== undefined && (!Number.isFinite(area.level) || Math.abs(area.level) > 100)) ||
+        (area.incline !== undefined &&
+          (!Number.isFinite(area.incline) || area.incline < 0 || area.incline > 30)) ||
+        (area.incline_toward !== undefined &&
+          (!Number.isFinite(area.incline_toward) || Math.abs(area.incline_toward) > 360))
       )
         throw Error('Invalid area geometry.');
     }

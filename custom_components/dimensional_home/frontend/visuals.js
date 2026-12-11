@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.js';
+import { surfaceHeight } from './area-data.js';
 
 // Deterministic local textures and a small studio environment; no network assets.
 const palette = {
@@ -279,7 +280,7 @@ export function createGrassTufts(site, { maxTufts = 480 } = {}) {
       records.push({
         x,
         z,
-        y: surface.level ?? 0,
+        y: surfaceHeight(surface, [x, z]),
         height: 0.075 + random() * 0.065,
         width: 0.07 + random() * 0.055,
         rotation: random() * Math.PI,
