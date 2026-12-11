@@ -33,6 +33,7 @@ import {
   clamp,
   alarmSources,
   locateModelEntity,
+  itemElevation,
 } from './state-model.js';
 
 import {
@@ -2520,6 +2521,7 @@ export class DimensionalHomeView extends HTMLElement {
         entity: marker.entity,
         ...entityPresentation(marker.entity, this._states()[marker.entity], marker),
         position: marker.position,
+        elevation: itemElevation(marker),
         marker,
       });
     for (const item of floor.furniture.filter(
@@ -2530,6 +2532,7 @@ export class DimensionalHomeView extends HTMLElement {
         entity: item.entity,
         ...entityPresentation(item.entity, this._states()[item.entity]),
         position: item.position,
+        elevation: itemElevation(item),
       });
     for (const opening of floor.openings) {
       const wall = floor.walls.find((w) => w.id === opening.wall),
@@ -2681,7 +2684,10 @@ export class DimensionalHomeView extends HTMLElement {
           level = this.floorId === 'house' ? this.focusedArea.floor.elevation : 0;
         const p = this.viewer.project(
           ...item.position,
-          level + (item.base_height ?? this.focusedArea?.area.level ?? 0) + 0.38,
+          level +
+            (item.base_height ?? this.focusedArea?.area.level ?? 0) +
+            itemElevation(item) +
+            0.38,
         );
         el.style.left = p.x + 'px';
         el.style.top = p.y + 'px';
@@ -2693,7 +2699,7 @@ export class DimensionalHomeView extends HTMLElement {
     const floor = this._floor();
     const markerPoints = (this.overlayItems || [])
       .filter((item) => this.filters.has(item.kind))
-      .map((item) => this.viewer.project(...item.position, 0.38));
+      .map((item) => this.viewer.project(...item.position, 0.38 + (item.elevation || 0)));
     for (const el of this.shadowRoot.querySelectorAll('.room-label[data-room]')) {
       const room = floor.rooms.find((r) => r.id === el.dataset.room);
       const p = this.viewer.project(...roomNamePoint(room), 0.1);
@@ -2710,7 +2716,7 @@ export class DimensionalHomeView extends HTMLElement {
     for (const el of this.shadowRoot.querySelectorAll('.hotspot')) {
       const item = this.overlayItems[Number(el.dataset.hotspot)];
       if (!item) continue;
-      const p = this.viewer.project(...item.position, 0.38);
+      const p = this.viewer.project(...item.position, 0.38 + (item.elevation || 0));
       el.style.left = p.x + 'px';
       el.style.top = p.y - (item.overlayLift || 0) + 'px';
       const jump =
@@ -2808,7 +2814,10 @@ export class DimensionalHomeView extends HTMLElement {
         !!this.viewer.transition ||
         (!house && (item.kind === 'heating' || item.floorId !== this.floorId));
       if (el.hidden) continue;
-      const p = this.viewer.project(...item.position, house ? item.worldY : 0.48);
+      const p = this.viewer.project(
+        ...item.position,
+        house ? item.worldY : 0.48 + (item.itemElevation || 0),
+      );
       el.style.left = clamp(p.x, 75, this.viewer.container.clientWidth - 75) + 'px';
       el.style.top = clamp(p.y - 22, 22, this.viewer.container.clientHeight - 50) + 'px';
       el.hidden = !p.visible;
@@ -3020,7 +3029,10 @@ export class DimensionalHomeView extends HTMLElement {
     locator.textContent = this._name(entity);
     locator.dataset.entity = entity;
     locator.setAttribute('aria-label', 'Open details for ' + this._name(entity));
-    this.viewer.focusPoint(target.position, target.outdoor ? target.worldY : 0.42);
+    this.viewer.focusPoint(
+      target.position,
+      target.outdoor ? target.worldY : 0.42 + (target.itemElevation || 0),
+    );
     this._positionOverlay();
   }
   _clearCheckJump() {
@@ -3050,7 +3062,7 @@ export class DimensionalHomeView extends HTMLElement {
     if (jump.target) {
       const p = this.viewer.project(
           ...jump.target.position,
-          jump.target.outdoor ? jump.target.worldY : 0.82,
+          jump.target.outdoor ? jump.target.worldY : 0.82 + (jump.target.itemElevation || 0),
         ),
         locator = this.$('.device-locator');
       locator.style.left = p.x + 'px';

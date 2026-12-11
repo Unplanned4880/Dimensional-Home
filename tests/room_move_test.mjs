@@ -8,10 +8,14 @@ import {
   moveRoom,
   openingPoint,
   addFloor,
+  footprintContains,
+  furnitureTop,
   placeItem,
   removeFloor,
   reshapeRoom,
   saveWallOpening,
+  setElevation,
+  stackElevation,
   startOf,
 } from '../custom_components/dimensional_home/frontend/editor-model.js';
 import {
@@ -171,4 +175,52 @@ floors.undo();
 assert.deepEqual(floors.model.floors.map(({ id }) => id), [ground, upstairs]);
 assert.equal(floors.model.default_floor, ground);
 
-console.log('PASS: room movement, linked contents and openings, shared walls, docking, undo, room resizing, name placement, and floor deletion');
+// Objects can be put on the furniture below them (rotated footprints, the highest piece wins).
+const kitchen = new EditorSession(blankModel());
+kitchen.change((draft) => {
+  const f = draft.floors[0];
+  addRoom(f, [0, 0], [6, 5]);
+  f.furniture.push(
+    { id: 'table', kind: 'table', position: [2, 2], size: [1.6, 0.8], rotation: 90 },
+    { id: 'tray', kind: 'cabinet', position: [2, 2.5], size: [0.4, 0.4], height: 0.05, elevation: 0.765 },
+    { id: 'books', kind: 'cabinet', asset: 'kenney-books', position: [2, 2.6], size: [0.3, 0.19], height: 0.21 },
+    { id: 'lamp', kind: 'stool', position: [4.5, 1], size: [0.3, 0.3] },
+    { id: 'desk', kind: 'desk', position: [4, 3.5], size: [1.2, 0.6], rotation: 30, height: 1.06 },
+  );
+  f.markers.push({ id: 'radio', kind: 'switch', entity: 'switch.radio', position: [2, 1.3] });
+});
+const kitchenFloor = kitchen.model.floors[0];
+const piece = (id) => kitchenFloor.furniture.find((item) => item.id === id);
+// Turned by 90°, the 1.6 m wide table reaches 0.8 m along Z and only 0.4 m along X.
+assert.ok(footprintContains(piece('table'), [2, 2.75]));
+assert.ok(!footprintContains(piece('table'), [2.5, 2]));
+assert.ok(footprintContains({ position: [0, 0], size: [1.6, 0.8] }, [0.75, 0]));
+// A 30° turn tells the two rotation directions apart: plan rotate(-30), three.js rotation.y.
+const turned = { position: [0, 0], size: [2, 0.2], rotation: 30 };
+assert.ok(footprintContains(turned, [0.8 * Math.cos(Math.PI / 6), -0.8 * Math.sin(Math.PI / 6)]));
+assert.ok(!footprintContains(turned, [0.8 * Math.cos(Math.PI / 6), 0.8 * Math.sin(Math.PI / 6)]));
+assert.equal(furnitureTop(piece('table')), 0.765);
+assert.equal(furnitureTop(piece('books')), 0.21);
+assert.equal(furnitureTop({ kind: 'table', size: [1, 1], height: 1.53 }), 1.53);
+assert.equal(Math.round(furnitureTop(piece('desk')) * 1000) / 1000, 0.765);
+// The books stand on the tray, which lies on the table: the highest piece wins.
+assert.equal(stackElevation(kitchenFloor, piece('books')), 0.815);
+// The device is on the table but not on the small tray.
+assert.equal(stackElevation(kitchenFloor, kitchenFloor.markers[0]), 0.765);
+// Outside every footprint there is nothing to stand on.
+assert.equal(stackElevation(kitchenFloor, piece('lamp')), null);
+// A piece never climbs onto what stands on top of it.
+assert.equal(stackElevation(kitchenFloor, piece('table')), null);
+kitchen.change((draft) => setElevation(draft.floors[0].furniture[2], 0.815));
+assert.equal(kitchen.model.floors[0].furniture[2].elevation, 0.815);
+kitchen.change((draft) => setElevation(draft.floors[0].furniture[2], 0));
+assert.ok(!('elevation' in kitchen.model.floors[0].furniture[2]));
+assert.throws(() => setElevation({}, 51), /between -10 m and 50 m/);
+assert.throws(
+  () => kitchen.change((draft) => { draft.floors[0].markers[0].elevation = -11; }),
+  /Invalid height above the floor/,
+);
+kitchen.undo();
+assert.equal(kitchen.model.floors[0].furniture[2].elevation, 0.815);
+
+console.log('PASS: room movement, linked contents and openings, shared walls, docking, undo, room resizing, name placement, floor deletion, and stacking objects on furniture');

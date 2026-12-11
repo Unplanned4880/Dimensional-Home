@@ -282,6 +282,10 @@ def validate(model):
                 _require(_polygon(item["polygon"]), "Invalid room polygon.")
         for item in floor["markers"] + floor["furniture"]:
             _require(_point(item.get("position")), "Invalid object position.")
+            _require(
+                "elevation" not in item or _number(item["elevation"], -10, 50),
+                "Invalid height above the floor.",
+            )
         weather_domains = {
             "weather_entity": "weather.",
             "rain_entity": "binary_sensor.",

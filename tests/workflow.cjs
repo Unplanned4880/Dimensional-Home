@@ -441,10 +441,114 @@ async function workflow() {
     assert.equal((await floor()).furniture[1].size[0], originalWidth);
     await action('undo');
     await count('furniture', 1);
+    // Properties raise an object, or put it on the furniture below it.
+    const chairBefore = (await floor()).furniture[0];
+    const fieldValue = async (key, value) => {
+      const input = editor.locator('.inspector [data-field=' + key + ']');
+      await input.fill(String(value));
+      await input.press('Tab');
+    };
+    const furnitureY = (id) =>
+      page.evaluate((id) => {
+        const e = window.testEditor;
+        return e.viewer.furnitureGroups.get(e.floor.id + ':' + id)?.position.y;
+      }, id);
+    const placeCatalog = async (query, id, x, z) => {
+      await action('tool-furniture');
+      // The catalog reopens in the room sets view used above.
+      await action('browse-models');
+      await editor.locator('.catalog-search').fill(query);
+      await editor.locator('[data-action=catalog-' + id + ']').waitFor();
+      await action('catalog-' + id);
+      await sceneClick(x, z);
+      await page.waitForFunction(
+        (asset) => window.testEditor.floor.furniture.at(-1)?.asset === asset,
+        id,
+      );
+      const placed = (await floor()).furniture.at(-1);
+      assert.equal(
+        await page.evaluate(() => window.testEditor.selection?.id),
+        placed.id,
+        'the placed ' + id + ' is selected',
+      );
+      return placed;
+    };
+    const table = await placeCatalog('table', 'kenney-table', 2.5, 4);
+    await fieldValue('position0', 3);
+    await fieldValue('position1', 4);
+    await fieldValue('rotation', 90);
+    assert.deepEqual(
+      (await floor()).furniture.at(-1),
+      { ...table, position: [3, 4], rotation: 90 },
+      'table moved and turned in Properties',
+    );
+    const books = await placeCatalog('books', 'kenney-books', 2.5, 2.8);
+    // Nothing stands under the books yet: only a message, no change and no undo step.
+    const undoDepth = await page.evaluate(() => window.testEditor.session.undoStack.length);
+    await action('stack-on-furniture');
+    assert.equal(
+      await editor.locator('footer .status').textContent(),
+      'There is no furniture below this object.',
+      'books at ' + JSON.stringify((await floor()).furniture.at(-1).position),
+    );
+    assert.equal((await floor()).furniture.at(-1).elevation, undefined);
+    assert.equal(await page.evaluate(() => window.testEditor.session.undoStack.length), undoDepth);
+    await fieldValue('elevation', 0.3);
+    assert.equal((await floor()).furniture.at(-1).elevation, 0.3);
+    await page.waitForFunction((id) => {
+      const e = window.testEditor,
+        y = e.viewer.furnitureGroups.get(e.floor.id + ':' + id)?.position.y;
+      return Math.abs(y - 0.345) < 1e-6;
+    }, books.id);
+    await fieldValue('elevation', 0);
+    assert.ok(!('elevation' in (await floor()).furniture.at(-1)), 'a zero height removes the field');
+    await action('undo');
+    assert.equal((await floor()).furniture.at(-1).elevation, 0.3);
+    // Z 4.6 is on the turned table (it reaches 0.81 m along Z) but would miss it unturned.
+    await fieldValue('position0', 3);
+    await fieldValue('position1', 4.6);
+    await editor.locator('.ui-language').selectOption('de');
+    await editor.locator('.inspector').getByText('Höhe über dem Boden (m)').waitFor();
+    assert.equal(
+      await editor.locator('.inspector [data-action=stack-on-furniture]').textContent(),
+      'Auf das Möbel darunter stellen',
+    );
+    await editor.locator('.ui-language').selectOption('en');
+    await action('stack-on-furniture');
+    const stacked = (await floor()).furniture.at(-1);
+    assert.equal(
+      stacked.elevation,
+      0.76,
+      'books on the table: ' + JSON.stringify({ books: stacked, table: (await floor()).furniture.at(-2) }),
+    );
+    assert.equal(await editor.locator('footer .status').textContent(), 'Placed on the furniture below.');
+    assert.equal(await editor.locator('.inspector [data-field=elevation]').inputValue(), '0.76');
+    await page.waitForFunction((id) => {
+      const e = window.testEditor,
+        y = e.viewer.furnitureGroups.get(e.floor.id + ':' + id)?.position.y;
+      return Math.abs(y - 0.805) < 1e-6;
+    }, books.id);
+    await action('undo');
+    assert.equal((await floor()).furniture.at(-1).elevation, 0.3);
+    for (let i = 0; i < 15 && (await floor()).furniture.length > 1; i++) await action('undo');
+    await count('furniture', 1);
+    assert.deepEqual((await floor()).furniture[0], chairBefore);
+    assert.equal(await furnitureY(chairBefore.id), 0.045);
     await action('tool-device');
     await chooseEntity('Home Assistant entity', 'switch.studio_lamp');
     await sceneClick(3.5, 3);
     await count('markers', 1);
+    // A device can be raised too; its 3D marker follows.
+    await fieldValue('elevation', 0.75);
+    assert.equal((await floor()).markers[0].elevation, 0.75);
+    await page.waitForFunction(
+      () => Math.abs(window.testEditor.viewer.markerGroups.values().next().value.position.y - 0.75) < 1e-6,
+    );
+    await action('undo');
+    assert.equal((await floor()).markers[0].elevation, undefined);
+    await page.waitForFunction(
+      () => window.testEditor.viewer.markerGroups.values().next().value.position.y === 0,
+    );
     const marker = (await floor()).markers[0];
     assert.equal(marker.entity, 'switch.studio_lamp');
     const dragMarker = async (x, z) => {
@@ -1764,7 +1868,7 @@ async function workflow() {
     console.log('PASS: update notice when the server runs a newer version.');
     assert.deepEqual(errors, []);
     console.log(
-      'PASS: freeform room drawing, shared wall measurements, wall elevation, opening-preserving wall splits, undo and redo, guided HA setup, two-floor draft recovery in a fresh editor, explicit publication, linked light control, duplicate import review, neutral editor and dashboard workflow, storage and project switching, 2D and 3D placement, roof editing, entity search, outdoor objects, weather, area focus, device gestures, phone layout, idle frame suspension, ruler snapping, furniture duplication, split-view drag and all-floor device search, bilingual controls, example card, explicit house selection, outside and inside floors, full exterior stair sizing, and overcast lighting.',
+      'PASS: freeform room drawing, shared wall measurements, wall elevation, opening-preserving wall splits, undo and redo, guided HA setup, two-floor draft recovery in a fresh editor, explicit publication, linked light control, duplicate import review, neutral editor and dashboard workflow, storage and project switching, 2D and 3D placement, roof editing, entity search, outdoor objects, weather, area focus, device gestures, phone layout, idle frame suspension, ruler snapping, furniture duplication, object heights and stacking on furniture, split-view drag and all-floor device search, bilingual controls, example card, explicit house selection, outside and inside floors, full exterior stair sizing, and overcast lighting.',
     );
   } finally {
     await browser.close();

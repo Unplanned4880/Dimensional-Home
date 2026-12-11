@@ -849,6 +849,80 @@ export function setSurface(floor, item) {
   else delete item.base_height;
 }
 
+// Built-in furniture without its own height: the surface you put things on and
+// the full model height, both in metres above the floor, as home-scene draws them.
+const FURNITURE_TOP = {
+  table: [0.765, 0.765],
+  desk: [0.765, 1.06],
+  sofa: [0.445, 0.705],
+  bed: [0.54, 0.78],
+  cabinet: [1, 1],
+  chair: [0.48, 0.95],
+  stool: [0.765, 0.765],
+  kitchen: [0.86, 0.882],
+  toilet: [0.48, 0.644],
+  bathtub: [0.535, 0.733],
+  shower: [0.1, 1.825],
+  sink: [0.73, 0.958],
+  car: [1.143, 1.143],
+  tv: [0.97, 0.97],
+  washer: [0.85, 0.85],
+};
+
+// Height of a piece's top above the floor it stands on, in metres.
+export function furnitureTop(item) {
+  const own = Number.isFinite(item.height) && item.height > 0 ? item.height : null;
+  let top;
+  if (item.asset) top = own ?? 0.8;
+  else {
+    const [surface, full] = FURNITURE_TOP[item.kind] || [0.8, 0.8];
+    top = own ? (own * surface) / full : surface;
+  }
+  return (Number.isFinite(item.elevation) ? item.elevation : 0) + top;
+}
+
+// Whether a point lies on the rotated footprint of a piece of furniture.
+// Rotation follows the plan and the 3D scene: rotate(-rotation) around the centre.
+export function footprintContains(item, point, margin = 0.0005) {
+  const [cx, cz] = item.position,
+    [w, d] = item.size,
+    angle = ((item.rotation || 0) * Math.PI) / 180,
+    dx = point[0] - cx,
+    dz = point[1] - cz,
+    x = dx * Math.cos(angle) - dz * Math.sin(angle),
+    z = dx * Math.sin(angle) + dz * Math.cos(angle);
+  return Math.abs(x) <= w / 2 + margin && Math.abs(z) <= d / 2 + margin;
+}
+
+// The height above the floor that puts an object on the highest other piece of
+// furniture under its position, or null when there is none. Pieces that stand on
+// top of the selected piece itself do not count, so two never stack on each other.
+export function stackElevation(floor, item) {
+  const ground = (object) => (Number.isFinite(object.base_height) ? object.base_height : 0),
+    furniture = Array.isArray(item.size),
+    top = furniture ? ground(item) + furnitureTop(item) : null;
+  let best = null;
+  for (const other of floor.furniture) {
+    if (other === item || (furniture && other.id === item.id)) continue;
+    if (!footprintContains(other, item.position)) continue;
+    const bottom = ground(other) + (Number.isFinite(other.elevation) ? other.elevation : 0);
+    if (furniture && Math.abs(bottom - top) < 0.0005 && footprintContains(item, other.position))
+      continue;
+    const surface = ground(other) + furnitureTop(other);
+    if (best === null || surface > best) best = surface;
+  }
+  return best === null ? null : round(best - ground(item));
+}
+
+// Stores the height above the floor; no field means the object stands on it.
+export function setElevation(item, value) {
+  if (!Number.isFinite(value) || value < -10 || value > 50)
+    throw Error('Enter a height between -10 m and 50 m.');
+  const elevation = round(value);
+  if (elevation) item.elevation = elevation;
+  else delete item.elevation;
+}
+
 function assignRoom(floor, item) {
   const room = floor.rooms.find((candidate) =>
     areaContains({ polygon: candidate.polygon || rectangle(candidate.rect) }, item.position),

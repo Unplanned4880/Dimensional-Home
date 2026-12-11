@@ -160,6 +160,43 @@ class Projects(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidProject):
             validate(self.model)
 
+    async def test_object_height_above_floor_round_trip(self):
+        floor = self.model["floors"][0]
+        floor["furniture"].append(
+            {
+                "id": "test-books",
+                "kind": "cabinet",
+                "position": [2, 3],
+                "size": [0.3, 0.2],
+                "elevation": 0.765,
+            }
+        )
+        floor["markers"].append(
+            {
+                "id": "test-radio",
+                "kind": "switch",
+                "entity": "switch.test_radio",
+                "position": [2, 3],
+                "elevation": 1,
+            }
+        )
+        await self.project.commit(self.model, 0)
+        restarted = Project(self.store, self.store.data)
+        self.assertEqual(restarted.snapshot()["model"], self.model)
+        for collection, value in (
+            ("furniture", 51),
+            ("furniture", -10.5),
+            ("markers", "1"),
+            ("markers", True),
+            ("markers", None),
+        ):
+            broken = deepcopy(self.model)
+            broken["floors"][0][collection][-1]["elevation"] = value
+            with self.subTest(collection=collection, value=value), self.assertRaisesRegex(
+                InvalidProject, "Invalid height above the floor"
+            ):
+                validate(broken)
+
     async def test_drafts_survive_restart_without_publication(self):
         events = []
         self.project.listeners.add(events.append)

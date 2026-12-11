@@ -18,6 +18,7 @@ import {
 } from './editor-model.js';
 
 import { roofHeight } from './roof-data.js';
+import { itemElevation } from './state-model.js';
 import { geometrySnap, referenceCorners } from './floor-reference.js';
 
 export const esc = (s) =>
@@ -386,6 +387,8 @@ export class FloorPlan {
       ? ''
       : floor.furniture
           .filter((item) => exterior || !Number.isFinite(item.base_height))
+          // Raised pieces are drawn last, so an object on a table stays clickable.
+          .sort((a, b) => itemElevation(a) - itemElevation(b))
           .map((item) => {
             const [x, z] = item.position,
               [w, d] = item.size;
