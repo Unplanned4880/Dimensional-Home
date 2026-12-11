@@ -528,6 +528,45 @@ async function workflow() {
         y = e.viewer.furnitureGroups.get(e.floor.id + ':' + id)?.position.y;
       return Math.abs(y - 0.805) < 1e-6;
     }, books.id);
+    // The books rest on the table: moving the table carries them along, in 2D
+    // and 3D. Dragged off the table, they go back to the floor.
+    const onPlan = (pos) =>
+      editor.locator('svg.plan').evaluate((svg, pos) => {
+        const p = new DOMPoint(...pos).matrixTransform(svg.getScreenCTM());
+        return [p.x, p.y];
+      }, pos);
+    await action('tool-select');
+    await page.mouse.click(...(await onPlan([3, 3.5])));
+    assert.equal(await page.evaluate(() => window.testEditor.selection?.id), table.id, 'the table is selected');
+    await fieldValue('position0', 3.5);
+    const carried = (await floor()).furniture.at(-1);
+    assert.deepEqual([carried.position, carried.elevation], [[3.5, 4.6], 0.76], 'the books ride on the table');
+    await page.waitForFunction((id) => {
+      const e = window.testEditor,
+        group = e.viewer.furnitureGroups.get(e.floor.id + ':' + id);
+      return Math.abs(group?.position.x - 3.5) < 1e-6 && Math.abs(group.position.y - 0.805) < 1e-6;
+    }, books.id);
+    const booksFrom = await onPlan([3.5, 4.6]),
+      booksTo = await onPlan([2, 4.6]);
+    await page.mouse.move(...booksFrom);
+    await page.mouse.down();
+    await page.mouse.move(...booksTo, { steps: 6 });
+    await page.mouse.up();
+    const dropped = (await floor()).furniture.at(-1);
+    assert.equal(dropped.id, books.id);
+    assert.deepEqual(dropped.position, [2, 4.6]);
+    assert.ok(!('elevation' in dropped), 'off the table the books are on the floor: ' + JSON.stringify(dropped));
+    await page.waitForFunction((id) => {
+      const e = window.testEditor,
+        y = e.viewer.furnitureGroups.get(e.floor.id + ':' + id)?.position.y;
+      return Math.abs(y - 0.045) < 1e-6;
+    }, books.id);
+    await action('undo');
+    await action('undo');
+    assert.deepEqual(
+      [(await floor()).furniture.at(-1).position, (await floor()).furniture.at(-1).elevation],
+      [[3, 4.6], 0.76],
+    );
     await action('undo');
     assert.equal((await floor()).furniture.at(-1).elevation, 0.3);
     for (let i = 0; i < 15 && (await floor()).furniture.length > 1; i++) await action('undo');

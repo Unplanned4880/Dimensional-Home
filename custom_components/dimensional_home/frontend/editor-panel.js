@@ -15,14 +15,18 @@ import {
   addWall,
   blankModel,
   boxFor,
+  keepResting,
   layers,
   layerFor,
   moveItem,
+  moveResting,
   moveRoom,
   placeItem,
   readModel,
   rectangle,
   removeFloor,
+  removeFurniture,
+  restingOn,
   reshapeRoom,
   saveWallOpening,
   setElevation,
@@ -2042,7 +2046,12 @@ class DimensionalHomeEditor extends HTMLElement {
       this.status('There is no furniture below this object.', true);
       return;
     }
-    this.edit((floor) => setElevation(this.object(floor, kind, id), elevation));
+    this.edit((floor) => {
+      const item = this.object(floor, kind, id),
+        follow = kind === 'furniture' ? keepResting(floor, item) : () => {};
+      setElevation(item, elevation);
+      follow();
+    });
     this.status('Placed on the furniture below.');
   }
   deleteItem() {
@@ -2052,6 +2061,7 @@ class DimensionalHomeEditor extends HTMLElement {
       if (kind === 'walls' && floor.openings.some((o) => o.wall === id))
         throw Error('Remove the openings on this wall first.');
       if (kind === 'outdoor') removeOutdoor(floor, this.object(floor, kind, id));
+      else if (kind === 'furniture') removeFurniture(floor, this.object(floor, kind, id));
       else if (kind === 'areas') {
         if (floor.areas) floor.areas = floor.areas.filter((item) => item.id !== id);
         if (floor.site) floor.site.surfaces = floor.site.surfaces.filter((item) => item.id !== id);
@@ -2306,7 +2316,12 @@ class DimensionalHomeEditor extends HTMLElement {
     const value = target.type === 'number' ? target.valueAsNumber : target.value.trim();
     try {
       this.edit((floor) => {
-        const item = this.object(floor, kind, id);
+        const item = this.object(floor, kind, id),
+          // What rests on a piece stays on it when the piece turns or changes size.
+          follow =
+            kind === 'furniture' && /^(rotation|height|elevation|size[01])$/.test(key)
+              ? keepResting(floor, item)
+              : null;
         if (
           target.type === 'number' &&
           (!Number.isFinite(value) || Math.abs(value) > (key === 'angle' ? 360 : 200))
@@ -2409,7 +2424,7 @@ class DimensionalHomeEditor extends HTMLElement {
         } else if (/^position[01]$/.test(key)) {
           const point = [...item.position];
           point[Number(key.at(-1))] = value;
-          moveItem(floor, kind, item, point);
+          moveResting(floor, kind, item, point);
         } else if (key === 'elevation' && ['furniture', 'markers'].includes(kind))
           setElevation(item, value);
         else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
@@ -2435,6 +2450,7 @@ class DimensionalHomeEditor extends HTMLElement {
         }
         if (kind === 'areas' && ['level', 'incline', 'incline_toward'].includes(key))
           for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
+        follow?.();
       });
     } catch (error) {
       this.renderInspector();
@@ -2739,7 +2755,7 @@ class DimensionalHomeEditor extends HTMLElement {
     else if (end) setWallPoint(floor, item, end, point);
     else if (kind === 'openings') moveItem(floor, kind, item, point);
     else
-      moveItem(
+      moveResting(
         floor,
         kind,
         item,
@@ -2846,7 +2862,8 @@ class DimensionalHomeEditor extends HTMLElement {
         try {
           this.edit(
             (floor) => this.applyDrag(floor, drag, point),
-            hit.kind === 'furniture' ? hit.id : undefined,
+            // Redraw everything when the piece carries objects resting on it.
+            hit.kind === 'furniture' && !restingOn(this.floor, item).length ? hit.id : undefined,
             !drag.label,
           );
           if (drag.label) this.status('Name placed. The dashboard shows it here.');
