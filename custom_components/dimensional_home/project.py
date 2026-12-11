@@ -53,6 +53,36 @@ def _require(condition, message):
         raise InvalidProject(message)
 
 
+def _camera(camera):
+    """Check a saved start view and return a clean copy, or None to clear it."""
+    if camera is None:
+        return None
+    _require(
+        isinstance(camera, dict) and set(camera) == {"target", "direction", "zoom"},
+        "Invalid start view.",
+    )
+    target, direction, zoom = camera["target"], camera["direction"], camera["zoom"]
+    _require(
+        isinstance(target, list) and len(target) == 3 and all(map(_number, target)),
+        "Invalid start view target.",
+    )
+    _require(
+        isinstance(direction, list)
+        and len(direction) == 3
+        and all(_number(value, -1, 1) for value in direction)
+        and abs(math.hypot(*direction) - 1) <= 0.01
+        and direction[1] > 0,
+        "Invalid start view direction.",
+    )
+    _require(_number(zoom, 0.01, 20), "Invalid start view zoom.")
+    length = math.hypot(*direction)
+    return {
+        "target": [float(value) for value in target],
+        "direction": [value / length for value in direction],
+        "zoom": float(zoom),
+    }
+
+
 def validate(model):
     """Validate the editable/rendered shape while preserving legacy metadata."""
     try:
@@ -327,6 +357,9 @@ class Project:
                 "projects": projects,
             }
         data.setdefault("drafts", {})
+        # Saved start views live beside the revisions: changing one is not a
+        # new revision, so an editor's pending publish never conflicts with it.
+        data.setdefault("views", {})
         self.data = data
         self.lock = asyncio.Lock()
         self.listeners = set()
@@ -351,6 +384,7 @@ class Project:
             "revision": self.revision,
             "project_id": key,
             "model": model,
+            "views": self._views(key, model),
             "project_revision": record.get("revision", 0),
             "can_restore": record.get("previous") is not None,
             "default_project_id": self.data["default"],
@@ -359,6 +393,52 @@ class Project:
                 for uid, item in self.data["projects"].items()
             ],
         }
+
+    def _views(self, project_id, model):
+        """The project's start views for the house and its current floors."""
+        if not model:
+            return {}
+        keys = {"house"} | {floor["id"] for floor in model["floors"]}
+        return deepcopy(
+            {
+                key: camera
+                for key, camera in self.data["views"].get(project_id, {}).items()
+                if key in keys
+            }
+        )
+
+    async def save_view(self, project_id, view_key, camera):
+        """Save or clear (camera None) the start view of the house or one floor."""
+        camera = _camera(camera)
+        _require(
+            isinstance(project_id, str) and SAFE_ID.fullmatch(project_id),
+            "Invalid project ID.",
+        )
+        _require(
+            isinstance(view_key, str)
+            and (view_key == "house" or SAFE_ID.fullmatch(view_key)),
+            "Invalid view.",
+        )
+        async with self.lock:
+            model = self.data["projects"].get(project_id, {}).get("model")
+            _require(model is not None, "This house is unavailable.")
+            _require(
+                view_key == "house"
+                or any(floor["id"] == view_key for floor in model["floors"]),
+                "This floor is unavailable.",
+            )
+            views = deepcopy(self.data["views"])
+            saved = views.setdefault(project_id, {})
+            if camera is None:
+                saved.pop(view_key, None)
+            else:
+                saved[view_key] = camera
+            if not saved:
+                views.pop(project_id)
+            updated = {**self.data, "views": views}
+            await self.store.async_save(updated)
+            self.data = updated
+            return {"project_id": project_id, "views": self._views(project_id, model)}
 
     async def commit(
         self,

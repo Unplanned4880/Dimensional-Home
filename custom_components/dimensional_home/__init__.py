@@ -41,6 +41,7 @@ async def async_setup(hass, config):
         save_draft,
         delete_draft,
         validate_project,
+        save_view,
     ):
         websocket_api.async_register_command(hass, command)
     return True
@@ -266,3 +267,30 @@ def validate_project(hass, connection, msg):
         connection.send_error(msg["id"], "invalid_project", str(error))
     else:
         connection.send_result(msg["id"], {"valid": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/save_view",
+        vol.Required("project_id"): str,
+        vol.Required("view"): str,
+        vol.Required("camera"): vol.Any(None, dict),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def save_view(hass, connection, msg):
+    """Save or clear the camera a dashboard opens with for the house or a floor."""
+    if not (project := _project(hass, connection, msg)):
+        return
+    try:
+        result = await project.save_view(msg["project_id"], msg["view"], msg["camera"])
+    except InvalidProject as error:
+        connection.send_error(msg["id"], "invalid_view", str(error))
+    except OSError:
+        _LOGGER.exception("Dimensional Home start view could not be saved")
+        connection.send_error(
+            msg["id"], "storage_error", "The start view could not be saved."
+        )
+    else:
+        connection.send_result(msg["id"], result)

@@ -214,6 +214,8 @@ export class HomeScene {
     } = {},
   ) {
     this.container = container;
+    // Start views saved from the dashboard, keyed by 'house' or a floor id.
+    this.savedViews = {};
     this.onTransition = onTransition;
     this.onSelect = onSelect;
     this.onMove = onMove;
@@ -379,7 +381,9 @@ export class HomeScene {
     this.camera.updateProjectionMatrix();
     this.liveEffects?.updateParticleCount();
     if (changed && this.model) {
-      if (this.transition) {
+      if (this.transition || this.atStartView()) {
+        // Still showing the start view: frame it again for the new size, so a
+        // saved start view survives the layout settling or a rotated tablet.
         this.cancelTransition();
         this.resetCamera();
       } else
@@ -2585,10 +2589,9 @@ export class HomeScene {
     if (t === 1) this.areaMotion = null;
     return true;
   }
-  resetCamera(top = false, keepDirection = null) {
-    this.areaMotion = null;
-    this.clearAreaOutline();
-    this.cancelTransition();
+  // The automatic framing of the current view seen from one direction: the
+  // orbit target and the distance at which everything visible fits.
+  cameraFit(direction) {
     const viewport = this.container.getBoundingClientRect();
     if (viewport.width > 0 && viewport.height > 0) {
       this.camera.aspect = viewport.width / viewport.height;
@@ -2601,38 +2604,24 @@ export class HomeScene {
         bounds.union(visibleBounds(group, corners, this.camera.layers));
     } else {
       const group = this.floorGroups.get(this.floorId);
-      if (!group) return;
+      if (!group) return null;
       bounds.copy(visibleBounds(group, corners, this.camera.layers));
     }
     const center = bounds.getCenter(new THREE.Vector3()),
       size = bounds.getSize(new THREE.Vector3());
-    if (!this.sunCenter.equals(center)) {
-      this.sunCenter.copy(center);
-      this.sunlight.shadow.needsUpdate = true;
-      this.updateDaylight();
-    }
-    this.controls.target.set(
+    const target = new THREE.Vector3(
       center.x,
       this.floorId === 'house' ? center.y : Math.max(0, center.y * 0.35),
       center.z,
     );
     const span = Math.max(size.x, size.z, size.y);
-    const direction =
-      keepDirection ||
-      new THREE.Vector3(
-        top ? 0.001 : 0.74,
-        top ? 1 : this.floorId === 'house' ? 0.72 : 1.2,
-        top ? 0.001 : 1,
-      ).normalize();
-    const damping = this.controls.enableDamping;
-    this.controls.enableDamping = false;
     const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize(),
       up = new THREE.Vector3().crossVectors(direction, right);
     const vertical = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)),
       horizontal = vertical * this.camera.aspect;
     let distance = Math.max(span * 0.65, this.controls.minDistance);
     for (const corner of corners) {
-      corner.sub(this.controls.target);
+      corner.sub(target);
       distance = Math.max(
         distance,
         corner.dot(direction) +
@@ -2643,10 +2632,101 @@ export class HomeScene {
           ),
       );
     }
+    return { center, target, distance };
+  }
+  // The saved start view of the current house or floor view, if any. The
+  // editor always frames its floor automatically.
+  savedView() {
+    const view = !this.editor && this.savedViews?.[this.floorId],
+      finite = (list) => Array.isArray(list) && list.length === 3 && list.every(Number.isFinite);
+    if (!view || !finite(view.target) || !finite(view.direction) || !(view.zoom > 0)) return null;
+    const direction = new THREE.Vector3().fromArray(view.direction);
+    if (!(direction.y > 0)) return null;
+    return {
+      target: new THREE.Vector3().fromArray(view.target),
+      direction: direction.normalize(),
+      zoom: view.zoom,
+    };
+  }
+  // The current camera as a start view: the orbit target, the direction from
+  // it to the camera and the distance relative to the automatic fit from that
+  // direction, so another screen size gets the same framing.
+  cameraView() {
+    this.cancelTransition();
+    const motion = this.areaMotion;
+    if (motion) {
+      this.areaMotion = null;
+      this.camera.position.copy(motion.position);
+      this.controls.target.copy(motion.center);
+      this.controls.update();
+    }
+    const offset = this.camera.position.clone().sub(this.controls.target),
+      distance = offset.length();
+    if (!(distance > 0)) return null;
+    const direction = offset.divideScalar(distance),
+      fit = this.cameraFit(direction);
+    if (!fit) return null;
+    const round = (value) => Math.round(value * 10000) / 10000;
+    return {
+      target: this.controls.target.toArray().map(round),
+      direction: direction.toArray().map(round),
+      zoom: round(clamp(distance / fit.distance, 0.01, 20)),
+    };
+  }
+  pose() {
+    return {
+      floorId: this.floorId,
+      position: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+    };
+  }
+  // True while the camera still shows what the last plain reset framed (or
+  // the view just saved as the start view).
+  atStartView() {
+    const pose = this.startPose;
+    return (
+      !!pose &&
+      pose.floorId === this.floorId &&
+      !this.areaMotion &&
+      this.camera.position.distanceTo(pose.position) < 0.001 &&
+      this.controls.target.distanceTo(pose.target) < 0.001
+    );
+  }
+  resetCamera(top = false, keepDirection = null) {
+    this.areaMotion = null;
+    this.clearAreaOutline();
+    this.cancelTransition();
+    this.startPose = null;
+    // Only the default framing uses a saved start view; the top view and a
+    // kept direction (resizing after orbiting) stay automatic.
+    const saved = top || keepDirection ? null : this.savedView();
+    const direction =
+      keepDirection ||
+      saved?.direction ||
+      new THREE.Vector3(
+        top ? 0.001 : 0.74,
+        top ? 1 : this.floorId === 'house' ? 0.72 : 1.2,
+        top ? 0.001 : 1,
+      ).normalize();
+    const fit = this.cameraFit(direction);
+    if (!fit) return;
+    const { center } = fit;
+    if (!this.sunCenter.equals(center)) {
+      this.sunCenter.copy(center);
+      this.sunlight.shadow.needsUpdate = true;
+      this.updateDaylight();
+    }
+    this.controls.target.copy(saved ? saved.target : fit.target);
+    const distance = saved
+      ? clamp(fit.distance * saved.zoom, this.controls.minDistance, this.controls.maxDistance)
+      : fit.distance;
+    const damping = this.controls.enableDamping;
+    this.controls.enableDamping = false;
     this.camera.position.copy(this.controls.target).addScaledVector(direction, distance);
     this.controls.update();
     this.camera.updateMatrixWorld();
     this.controls.enableDamping = damping;
+    if (!top && !keepDirection) this.startPose = this.pose();
     this.needsRender = true;
   }
   updateStates(states) {

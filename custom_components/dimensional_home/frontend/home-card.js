@@ -95,6 +95,8 @@ const paths = {
   stop: 'M7 7h10v10H7z',
   edit: 'm4 16 11-11 4 4-11 11-5 1z M13 7l4 4',
   info: 'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  pin: 'M6 3h12v18l-6-4-6 4z',
+  unpin: 'M6 3h12v18l-6-4-6 4z M3 3l18 18',
 };
 const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.home}"/></svg>`;
@@ -119,6 +121,27 @@ const style = `
 }
 .side-bottom {
   align-items: center;
+}
+.side-bottom > .tool[hidden] {
+  display: none;
+}
+.view-status {
+  position: absolute;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  max-width: calc(100% - 40px);
+  padding: 10px 16px;
+  background: var(--card-background-color, #1a2b35);
+  color: var(--dh-text);
+  border: 1px solid var(--dh-line);
+  border-radius: 13px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.view-status[hidden] {
+  display: none;
 }
 @media (max-width: 650px) {
   .version {
@@ -2010,6 +2033,7 @@ export class DimensionalHomeView extends HTMLElement {
     const old = this.config,
       replaceModel = this.viewer && old?.model !== config.model;
     this.config = { default_view: 'house', ...config };
+    this.savedViews = config.views || {};
     const modeChanged = !old || old.floor_view !== config.floor_view;
     if (modeChanged) this.floorView = config.floor_view === 'outside' ? 'outside' : 'inside';
     this.showLabels = config.show_labels !== false;
@@ -2029,6 +2053,7 @@ export class DimensionalHomeView extends HTMLElement {
     if (replaceModel) this._cleanup();
     else if (this.viewer) {
       this.viewer.floorView = this.floorView;
+      this.viewer.savedViews = this.savedViews;
       if (
         old?.default_floor !== this.config.default_floor ||
         old?.default_view !== this.config.default_view
@@ -2056,6 +2081,7 @@ export class DimensionalHomeView extends HTMLElement {
     this._hass = hass;
     noteHomeAssistantLanguage(hass);
     if (this.viewer && this.lang !== this.locale) this._applyLanguage();
+    if (this.viewer && this._canSaveView() !== this._viewToolsShown) this._renderViewTools();
     // A parked card (see disconnectedCallback) catches up when it reconnects.
     if (!this.viewer || !this.isConnected) return;
     const states = hass?.states || {},
@@ -2192,6 +2218,7 @@ export class DimensionalHomeView extends HTMLElement {
     this.viewer?.dispose();
     this.viewer = null;
     clearInterval(this._clockTimer);
+    clearTimeout(this._viewStatusTimer);
   }
   async _start() {
     if (this.viewer || this._starting) return;
@@ -2209,7 +2236,15 @@ export class DimensionalHomeView extends HTMLElement {
     const badge = document.createElement('small');
     badge.className = 'version';
     badge.textContent = 'v' + VERSION;
-    this.$('.side-bottom').replaceChildren(reset, badge);
+    // Administrators save the camera a dashboard opens with (one per house and floor view).
+    const viewTools = document.createElement('template');
+    viewTools.innerHTML = `<button class="tool" data-action="save-view" aria-label="Save as start view" title="Save as start view" hidden>${icon('pin')}<span>Save as start view</span></button><button class="tool" data-action="clear-view" aria-label="Use automatic view" title="Use automatic view" hidden>${icon('unpin')}<span>Use automatic view</span></button>`;
+    this.$('.side-bottom').replaceChildren(reset, ...viewTools.content.children, badge);
+    const viewStatus = document.createElement('div');
+    viewStatus.className = 'view-status';
+    viewStatus.setAttribute('role', 'status');
+    viewStatus.hidden = true;
+    this.$('.shell').append(viewStatus);
     this.lang = this.locale;
     localizeUI(this.shadowRoot, this.locale);
     this._updateClock();
@@ -2234,6 +2269,7 @@ export class DimensionalHomeView extends HTMLElement {
       });
       localizeUI(this.$('.canvas'), this.locale);
       this.viewer.floorView = this.floorView;
+      this.viewer.savedViews = this.savedViews;
       this.viewer.setModel(this.model);
       this.viewer.setEffects(this._effects());
       this.viewer.updateStates(this._hass?.states || {});
@@ -2336,7 +2372,80 @@ export class DimensionalHomeView extends HTMLElement {
         String(button.dataset.floorMode === (this.floorView || 'inside')),
       );
   }
+  // Saving start views needs an administrator and a saved house (not the
+  // example card or the editor preview).
+  _canSaveView() {
+    return (
+      !!this.config?.project_id &&
+      !this.config.read_only &&
+      typeof this._hass?.callWS === 'function' &&
+      this._hass.user?.is_admin === true
+    );
+  }
+  _renderViewTools() {
+    const save = this.$?.('[data-action="save-view"]'),
+      clear = this.$?.('[data-action="clear-view"]');
+    if (!save || !clear) return;
+    const allowed = (this._viewToolsShown = this._canSaveView());
+    save.hidden = !allowed;
+    clear.hidden = !allowed || !this.savedViews?.[this.floorId];
+    save.disabled = clear.disabled = !!this._savingView;
+  }
+  // Start views changed on the server, e.g. loaded with a new revision. The
+  // camera stays where it is; the next reset or floor switch uses them.
+  setSavedViews(views) {
+    this.savedViews = views || {};
+    if (this.config) this.config = { ...this.config, views: this.savedViews };
+    if (this.viewer) this.viewer.savedViews = this.savedViews;
+    this._renderViewTools();
+  }
+  async _saveStartView(clear = false) {
+    if (!this.viewer || this._savingView || !this._canSaveView()) return;
+    const view = this.floorId,
+      camera = clear ? null : this.viewer.cameraView(),
+      pose = camera && this.viewer.pose();
+    if (!clear && !camera) return;
+    const status = this.$('.view-status');
+    clearTimeout(this._viewStatusTimer);
+    status.hidden = true;
+    this._savingView = true;
+    this._renderViewTools();
+    try {
+      const result = await this._hass.callWS({
+        type: 'dimensional_home/save_view',
+        project_id: this.config.project_id,
+        view,
+        camera,
+      });
+      if (this._viewError) this._clearError();
+      this._viewError = false;
+      this.setSavedViews(result?.views || {});
+      // The camera now shows the start view, so a resize frames it again.
+      if (pose && this.viewer && pose.floorId === this.floorId) this.viewer.startPose = pose;
+      this.dispatchEvent(
+        new CustomEvent('dimensional-home-views', { detail: { views: this.savedViews } }),
+      );
+      // Show the automatic view right away, so the change is visible.
+      if (clear && view === this.floorId) this._resetFocus();
+      status.textContent = clear
+        ? 'Automatic start view restored.'
+        : 'Start view saved. Everyone who opens this house starts here.';
+      localizeUI(status, this.locale);
+      status.hidden = false;
+      this._viewStatusTimer = setTimeout(() => (status.hidden = true), 5000);
+    } catch (error) {
+      this._viewError = true;
+      this._error(
+        this._text('The start view could not be saved.') +
+          (error?.message ? ' ' + error.message : ''),
+      );
+    } finally {
+      this._savingView = false;
+      this._renderViewTools();
+    }
+  }
   _renderFloors() {
+    this._renderViewTools();
     this._renderFloorMode();
     this.$('.floor-buttons').innerHTML = [{ id: 'house', name: 'House' }, ...this.model.floors]
       .map(
@@ -3917,6 +4026,12 @@ export class DimensionalHomeView extends HTMLElement {
         break;
       case 'top':
         this.viewer?.resetCamera(true);
+        break;
+      case 'save-view':
+        this._saveStartView();
+        break;
+      case 'clear-view':
+        this._saveStartView(true);
         break;
       case 'labels':
         this.showLabels = !this.showLabels;

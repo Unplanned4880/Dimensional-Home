@@ -232,6 +232,11 @@ Drag to orbit · Scroll to zoom|Ziehen zum Drehen · Scrollen zum Zoomen
 Loading house model…|Hausmodell wird geladen…
 Reset view|Ansicht zurücksetzen
 Top view|Draufsicht
+Save as start view|Als Startansicht speichern
+Use automatic view|Automatische Ansicht verwenden
+Start view saved. Everyone who opens this house starts here.|Startansicht gespeichert. Alle, die dieses Haus öffnen, starten hier.
+Automatic start view restored.|Automatische Startansicht wiederhergestellt.
+The start view could not be saved.|Die Startansicht konnte nicht gespeichert werden.
 Toggle room labels|Raumnamen ein- oder ausblenden
 Room names|Raumnamen
 Area navigation|Bereichsnavigation
