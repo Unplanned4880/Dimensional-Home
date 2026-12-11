@@ -298,6 +298,8 @@ async function workflow() {
     // In German the tool search finds furniture by its German name, and Show all
     // opens the catalog with the same search.
     await picker.locator('summary').click();
+    // Opening the menu clears the search once; type after that.
+    await page.waitForFunction(() => window.testEditor.shadowRoot.activeElement?.matches('.tool-search'));
     await picker.locator('.tool-search').fill('Stuhl');
     await picker.locator('[data-results=models] [data-action=catalog-kenney-chair]').waitFor();
     assert.equal(await picker.locator('[data-results=models] h2').textContent(), 'Möbel');
@@ -425,6 +427,8 @@ async function workflow() {
     // The tool search finds furniture too, and the keyboard reaches the results.
     // Choosing one places the model just like the catalog does.
     await picker.locator('summary').click();
+    // Opening the menu clears the search once; type after that.
+    await page.waitForFunction(() => window.testEditor.shadowRoot.activeElement?.matches('.tool-search'));
     await toolSearch.fill('chair');
     const chairResult = picker.locator('[data-results=models] [data-action=catalog-kenney-chair]');
     await chairResult.waitFor();
