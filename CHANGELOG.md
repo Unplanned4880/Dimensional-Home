@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- **Objects at any height.** Furniture and devices have a **Height above floor** in Properties. **Put on the furniture below** puts a lamp on a table or a vase on a shelf in one click.
+- **Your own start view.** Administrators turn the 3D view to the angle they like and press **Save as start view** on the dashboard card. It applies to the whole-house view and to each floor, on every dashboard and screen size. **Use automatic view** goes back to the automatic framing.
+- **Easier outdoor editing.**
+  - With **Outdoor editing** on, the outdoor tools are in the tool bar.
+  - Choose the **Surface** before you draw: lawn, timber decking, garden soil, stone, concrete, and the new **gravel** and **asphalt**. The new area is named after it.
+  - **Slopes**: give an outdoor surface a **Rise** and the direction it **rises toward**, for a driveway or the street in front of the house. The plan shows an arrow uphill, and furniture, devices, plants and snow on the surface follow the slope.
+- **More corners, curves.**
+  - Middle-click a side of a room or area to add a corner there, or middle-click a corner to remove it. **Alt+click** does the same on a trackpad.
+  - On an area, **Add corner** and **Round corners** in Properties do the same. **Round corners** turns the corners into curves, so you can draw round lawns and curved paths.
+  - A room only takes or loses a corner on a straight side, so its walls, doors and windows stay as they are.
+
 ## 1.1.0
 
 - **Delete floors.** **Delete floor** asks before removing a floor with everything on it, and you can undo it until you leave the editor. A house always keeps at least one floor.
