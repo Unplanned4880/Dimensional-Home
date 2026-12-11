@@ -5,7 +5,7 @@ Dimensional Home reads geometry and entity bindings from a project. The renderer
 ## Data flow
 
 1. The editor creates or imports a schema-1 project. `editor-model.js` owns editing commands and undo history. `import-review.js` reviews imports and offers duplicate removal.
-2. `project.py` validates projects and stores drafts, published projects, and rollback revisions through Home Assistant. Drafts belong to their administrator; published projects are readable by signed-in users.
+2. `project.py` validates projects and stores drafts, published projects, and rollback revisions through Home Assistant. Drafts belong to their administrator; published projects are readable by signed-in users. Start views (the camera a dashboard opens with, per house and floor view) are saved by administrators from the dashboard card and stored per project beside the revisions, so saving one never creates a revision.
 3. `display-card.js` loads the selected published project. `home-card.js` presents navigation, entity states, and configured gestures.
 4. `home-scene.js` builds geometry and animated doors, covers, and lights. `geometry-data.js` supplies bounds, exterior-wall detection, and terrain levels for any layout.
 5. `live-effects.js`, `house-feedback.js`, and `seasonal-details.js` add optional weather, heating, alarm, and seasonal effects. They never call device services.

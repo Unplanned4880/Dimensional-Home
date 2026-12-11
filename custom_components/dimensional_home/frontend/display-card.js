@@ -44,6 +44,7 @@ export class DimensionalHomeCard extends HTMLElement {
     super();
     this.attachShadow({ mode: 'open' });
     this.config = {};
+    this.views = {};
   }
   setConfig(config) {
     const changed = this.config.project_id !== config.project_id;
@@ -114,6 +115,7 @@ export class DimensionalHomeCard extends HTMLElement {
     this.started = true;
     this.revision = -1;
     this.loadedProject = null;
+    this.views = {};
     this.connection = this._hass?.connection;
     const generation = this.generation;
     preloadCore();
@@ -150,14 +152,18 @@ export class DimensionalHomeCard extends HTMLElement {
     try {
       const requested = this.config.project_id;
       if (!requested) return;
-      const { model, revision, project_id, project_revision, version } = await this._hass.callWS({
-        ...GET,
-        project_id: requested,
-      });
+      const { model, revision, project_id, project_revision, version, views } =
+        await this._hass.callWS({
+          ...GET,
+          project_id: requested,
+        });
       if (generation !== this.generation) return;
       // Checked before the revision guard: an update and restart keep the revision.
       this.serverVersion = version;
       this.showUpdateNotice();
+      // Saved start views change without a new revision.
+      this.views = views || {};
+      this.core?.setSavedViews?.(this.views);
       if (revision <= this.revision) return;
       this.revision = revision;
       const key = JSON.stringify([project_id, project_revision ?? revision]);
@@ -178,7 +184,13 @@ export class DimensionalHomeCard extends HTMLElement {
     if (generation !== this.generation || revision !== this.revision) return;
     this.model = model;
     this.loadedProject = key;
-    if (!this.core) this.core = document.createElement('dimensional-home-card-core');
+    if (!this.core) {
+      this.core = document.createElement('dimensional-home-card-core');
+      // Keep the start views an administrator just saved for the next configure().
+      this.core.addEventListener('dimensional-home-views', (event) => {
+        this.views = event.detail.views;
+      });
+    }
     this.configure();
     this.core.hass = this.config.project_id ? this._hass : { states: {} };
     if (!this.core.isConnected) this.shadowRoot.replaceChildren(this.core);
@@ -223,6 +235,7 @@ export class DimensionalHomeCard extends HTMLElement {
         this.model.default_floor ||
         this.model.floors[0].id,
       default_view: this.config.default_view || this.model.default_view || 'house',
+      views: this.config.project_id ? this.views : {},
     });
   }
   message(message) {

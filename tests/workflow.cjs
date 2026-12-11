@@ -767,6 +767,11 @@ async function workflow() {
     });
     await preview.getByRole('button', { name: /^Studio lamp/ }).click();
     assert.equal(await preview.locator('[data-service]').count(), 0);
+    assert.equal(
+      await preview.locator('[data-action="save-view"]').isVisible(),
+      false,
+      'The read-only editor preview has no Save as start view.',
+    );
     assert.equal(await page.evaluate(() => window.calls.length), 0);
     assert.equal(await page.evaluate(() => window.published.revision), 0);
     await action('close-preview');
@@ -784,6 +789,13 @@ async function workflow() {
     assert.equal(
       await page.locator('dimensional-home-card').evaluate((el) => el.core.config.read_only),
       true,
+    );
+    assert.equal(
+      await page
+        .locator('dimensional-home-card dimensional-home-card-core [data-action="save-view"]')
+        .isVisible(),
+      false,
+      'The example card has no Save as start view.',
     );
     await action('apply');
     await page.evaluate(() => {
@@ -1837,6 +1849,257 @@ async function workflow() {
       return snapshot.model.north_angle;
     }), 90);
     console.log('PASS: compass placement, undo and redo, live sun alignment, time preview and published bearing.');
+
+    // Start views: an administrator saves the camera a dashboard opens with.
+    const startViewCard = (id, admin, config = {}) =>
+      page.evaluate(
+        async ({ id, admin, config, route, version }) => {
+          const { loadDemo } = await import(`${route}display-card.js`);
+          const model = await loadDemo();
+          const server = (window.startViewServer ??= { views: {}, messages: [], fail: false });
+          const card = document.createElement('dimensional-home-card');
+          card.id = id;
+          card.setConfig({
+            project_id: 'start-view',
+            default_view: 'house',
+            height: 560,
+            effects: { transition: 'none', quality: 'low' },
+            ...config,
+          });
+          card.hass = {
+            ...window.hass,
+            user: { is_admin: admin },
+            connection: { subscribeMessage: async () => () => {} },
+            callWS: async (msg) => {
+              server.messages.push(structuredClone(msg));
+              if (msg.type === 'dimensional_home/get')
+                return structuredClone({
+                  model,
+                  revision: 1,
+                  project_id: 'start-view',
+                  project_revision: 1,
+                  version,
+                  views: server.views,
+                });
+              if (msg.type === 'dimensional_home/save_view') {
+                if (server.fail) throw Error('Storage failed');
+                if (msg.camera) server.views[msg.view] = structuredClone(msg.camera);
+                else delete server.views[msg.view];
+                return structuredClone({ project_id: msg.project_id, views: server.views });
+              }
+              throw Error(msg.type);
+            },
+          };
+          document.body.append(card);
+        },
+        { id, admin, config, route, version: VERSION },
+      );
+    const startViewReady = (id) =>
+      page.waitForFunction((id) => {
+        const c = document.getElementById(id)?.core;
+        return c?.viewer && c.$('.loading').hidden && !c.viewer.transition && !c.viewer.areaMotion;
+      }, id);
+    const cameraState = (id) =>
+      page.evaluate((id) => {
+        const c = document.getElementById(id).core,
+          v = c.viewer;
+        const offset = v.camera.position.clone().sub(v.controls.target),
+          distance = offset.length(),
+          direction = offset.clone().normalize();
+        const fit = v.cameraFit(direction.clone()).distance;
+        return {
+          floorId: c.floorId,
+          target: v.controls.target.toArray(),
+          direction: direction.toArray(),
+          distance,
+          fit,
+          zoom: distance / fit,
+          viewport: v.viewSize,
+        };
+      }, id);
+    const unit = (v) => v.map((x) => x / Math.hypot(...v));
+    const near = (a, b, tolerance = 0.01) =>
+      Array.isArray(a)
+        ? a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < tolerance)
+        : Math.abs(a - b) < tolerance;
+    const assertView = (state, view, what) =>
+      assert.ok(
+        near(state.direction, view.direction) &&
+          near(state.target, view.target) &&
+          near(state.zoom, view.zoom, 0.01 * Math.max(1, view.zoom)),
+        what + ': camera ' + JSON.stringify(state) + ' does not follow ' + JSON.stringify(view),
+      );
+    const moveCamera = (id, angle, scale, shift) =>
+      page.evaluate(
+        ({ id, angle, scale, shift }) => {
+          const v = document.getElementById(id).core.viewer;
+          const offset = v.camera.position.clone().sub(v.controls.target);
+          offset.applyAxisAngle(v.camera.up.clone().set(0, 1, 0), angle).multiplyScalar(scale);
+          v.controls.target.x += shift[0];
+          v.controls.target.z += shift[1];
+          v.camera.position.copy(v.controls.target).add(offset);
+          v.controls.update();
+          const direction = offset.clone().normalize();
+          return {
+            target: v.controls.target.toArray(),
+            direction: direction.toArray(),
+            zoom: offset.length() / v.cameraFit(direction).distance,
+          };
+        },
+        { id, angle, scale, shift },
+      );
+    const svMessages = () =>
+      page.evaluate(() =>
+        window.startViewServer.messages.filter((m) => m.type === 'dimensional_home/save_view'),
+      );
+    const houseDefault = unit([0.74, 0.72, 1]),
+      floorDefault = unit([0.74, 1.2, 1]);
+
+    await startViewCard('sv-admin', true);
+    await startViewReady('sv-admin');
+    const adminCard = page.locator('#sv-admin dimensional-home-card-core');
+    const saveView = adminCard.locator('[data-action="save-view"]'),
+      clearView = adminCard.locator('[data-action="clear-view"]');
+    assert.equal(await saveView.isVisible(), true, 'An administrator sees Save as start view.');
+    assert.equal(await clearView.isVisible(), false, 'No saved view yet, so no automatic-view button.');
+    const automatic = await cameraState('sv-admin');
+    assert.ok(near(automatic.direction, houseDefault), 'Automatic house view: ' + JSON.stringify(automatic));
+    const moved = await moveCamera('sv-admin', 0.9, 0.8, [1.2, -0.8]);
+    await saveView.click();
+    await page.waitForFunction(
+      () => window.startViewServer.messages.some((m) => m.type === 'dimensional_home/save_view'),
+    );
+    const [saveMessage] = await svMessages();
+    assert.equal(saveMessage.project_id, 'start-view', JSON.stringify(saveMessage));
+    assert.equal(saveMessage.view, 'house', JSON.stringify(saveMessage));
+    assert.deepEqual(Object.keys(saveMessage.camera).sort(), ['direction', 'target', 'zoom']);
+    assert.ok(
+      near(saveMessage.camera.target, moved.target) &&
+        near(saveMessage.camera.direction, moved.direction) &&
+        near(saveMessage.camera.zoom, moved.zoom),
+      'Saved camera ' + JSON.stringify(saveMessage.camera) + ' differs from ' + JSON.stringify(moved),
+    );
+    await adminCard.locator('.view-status').filter({ hasText: 'Start view saved.' }).waitFor();
+    await clearView.waitFor();
+    const savedHouse = saveMessage.camera;
+    // A resize frames the saved view again for the new size.
+    await page.setViewportSize({ width: 1000, height: 820 });
+    await page.waitForFunction(
+      (width) => document.getElementById('sv-admin').core.viewer.viewSize.width !== width,
+      automatic.viewport.width,
+    );
+    assertView(await cameraState('sv-admin'), savedHouse, 'After a resize');
+    await page.setViewportSize({ width: 1480, height: 900 });
+    await page.waitForFunction(
+      (width) => document.getElementById('sv-admin').core.viewer.viewSize.width === width,
+      automatic.viewport.width,
+    );
+    assertView(await cameraState('sv-admin'), savedHouse, 'After resizing back');
+    // Reset view and a floor round trip return to the saved view.
+    await moveCamera('sv-admin', -0.5, 1.2, [0.5, 0.5]);
+    await adminCard.locator('[data-action="reset"]').click();
+    assertView(await cameraState('sv-admin'), savedHouse, 'After Reset view');
+    await adminCard.locator('.floor-button[data-floor="ground"]').click();
+    await startViewReady('sv-admin');
+    const groundAutomatic = await cameraState('sv-admin');
+    assert.ok(
+      groundAutomatic.floorId === 'ground' && near(groundAutomatic.direction, floorDefault),
+      'A floor without a saved view frames automatically: ' + JSON.stringify(groundAutomatic),
+    );
+    assert.equal(await clearView.isVisible(), false, 'The ground floor has no saved view.');
+    await adminCard.locator('.floor-button[data-floor="house"]').click();
+    await startViewReady('sv-admin');
+    assertView(await cameraState('sv-admin'), savedHouse, 'Back on the house');
+    // German labels, set through the dashboard card configuration.
+    await page.locator('#sv-admin').evaluate((card) => card.setConfig({ ...card.config, language: 'de' }));
+    assert.equal(await saveView.getAttribute('title'), 'Als Startansicht speichern');
+    assert.equal(await clearView.getAttribute('title'), 'Automatische Ansicht verwenden');
+    await page.locator('#sv-admin').evaluate((card) => card.setConfig({ ...card.config, language: 'en' }));
+    assert.equal(await clearView.isVisible(), true, 'The saved view survives a card reconfiguration.');
+    // Clearing returns to the automatic framing.
+    await clearView.click();
+    await page.waitForFunction(() => window.startViewServer.messages.filter((m) => m.type === 'dimensional_home/save_view').length === 2);
+    const clearMessage = (await svMessages())[1];
+    assert.deepEqual(
+      { view: clearMessage.view, camera: clearMessage.camera, project_id: clearMessage.project_id },
+      { view: 'house', camera: null, project_id: 'start-view' },
+    );
+    await adminCard.locator('.view-status').filter({ hasText: 'Automatic start view restored.' }).waitFor();
+    await clearView.waitFor({ state: 'hidden' });
+    await startViewReady('sv-admin');
+    const cleared = await cameraState('sv-admin');
+    assert.ok(near(cleared.direction, houseDefault), 'Automatic again after clearing: ' + JSON.stringify(cleared));
+    assert.deepEqual(await page.evaluate(() => window.startViewServer.views), {});
+    // A floor view, then a failing save keeps the saved views and explains.
+    await adminCard.locator('.floor-button[data-floor="ground"]').click();
+    await startViewReady('sv-admin');
+    await moveCamera('sv-admin', 0.6, 0.9, [0.4, 0.2]);
+    await saveView.click();
+    await clearView.waitFor();
+    const savedGround = (await svMessages())[2];
+    assert.equal(savedGround.view, 'ground', JSON.stringify(savedGround));
+    await page.evaluate(() => (window.startViewServer.fail = true));
+    await saveView.click();
+    await adminCard.locator('.banner').filter({ hasText: 'The start view could not be saved.' }).waitFor();
+    await page.evaluate(() => (window.startViewServer.fail = false));
+    assert.deepEqual(Object.keys(await page.evaluate(() => window.startViewServer.views)), ['ground']);
+    await page.locator('#sv-admin').evaluate((card) => card.remove());
+
+    // Everyone else opens with the saved views and cannot change them.
+    const craftedHouse = {
+      target: [automatic.target[0] + 1, automatic.target[1], automatic.target[2] - 0.5],
+      direction: unit([-0.6, 0.7, 0.5]),
+      zoom: 1.3,
+    };
+    await page.evaluate((view) => (window.startViewServer.views.house = view), craftedHouse);
+    await startViewCard('sv-viewer', false);
+    await startViewReady('sv-viewer');
+    const viewerCard = page.locator('#sv-viewer dimensional-home-card-core');
+    assertView(await cameraState('sv-viewer'), craftedHouse, 'Opening with a saved house view');
+    assert.equal(await viewerCard.locator('[data-action="save-view"]').isVisible(), false, 'Not for non-administrators.');
+    assert.equal(await viewerCard.locator('[data-action="clear-view"]').isVisible(), false, 'Not for non-administrators.');
+    await viewerCard.locator('.floor-button[data-floor="ground"]').click();
+    await startViewReady('sv-viewer');
+    assertView(await cameraState('sv-viewer'), savedGround.camera, 'Switching to the saved floor view');
+    await page.locator('#sv-viewer').evaluate((card) =>
+      card.setConfig({ ...card.config, default_view: 'floor', default_floor: 'upper' }),
+    );
+    await startViewReady('sv-viewer');
+    const upper = await cameraState('sv-viewer');
+    assert.ok(
+      upper.floorId === 'upper' && near(upper.direction, floorDefault),
+      'default_floor chooses the view, which has no saved camera: ' + JSON.stringify(upper),
+    );
+    await page.locator('#sv-viewer').evaluate((card) => {
+      card.hass = { ...card._hass, user: { is_admin: true } };
+    });
+    await viewerCard.locator('[data-action="save-view"]').waitFor();
+    await page.locator('#sv-viewer').evaluate((card) => card.remove());
+    // The editor's 3D view always frames its floor automatically.
+    const editorDirection = await page.evaluate((view) => {
+      const v = window.testEditor.viewer;
+      if (!v) return null;
+      const before = v.savedViews;
+      v.savedViews = { house: view, [v.floorId]: view };
+      v.resetCamera();
+      const direction = v.camera.position.clone().sub(v.controls.target).normalize().toArray();
+      v.savedViews = before;
+      v.resetCamera();
+      return direction;
+    }, craftedHouse);
+    assert.ok(
+      editorDirection && !near(editorDirection, craftedHouse.direction, 0.05),
+      'The editor ignores saved views: ' + JSON.stringify(editorDirection),
+    );
+    assert.equal(
+      await page
+        .locator('dimensional-home-card')
+        .first()
+        .evaluate((c) => c.core?.$?.('[data-action="save-view"]')?.hidden ?? 'no card'),
+      false,
+      'The main dashboard card (administrator, saved house) offers Save as start view.',
+    );
+    console.log('PASS: start views saved and cleared by administrators, payload, resize, reset, floor switches, default floor, German labels, failure banner, non-administrators and the editor.');
 
     // A dashboard left open across an update asks for a page reload.
     const updateNotice = await page.evaluate(async (route) => {

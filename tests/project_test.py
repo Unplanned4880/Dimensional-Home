@@ -271,6 +271,83 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             self.model, 0, project_id="first", expected_project_revision=1
         )
 
+    async def test_start_views_save_clear_and_survive_restart(self):
+        await self.project.commit(self.model, 0, project_id="first")
+        floor_id = self.model["floors"][0]["id"]
+        before = deepcopy(self.project.data["projects"])
+        events = []
+        self.project.listeners.add(events.append)
+        camera = {"target": [1, 0.5, -2], "direction": [0, 0.6, 0.8], "zoom": 0.8}
+        result = await self.project.save_view("first", "house", camera)
+        self.assertEqual(result["views"], {"house": camera})
+        await self.project.save_view("first", floor_id, {**camera, "zoom": 1.5})
+        # A start view is not a revision: the editor's next publish still matches.
+        self.assertEqual(self.project.revision, 1)
+        self.assertEqual(self.project.data["projects"], before)
+        self.assertEqual(events, [])
+        restarted = Project(self.store, self.store.data)
+        snapshot = restarted.snapshot("first")
+        self.assertEqual(snapshot["views"]["house"], camera)
+        self.assertEqual(snapshot["views"][floor_id]["zoom"], 1.5)
+        self.assertEqual(snapshot["project_revision"], 1)
+        self.assertEqual(restarted.snapshot("missing")["views"], {})
+        await restarted.commit(
+            self.model, 1, project_id="first", expected_project_revision=1
+        )
+        self.assertEqual(restarted.snapshot("first")["views"]["house"], camera)
+        cleared = await restarted.save_view("first", "house", None)
+        self.assertEqual(list(cleared["views"]), [floor_id])
+        await restarted.save_view("first", floor_id, None)
+        self.assertNotIn("first", self.store.data["views"])
+        self.assertEqual(Project(self.store, self.store.data).snapshot("first")["views"], {})
+
+    async def test_start_view_validation(self):
+        await self.project.commit(self.model, 0, project_id="first")
+        good = {"target": [0, 0, 0], "direction": [0.6, 0.8, 0], "zoom": 1}
+        for project_id, view, camera in (
+            ("missing", "house", good),
+            ("../first", "house", good),
+            ("first", "no-such-floor", good),
+            ("first", "bad id!", good),
+            ("first", 3, good),
+            ("first", "house", {**good, "zoom": 0}),
+            ("first", "house", {**good, "zoom": 50}),
+            ("first", "house", {**good, "zoom": float("nan")}),
+            ("first", "house", {**good, "zoom": True}),
+            ("first", "house", {**good, "target": [0, 0]}),
+            ("first", "house", {**good, "target": [0, float("inf"), 0]}),
+            ("first", "house", {**good, "target": [0, "1", 0]}),
+            ("first", "house", {**good, "target": [900, 0, 0]}),
+            ("first", "house", {**good, "direction": [0, 2, 0]}),
+            ("first", "house", {**good, "direction": [0.6, -0.8, 0]}),
+            ("first", "house", {**good, "direction": [0.1, 0.1, 0.1]}),
+            ("first", "house", {**good, "extra": 1}),
+            ("first", "house", {"target": [0, 0, 0], "zoom": 1}),
+            ("first", "house", [0, 0, 0]),
+        ):
+            with self.subTest(view=view, camera=camera), self.assertRaises(InvalidProject):
+                await self.project.save_view(project_id, view, camera)
+        self.assertEqual(self.project.snapshot("first")["views"], {})
+        self.store.fail = True
+        with self.assertRaises(OSError):
+            await self.project.save_view("first", "house", good)
+        self.assertEqual(self.project.snapshot("first")["views"], {})
+
+    def test_old_storage_without_views_loads(self):
+        stored = {
+            "revision": 3,
+            "default": "first",
+            "projects": {"first": {"model": self.model, "previous": None, "revision": 3}},
+            "drafts": {},
+        }
+        project = Project(self.store, deepcopy(stored))
+        snapshot = project.snapshot()
+        self.assertEqual(snapshot["model"], self.model)
+        self.assertEqual(snapshot["views"], {})
+        self.assertEqual(project.revision, 3)
+        legacy = Project(self.store, {"revision": 2, "model": self.model})
+        self.assertEqual(legacy.snapshot()["views"], {})
+
     def test_roof_validation(self):
         invalid = json.loads(json.dumps(self.model))
         invalid["floors"][-1]["roof"]["slope"] = 3
