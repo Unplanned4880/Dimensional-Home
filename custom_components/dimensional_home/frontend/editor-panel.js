@@ -181,6 +181,13 @@ Object.assign(TOOLS, OUTDOOR_TOOLS, {
   area: 'Indoor area',
   outdoor: 'Outdoor area',
 });
+// Handles on the plan: corners, sides, wall ends, name pins and any later kind.
+// A press on one of them drags it and is never half of a double-click rename.
+const HANDLE = '.handle, .name-pin, [data-vertex], [data-edge], [data-end], [data-label]';
+const onHandle = (target) => {
+  const element = target?.closest?.('[data-kind]');
+  return !!element && (element.matches(HANDLE) || Object.keys(element.dataset).some((key) => key !== 'kind' && key !== 'id'));
+};
 const KIND = {
   outdoor: 'outdoor',
   area: 'areas',
@@ -2460,7 +2467,14 @@ class DimensionalHomeEditor extends HTMLElement {
     const placing =
       !['select', 'pan'].includes(this.tool) &&
       (kind === 'plan' || !PLAN_TOOLS.includes(this.tool));
-    this.press = { x: event.clientX, y: event.clientY, hit, kind, pointer: event.pointerId };
+    this.press = {
+      x: event.clientX,
+      y: event.clientY,
+      hit,
+      kind,
+      pointer: event.pointerId,
+      handle: kind === 'plan' && onHandle(event.target),
+    };
     if (moving || placing) {
       if (kind === 'plan') node.focus({ preventScroll: true });
       const point = this.point(kind, event);
@@ -2753,12 +2767,13 @@ class DimensionalHomeEditor extends HTMLElement {
           const now = performance.now(),
             last = this.lastClick,
             selected = this.selection?.kind === hit.kind && this.selection?.id === hit.id;
-          // A press on a name pin is a name drag, never half of a double click.
-          this.lastClick = hit.label ? null : { kind: hit.kind, id: hit.id, at: now };
+          // A press on a handle (corner, side, name pin) drags it, so it is
+          // never half of a double click.
+          this.lastClick = press.handle ? null : { kind: hit.kind, id: hit.id, at: now };
           if (!selected) this.pickItem(hit.kind, item);
           if (
             ['rooms', 'areas'].includes(hit.kind) &&
-            !hit.label &&
+            !press.handle &&
             last?.kind === hit.kind &&
             last.id === hit.id &&
             now - last.at < 500

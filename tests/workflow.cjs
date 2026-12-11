@@ -1322,6 +1322,15 @@ async function workflow() {
       delete window.testEditor.pickItem;
       delete window.testEditor.focusName;
     });
+    // Two quick clicks on a handle of the selected room never start renaming.
+    await editor.locator('svg.plan').focus();
+    const handledRoom = (await floor()).rooms[0];
+    for (const handle of ['.room-handle[data-vertex="0"]', '.edge-handle[data-edge="1"]', '.plan .name-pin']) {
+      const box = await editor.locator(handle).first().boundingBox();
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+      assert.notEqual(await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field), 'name', handle);
+      assert.deepEqual((await floor()).rooms[0], handledRoom, handle);
+    }
     // Room properties are grouped, and Delete is set apart at the end.
     assert.deepEqual(await editor.locator('.inspector .inspector-group h3').allTextContents(), [
       'Name & Home Assistant',
