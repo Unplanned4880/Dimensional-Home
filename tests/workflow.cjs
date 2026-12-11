@@ -729,6 +729,52 @@ async function workflow() {
     assert.equal((await road()).polygon.length, 11);
     for (let i = 0; i < 9; i++) await action('undo');
     assert.deepEqual(await model(), beforeSurfaces, 'undo restores the plan before the road');
+    {
+      // Hills: add one to a lawn, shape and move it; then bend a side of the lawn.
+      await action('tool-outdoor');
+      await editor.locator('.outdoor-material').selectOption('grass');
+      await planClick(7.5, 5.5);
+      await planClick(10, 7.5);
+      const lawn = () => floor().then((f) => f.areas.at(-1));
+      assert.equal((await lawn()).material, 'grass');
+      await action('add-hill');
+      assert.equal((await lawn()).hills.length, 1);
+      for (const [key, value] of [['hill-0-height', '0.8'], ['hill-0-size', '1.8']]) {
+        const input = editor.locator('.inspector [data-field="' + key + '"]');
+        await input.fill(value);
+        await input.press('Tab');
+      }
+      let hill = (await lawn()).hills[0];
+      assert.deepEqual([hill.height, hill.size], [0.8, 1.8]);
+      assert.ok(await editor.locator('svg.plan .hill-ring').count(), 'the plan shows the hill');
+      const lawnRise = await page.evaluate((id) => {
+        const mesh = window.testEditor.viewer?.scene.getObjectByName('site_' + id);
+        if (!mesh) return null;
+        mesh.updateMatrixWorld(true);
+        mesh.geometry.computeBoundingBox();
+        const box = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+        return box.max.y - box.min.y;
+      }, (await lawn()).id);
+      assert.ok(lawnRise > 0.9 && lawnRise < 1.05, 'the 3D lawn has the 0.8 m hill: ' + lawnRise);
+      await editor.locator('svg.plan .hill-handle').waitFor();
+      await dragPlan(hill.position, [hill.position[0] + 0.5, hill.position[1]]);
+      const moved = (await lawn()).hills[0].position;
+      assert.ok(Math.abs(moved[0] - hill.position[0] - 0.5) < 0.13, 'the hill moved: ' + moved);
+      assert.equal(moved[1], hill.position[1]);
+      // Drag the diamond beside the top side upward: the side becomes an arc.
+      const diamond = await editor.locator('svg.plan .bend-handle[data-bend="0"]').boundingBox();
+      const grip = [diamond.x + diamond.width / 2, diamond.y + diamond.height / 2];
+      await page.mouse.move(...grip);
+      await page.mouse.down();
+      await page.mouse.move(grip[0], grip[1] - 40, { steps: 6 });
+      await page.mouse.up();
+      const curved = (await lawn()).polygon;
+      assert.ok(curved.length > 6, 'the side is now an arc: ' + JSON.stringify(curved));
+      assert.ok(curved.some(([, z]) => z < 5.3), 'the arc bulges outward');
+      assert.equal((await lawn()).shape, undefined);
+      for (let i = 0; i < 6; i++) await action('undo');
+      assert.deepEqual(await model(), beforeSurfaces, 'undo removes the lawn, its hill and the bend');
+    }
     await action('tool-outdoor');
     await editor.locator('.outdoor-material').selectOption('deck');
     await action('tool-select');
