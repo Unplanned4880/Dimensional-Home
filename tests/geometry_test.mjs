@@ -156,3 +156,34 @@ import {
   assert.throws(() => insertCorner(square, 0, [0.01, 0]), /5 cm/);
 }
 console.log('PASS: sloped outdoor surfaces, surface choice and corner editing.');
+
+// The Path tool widens a centre line into an outdoor area.
+{
+  const { pathOutline, PATH_PRESETS, validateAreaPolygon } = await import(
+    '../custom_components/dimensional_home/frontend/area-data.js'
+  );
+  assert.deepEqual(pathOutline([[0, 0], [4, 0]], 1), [[0, 0.5], [4, 0.5], [4, -0.5], [0, -0.5]]);
+  // An L: both sides meet in a mitred corner, so 6 corners.
+  assert.deepEqual(pathOutline([[0, 0], [4, 0], [4, 4]], 1), [
+    [0, 0.5], [3.5, 0.5], [3.5, 4], [4.5, 4], [4.5, -0.5], [0, -0.5],
+  ]);
+  // A sharp turn: a mitre would reach 2.8 m out, so the outer corner is cut flat.
+  const sharp = pathOutline([[0, 0], [10, 0], [2, 3]], 1);
+  assert.equal(sharp.length, 7);
+  assert.ok(Math.max(...sharp.map(([x]) => x)) < 10.2, 'no long spike: ' + JSON.stringify(sharp));
+  assert.deepEqual(sharp[1], [7.243, 0.5], 'the inner side keeps its mitre');
+  validateAreaPolygon(sharp);
+  // Repeated clicks on one point count once.
+  assert.deepEqual(pathOutline([[0, 0], [0, 0], [4, 0]], 1), pathOutline([[0, 0], [4, 0]], 1));
+  // A path that crosses itself, turns straight back or turns too tightly: no outline.
+  assert.equal(pathOutline([[0, 0], [6, 0], [6, 4], [3, 4], [3, -3]], 1), null);
+  assert.equal(pathOutline([[0, 0], [4, 0], [1, 0]], 1), null);
+  assert.equal(pathOutline([[0, 0], [4, 0], [3.5, 0.3]], 1), null);
+  assert.throws(() => pathOutline([[1, 1]], 1), /at least two points/);
+  assert.throws(() => pathOutline([[0, 0], [4, 0]], 0), /width/);
+  assert.deepEqual(
+    Object.values(PATH_PRESETS).map(({ width, material }) => [width, material]),
+    [[1, 'stone'], [1, 'gravel'], [1.5, 'concrete'], [3, 'asphalt'], [6, 'asphalt']],
+  );
+}
+console.log('PASS: path outlines with mitred and bevelled turns.');
