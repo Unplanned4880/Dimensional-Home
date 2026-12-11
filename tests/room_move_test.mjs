@@ -249,3 +249,145 @@ console.log('PASS: room movement, linked contents and openings, shared walls, do
   assert.ok(Math.hypot(door[0] - 1.5, door[1] - 4.375) < 0.01, 'door keeps its place: ' + door);
 }
 console.log('PASS: room corners added on a side');
+
+// Objects resting on furniture: they go along when the piece moves or turns,
+// stay on its top when it changes height, drop when it goes away, and a moved
+// object lands on whatever is under its new spot.
+{
+  const em = await import('../custom_components/dimensional_home/frontend/editor-model.js');
+  const kitchen = new em.EditorSession(em.blankModel());
+  kitchen.change(({ floors: [level] }) => {
+    em.addRoom(level, [0, 0], [6, 4]);
+    level.furniture.push(
+      { id: 'table', kind: 'table', position: [2, 2], size: [1.6, 0.8], rotation: 0 },
+      { id: 'box', kind: 'cabinet', position: [1.6, 1.9], size: [0.3, 0.3], height: 0.2, rotation: 0, elevation: 0.765 },
+      { id: 'cabinet', kind: 'cabinet', position: [5, 3], size: [0.6, 0.6], rotation: 0 },
+      { id: 'shelf', kind: 'cabinet', position: [5, 1], size: [0.8, 0.3], height: 0.3, rotation: 0, elevation: 1.5 },
+    );
+    const [, lamp] = em.placeItem(level, [2.5, 2.1], 'device', 'light.kitchen_lamp');
+    em.setElevation(lamp, 0.765);
+    const [, radio] = em.placeItem(level, [1.6, 1.9], 'device', 'switch.kitchen_radio');
+    em.setElevation(radio, 0.965);
+  });
+  const level = () => kitchen.model.floors[0],
+    get = (id) => [...level().furniture, ...level().markers].find((item) => item.id === id),
+    lamp = () => level().markers[0],
+    radio = () => level().markers[1],
+    edit = (change) => {
+      const depth = kitchen.undoStack.length;
+      kitchen.change(({ floors: [floor] }) => change(floor, (id) =>
+        [...floor.furniture, ...floor.markers].find((item) => item.id === id) ||
+        floor.markers.find((item) => item.entity === id)));
+      assert.equal(kitchen.undoStack.length, depth + 1, 'one undo step');
+    },
+    // A point in the piece's own axes, the same way footprintContains turns it.
+    local = (piece, [px, pz]) => {
+      const angle = ((piece.rotation || 0) * Math.PI) / 180,
+        dx = px - piece.position[0],
+        dz = pz - piece.position[1];
+      return [dx * Math.cos(angle) - dz * Math.sin(angle), dx * Math.sin(angle) + dz * Math.cos(angle)]
+        .map((n) => Math.round(n * 1000) / 1000 || 0);
+    };
+  assert.ok(em.restsOn(lamp(), get('table')));
+  assert.ok(em.restsOn(get('box'), get('table')));
+  assert.ok(em.restsOn(radio(), get('box')), 'the radio stands on the box on the table');
+  assert.ok(!em.restsOn(get('shelf'), get('table')));
+  assert.deepEqual(em.restingOn(level(), get('table')).map(({ id, entity }) => entity || id), ['box', 'light.kitchen_lamp']);
+
+  // Moving the table carries the lamp, the box and the radio on the box.
+  edit((floor, find) => em.moveResting(floor, 'furniture', find('table'), [3, 3]));
+  assert.deepEqual(lamp().position, [3.5, 3.1]);
+  assert.deepEqual(get('box').position, [2.6, 2.9]);
+  assert.deepEqual(radio().position, [2.6, 2.9]);
+  assert.deepEqual([lamp().elevation, get('box').elevation, radio().elevation], [0.765, 0.765, 0.965]);
+  kitchen.undo();
+  assert.deepEqual(lamp().position, [2.5, 2.1]);
+
+  // Turning the table turns its load around the table's centre.
+  const before = local(get('table'), lamp().position);
+  edit((floor, find) => {
+    const table = find('table'),
+      follow = em.keepResting(floor, table);
+    table.rotation = 90;
+    follow();
+  });
+  assert.deepEqual(lamp().position, [2.1, 1.5]);
+  assert.deepEqual(local(get('table'), lamp().position), before, 'the lamp keeps its spot on the table');
+  assert.deepEqual(local(get('table'), get('box').position), [-0.4, -0.1]);
+  assert.equal(get('box').rotation, 90);
+  assert.ok(em.footprintContains(get('table'), lamp().position));
+  kitchen.undo();
+
+  // A taller table lifts its load; a smaller one drops what is no longer on it.
+  edit((floor, find) => {
+    const table = find('table'),
+      follow = em.keepResting(floor, table);
+    table.height = 1;
+    follow();
+  });
+  assert.deepEqual([lamp().elevation, get('box').elevation, radio().elevation], [1, 1, 1.2]);
+  edit((floor, find) => {
+    const table = find('table'),
+      follow = em.keepResting(floor, table);
+    table.size = [0.6, 0.8];
+    follow();
+  });
+  assert.ok(!('elevation' in lamp()), 'the lamp is off the smaller table');
+  assert.ok(!('elevation' in get('box')));
+  assert.equal(radio().elevation, 0.2, 'the radio stays on the box');
+  kitchen.undo();
+  kitchen.undo();
+
+  // Moving a resting object: onto the cabinet, then onto the floor.
+  edit((floor, find) => em.moveResting(floor, 'markers', find('light.kitchen_lamp'), [5, 3]));
+  assert.equal(lamp().elevation, 1, 'the lamp lands on the cabinet');
+  edit((floor, find) => em.moveResting(floor, 'markers', find('light.kitchen_lamp'), [5.5, 0.5]));
+  assert.ok(!('elevation' in lamp()), 'the lamp is back on the floor');
+  // On the floor it is no longer resting, so moving it under the table keeps it there.
+  edit((floor, find) => em.moveResting(floor, 'markers', find('light.kitchen_lamp'), [2.5, 2.1]));
+  assert.ok(!('elevation' in lamp()));
+  kitchen.undo();
+  kitchen.undo();
+  kitchen.undo();
+  // A shelf raised by hand keeps its height when it moves, even over the table.
+  edit((floor, find) => em.moveResting(floor, 'furniture', find('shelf'), [2, 2]));
+  assert.equal(get('shelf').elevation, 1.5);
+  kitchen.undo();
+  // The box moves off the table and the radio stays on it.
+  edit((floor, find) => em.moveResting(floor, 'furniture', find('box'), [4, 3]));
+  assert.ok(!('elevation' in get('box')));
+  assert.deepEqual([radio().position, radio().elevation], [[4, 3], 0.2]);
+  kitchen.undo();
+
+  // Moving the room moves the table and the lamp once each.
+  edit((floor) => em.moveRoom(floor, floor.rooms[0], [1, 0]));
+  assert.deepEqual(get('table').position, [3, 2]);
+  assert.deepEqual(lamp().position, [3.5, 2.1]);
+  assert.deepEqual(radio().position, [2.6, 1.9]);
+  assert.equal(lamp().elevation, 0.765);
+  kitchen.undo();
+  // Even an object linked to another room goes along with the furniture it rests on.
+  edit((floor) => {
+    const office = em.addRoom(floor, [10, 0], [14, 4]);
+    floor.markers[1].room = office.id;
+  });
+  edit((floor) => em.moveRoom(floor, floor.rooms[0], [1, 0]));
+  assert.deepEqual(radio().position, [2.6, 1.9], 'the radio rides on the box');
+  assert.deepEqual(get('box').position, [2.6, 1.9]);
+  kitchen.undo();
+  kitchen.undo();
+
+  // Deleting the box puts the radio on the table; deleting the table puts
+  // everything on the floor.
+  edit((floor, find) => em.removeFurniture(floor, find('box')));
+  assert.equal(radio().elevation, 0.765);
+  kitchen.undo();
+  edit((floor, find) => em.removeFurniture(floor, find('table')));
+  assert.ok(!get('table'));
+  assert.ok(!('elevation' in lamp()));
+  assert.ok(!('elevation' in get('box')));
+  assert.equal(radio().elevation, 0.2);
+  kitchen.undo();
+  assert.equal(get('box').elevation, 0.765);
+}
+console.log('PASS: objects resting on furniture move, turn, rise and drop with it');
