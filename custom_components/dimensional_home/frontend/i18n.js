@@ -1081,6 +1081,13 @@ Invalid outdoor slope.|Ungültige Schräge einer Außenfläche.`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
+// Tool search for furniture, and the shared layout of the Properties panel.
+for (const row of `Find a tool or furniture…|Werkzeug oder Möbel suchen…
+Show all in the catalog|Alle im Katalog anzeigen
+Open the furniture catalog with this search|Möbelkatalog mit dieser Suche öffnen`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],

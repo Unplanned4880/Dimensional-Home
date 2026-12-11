@@ -662,6 +662,7 @@ class DimensionalHomeEditor extends HTMLElement {
       .then((items) => {
         this.catalog.push(...items);
         this.renderCatalog();
+        if (this.$('.tool-picker')?.open) this.filterTools?.();
       })
       .catch(() => {});
   }
@@ -1595,6 +1596,16 @@ class DimensionalHomeEditor extends HTMLElement {
         this.refresh();
       }
       this.$('.plan').focus();
+      return;
+    }
+    if (action === 'search-catalog') {
+      // Show all from the tool search: the catalog, filtered by the same words.
+      this.catalogView = 'models';
+      this.$('.catalog-category').value = '';
+      this.$('.catalog-search').value = this.$('.tool-search').value.trim();
+      this.renderCatalog();
+      this.$('.catalog-dialog').showModal();
+      this.$('.catalog-search').focus();
       return;
     }
     if (action === 'browse-models' || action === 'browse-room-sets') {
@@ -3162,7 +3173,7 @@ class DimensionalHomeEditor extends HTMLElement {
       '</div>' +
       '</div>' +
       '<details class="tool-picker"><summary title="Draw rooms and walls, or place doors, windows, furniture and devices"><span class="tool-add-icon" aria-hidden="true">+</span><span class="tool-picker-label">More tools</span><span class="tool-chevron" aria-hidden="true">⌄</span></summary>' +
-      '<div class="tool-menu"><div class="tool-search-bar"><input class="tool-search" type="search" aria-label="Find a tool" placeholder="Find a tool…"></div>' +
+      '<div class="tool-menu"><div class="tool-search-bar"><input class="tool-search" type="search" aria-label="Find a tool" placeholder="Find a tool or furniture…"></div>' +
       '<div class="tool-sections">' +
       Object.entries(GROUPS).map(([label, keys]) =>
         '<section data-tool-group="' + label + '" aria-label="' + label + '"><h2>' + label + '</h2>' +
@@ -3170,13 +3181,17 @@ class DimensionalHomeEditor extends HTMLElement {
         keys.map((key) => control(key, TOOL_ICONS[key])).join('') +
         '</div></section>',
       ).join('') +
+      // Furniture models and room sets that match the search, after the tools.
+      '<section class="tool-results" data-results="models" aria-label="Furniture" hidden><h2>Furniture</h2>' +
+      '<div class="tool-options"></div></section>' +
+      '<section class="tool-results" data-results="room-sets" aria-label="Room sets" hidden><h2>Room sets</h2>' +
+      '<div class="tool-options"></div></section>' +
       '<p class="tool-empty note" role="status" hidden>No tools match your search.</p></div></div></details>';
 
     const picker = row.querySelector('.tool-picker');
     const summary = picker.querySelector('summary');
     const search = picker.querySelector('.tool-search');
     const groups = [...picker.querySelectorAll('[data-tool-group]')];
-    const options = [...picker.querySelectorAll('button[data-tool]')];
     const filter = () => {
       const words = search.value.toLocaleLowerCase().trim().split(/\s+/);
       for (const group of groups) {
@@ -3189,8 +3204,11 @@ class DimensionalHomeEditor extends HTMLElement {
         }
         group.hidden = controls.every((item) => item.hidden);
       }
-      picker.querySelector('.tool-empty').hidden = groups.some((group) => !group.hidden);
+      const objects = this.renderToolResults(picker, search.value);
+      picker.querySelector('.tool-empty').hidden = objects || groups.some((group) => !group.hidden);
     };
+    // The catalog loads after the menu is built.
+    this.filterTools = filter;
     search.addEventListener('input', filter);
     picker.addEventListener('toggle', () => {
       if (!picker.open) return;
@@ -3210,7 +3228,10 @@ class DimensionalHomeEditor extends HTMLElement {
         summary.focus({ preventScroll: true });
         return;
       }
-      const visible = options.filter((item) => !item.hidden);
+      // Read the buttons on each key press: search results come and go.
+      const visible = [...picker.querySelectorAll('.tool-sections button')].filter(
+        (item) => !item.closest('[hidden]'),
+      );
       if (!visible.length) return;
       if (event.key === 'Enter' && event.target === search) {
         event.preventDefault();
@@ -3222,6 +3243,76 @@ class DimensionalHomeEditor extends HTMLElement {
         (visible[next] || search).focus();
       }
     });
+  }
+  // Furniture models and room sets whose English or translated name matches the
+  // tool search. Choosing one runs the same action as the catalog.
+  renderToolResults(picker, value) {
+    const lang = language(),
+      words = value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean),
+      query = words.join(' ');
+    const names = (...texts) => texts.flatMap((text) => [text, t(lang, text)]).join(' ').toLocaleLowerCase();
+    const matches = (text) => words.length && words.every((word) => text.includes(word));
+    // A match in the name ranks above a match in the category only.
+    const rank = (label) => {
+      const name = names(label);
+      return name.split(' ').some((part) => part.startsWith(words[0])) && matches(name)
+        ? name.includes(query) ? 0 : 1
+        : 2;
+    };
+    const image = (asset) =>
+      '<span class="tool-icon tool-thumb" aria-hidden="true">' +
+      (asset
+        ? '<img loading="lazy" alt="" src="' + esc(new URL('assets/' + asset + '.webp', import.meta.url).href) + '">'
+        : '◇') +
+      '</span>';
+    const LIMIT = 8;
+    const models = words.length
+      ? this.catalog
+          .filter((item) => matches(names(item.label, item.category)))
+          .map((item, index) => ({ item, index, rank: rank(item.label) }))
+          .sort((a, b) => a.rank - b.rank || a.index - b.index)
+          .map(({ item }) => item)
+      : [];
+    const sets = words.length
+      ? ROOM_SETS.map((set) => ({ ...set, pieces: roomSetModels(set, this.catalog) })).filter(
+          (set) => set.pieces.every((piece) => piece.item) && matches(names(set.label)),
+        )
+      : [];
+    const shownModels = models.slice(0, LIMIT),
+      shownSets = sets.slice(0, Math.max(0, LIMIT - shownModels.length));
+    const [modelSection, setSection] = ['models', 'room-sets'].map((key) =>
+      picker.querySelector('[data-results="' + key + '"]'),
+    );
+    modelSection.hidden = !models.length;
+    modelSection.querySelector('.tool-options').innerHTML =
+      shownModels
+        .map((item) =>
+          button(
+            'catalog-' + item.id,
+            image(item.asset) + '<span class="tool-label">' + esc(item.label) + '</span>',
+            'title="' + esc(item.category) + '"',
+          ),
+        )
+        .join('') +
+      (models.length
+        ? button(
+            'search-catalog',
+            '<span class="tool-icon" aria-hidden="true">⌕</span><span class="tool-label">Show all in the catalog</span>',
+            'class="tool-show-all" title="Open the furniture catalog with this search"',
+          )
+        : '');
+    setSection.hidden = !shownSets.length;
+    setSection.querySelector('.tool-options').innerHTML = shownSets
+      .map((set) =>
+        button(
+          'room-set-' + set.id,
+          image(set.pieces[0].item.asset) + '<span class="tool-label">' + esc(set.label) + '</span>',
+        ),
+      )
+      .join('');
+    localizeUI(modelSection, lang);
+    localizeUI(setSection, lang);
+    return models.length + shownSets.length > 0;
   }
   renderControls() {
     if (!this.session) return;
@@ -3399,7 +3490,7 @@ class DimensionalHomeEditor extends HTMLElement {
     if (sets) {
       const matches = ROOM_SETS.map((set) => ({ ...set, pieces: roomSetModels(set, this.catalog) }))
         .filter((set) => set.pieces.every((piece) => piece.item) &&
-          query.every((word) => set.label.toLowerCase().includes(word)));
+          query.every((word) => (set.label + ' ' + t(language(), set.label)).toLowerCase().includes(word)));
       this.$('.catalog-count').textContent = matches.length ? '' : t(language(), 'No matching room sets.');
       this.$('.catalog-list').innerHTML = matches.map((set) =>
         button('room-set-' + set.id,
@@ -3419,7 +3510,12 @@ class DimensionalHomeEditor extends HTMLElement {
     const matches = this.catalog.filter(
       (x) =>
         (!current || x.category === current) &&
-        query.every((q) => (x.label + ' ' + x.category + ' ' + x.id).toLowerCase().includes(q)),
+        query.every((q) =>
+          [x.label, t(language(), x.label), x.category, t(language(), x.category), x.id]
+            .join(' ')
+            .toLowerCase()
+            .includes(q),
+        ),
     );
     this.$('.catalog-count').textContent =
       matches.length + ' of ' + this.catalog.length + ' models';
