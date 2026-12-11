@@ -1,10 +1,10 @@
 import * as THREE from './vendor/three.module.js';
 import { modelBounds, rectanglePolygon } from './geometry-data.js';
-import { areaSize, outdoorSurfaces, surfaceHeight, surfaceIncline } from './area-data.js';
+import { areaSize, outdoorSurfaces, surfaceHeight, surfaceShaped } from './area-data.js';
 
 // Snow on a sloped surface follows the slope.
 function inclineFlat(mesh, surface) {
-  if (!surfaceIncline(surface)) return;
+  if (!surfaceShaped(surface)) return;
   const position = mesh.geometry.attributes.position,
     base = surface.level || 0;
   for (let i = 0; i < position.count; i++)
@@ -17,7 +17,7 @@ function inclineFlat(mesh, surface) {
   mesh.geometry.computeBoundingSphere();
 }
 import { roomEmbers } from './effect-particles.js';
-import { softBox } from './visuals.js';
+import { softBox, surfaceGeometry } from './visuals.js';
 
 function triangulatePolygon(polygon) {
   const points = polygon.map(([x, z]) => new THREE.Vector2(x, z));
@@ -234,8 +234,11 @@ export class HouseFeedback {
         let index = 0;
         for (const polygon of polygons) {
           if (areaSize(polygon) < 0.002) continue;
-          const shape = new THREE.Shape(polygon.map(([px, pz]) => new THREE.Vector2(px, -pz))),
-            mesh = new THREE.Mesh(own(new THREE.ShapeGeometry(shape)), snowMaterial);
+          // Over hills the snow needs the same fine mesh as the ground.
+          const mesh = new THREE.Mesh(
+            own(surfaceGeometry({ polygon, hills: surface.hills }, 0)),
+            snowMaterial,
+          );
           mesh.name = 'winter_snow_' + surface.id + '_' + index++;
           mesh.rotation.x = -Math.PI / 2;
           mesh.position.y = (surface.level || 0) + (surface.material === 'deck' ? 0.072 : 0.035);

@@ -2009,4 +2009,38 @@ dialog::backdrop {
 .link-button:hover {
   color: #dce6ec;
 }
+/* Hills and curved sides */
+.plan .hill-ring {
+  fill: #f0c36a14;
+  stroke: #f0c36a;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+.plan .hill-label {
+  fill: #f0c36a;
+  pointer-events: none;
+}
+.plan .hill-handle {
+  fill: #f0c36a;
+  stroke: #1b2640;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.plan .bend-handle {
+  fill: #ffffff;
+  stroke: #33446a;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: grab;
+}
+.plan :is(.hill-handle, .bend-handle):hover {
+  stroke: #6f88d6;
+  stroke-width: 3;
+}
+.hill-remove {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
 `;

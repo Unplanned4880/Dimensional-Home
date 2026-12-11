@@ -1,4 +1,4 @@
-import { areaContains, surfaceLevel } from './area-data.js';
+import { areaContains, MAX_HILLS, surfaceLevel, validHill } from './area-data.js';
 import { binarySensorLabel } from './entity-types.js';
 import { roofHeight } from './roof-data.js';
 const rectangleFor = ([x, z, w, d]) => [
@@ -346,7 +346,11 @@ export function validateModel(model) {
         (area.incline !== undefined &&
           (!Number.isFinite(area.incline) || area.incline < 0 || area.incline > 30)) ||
         (area.incline_toward !== undefined &&
-          (!Number.isFinite(area.incline_toward) || Math.abs(area.incline_toward) > 360))
+          (!Number.isFinite(area.incline_toward) || Math.abs(area.incline_toward) > 360)) ||
+        (area.hills !== undefined &&
+          (!Array.isArray(area.hills) ||
+            area.hills.length > MAX_HILLS ||
+            !area.hills.every(validHill)))
       )
         throw Error('Invalid area geometry.');
     }

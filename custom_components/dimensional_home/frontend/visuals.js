@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { surfaceHeight } from './area-data.js';
+import { hillDetail, hillsOf, refineTriangles, surfaceHeight } from './area-data.js';
 
 // Deterministic local textures and a small studio environment; no network assets.
 const palette = {
@@ -362,4 +362,74 @@ export function createGrassTufts(site, { maxTufts = 480 } = {}) {
   mesh.computeBoundingSphere();
   root.add(mesh);
   return root;
+}
+
+// The 3D shape of an outdoor surface in shape space (x, -z, height): a slab
+// `depth` thick, or a flat sheet when depth is 0. Heights are added later.
+// Hills need more points on top than ExtrudeGeometry gives, so a surface
+// with hills gets its own mesh: the top is split finely near each hill,
+// with the same caps (group 0) and sides (group 1) as ExtrudeGeometry.
+export function surfaceGeometry(area, depth) {
+  const contour = () => area.polygon.map(([x, z]) => new THREE.Vector2(x, -z));
+  if (!hillsOf(area).length) {
+    const shape = new THREE.Shape(contour());
+    return depth
+      ? new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+      : new THREE.ShapeGeometry(shape);
+  }
+  const faces = THREE.ShapeUtils.triangulateShape(contour(), []);
+  const { points, triangles } = refineTriangles(area.polygon, faces, hillDetail(area));
+  // Faces must turn counterclockwise in shape space to face up.
+  const upward = (face, list) => {
+    const [a, b, c] = face.map((i) => list[i]),
+      turn = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
+    return turn >= 0 ? face : [face[0], face[2], face[1]];
+  };
+  const position = [],
+    uv = [],
+    index = [];
+  const vertex = ([x, z], height) => {
+    position.push(x, -z, height);
+    uv.push(x, -z);
+    return position.length / 3 - 1;
+  };
+  const top = points.map((p) => vertex(p, depth)),
+    sides = [];
+  const edges = new Map();
+  for (const face of triangles.map((face) => upward(face, points))) {
+    index.push(...face.map((i) => top[i]));
+    for (let k = 0; k < 3; k++) {
+      const a = face[k],
+        b = face[(k + 1) % 3],
+        id = a < b ? a + ',' + b : b + ',' + a;
+      edges.set(id, edges.has(id) ? null : [a, b]);
+    }
+  }
+  if (depth) {
+    const bottom = area.polygon.map((p) => vertex(p, 0));
+    for (const face of faces) {
+      const [a, b, c] = upward(face, area.polygon);
+      index.push(bottom[a], bottom[c], bottom[b]);
+    }
+    for (const edge of edges.values()) {
+      if (!edge) continue;
+      const [p, q] = edge.map((i) => points[i]),
+        along = Math.abs(p[1] - q[1]) < Math.abs(p[0] - q[0]) ? 0 : 1,
+        start = position.length / 3;
+      for (const [point, height] of [[p, 0], [q, 0], [q, depth], [p, depth]]) {
+        position.push(point[0], -point[1], height);
+        uv.push(along ? -point[1] : point[0], 1 - height);
+      }
+      sides.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex([...index, ...sides]);
+  geometry.addGroup(0, index.length, 0);
+  if (sides.length) geometry.addGroup(index.length, sides.length, 1);
+  geometry.userData.depth = depth;
+  geometry.computeVertexNormals();
+  return geometry;
 }

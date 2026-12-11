@@ -156,3 +156,120 @@ import {
   assert.throws(() => insertCorner(square, 0, [0.01, 0]), /5 cm/);
 }
 console.log('PASS: sloped outdoor surfaces, surface choice and corner editing.');
+
+// Hills, mesh refinement and bent sides.
+{
+  const {
+    bendSide,
+    hillDetail,
+    hillLift,
+    outdoorSurfaces,
+    refineTriangles,
+    surfaceHeight,
+    surfaceLevel,
+    surfaceShaped,
+    validHill,
+  } = await import('../custom_components/dimensional_home/frontend/area-data.js');
+  const { validateModel } = await import('../custom_components/dimensional_home/frontend/state-model.js');
+  const lawn = {
+    id: 'area-lawn',
+    name: 'Lawn',
+    outdoor: true,
+    material: 'grass',
+    level: 0.2,
+    polygon: [[0, 0], [10, 0], [10, 8], [0, 8]],
+    hills: [{ position: [4, 4], height: 1.5, size: 4 }],
+  };
+  // Full height in the middle, half way at a quarter of the size, nothing at the edge.
+  assert.equal(surfaceHeight(lawn, [4, 4]), 1.7);
+  assert.equal(surfaceHeight(lawn, [5, 4]), 0.95);
+  assert.equal(surfaceHeight(lawn, [6, 4]), 0.2);
+  assert.equal(surfaceHeight(lawn, [9, 7]), 0.2);
+  assert.equal(hillLift({ hills: [{ position: [0, 0], height: -0.5, size: 2 }] }, [0, 0]), -0.5);
+  assert.equal(surfaceShaped(lawn), true);
+  assert.equal(surfaceShaped({ ...lawn, hills: [] }), false);
+  // Hills add to a slope.
+  assert.equal(surfaceHeight({ ...lawn, incline: 1, incline_toward: 0 }, [4, 4]), 2.1);
+  // Furniture on the lawn follows the hill.
+  const garden = { areas: [lawn], furniture: [], markers: [] };
+  assert.equal(surfaceLevel(garden, [4, 4]), 1.7);
+  // Two lawns differing only in their hills both stay.
+  assert.equal(outdoorSurfaces({ areas: [lawn, { ...lawn, id: 'b', hills: [] }] }).length, 2);
+  assert.equal(validHill({ position: [1, 2], height: 1, size: 3 }), true);
+  for (const hill of [
+    { position: [1, 2], height: 11, size: 3 },
+    { position: [1, 2], height: 1, size: 0.1 },
+    { position: [1], height: 1, size: 3 },
+    { position: [1, 2], height: 1, size: 3, extra: 1 },
+    null,
+  ])
+    assert.equal(validHill(hill), false, JSON.stringify(hill));
+  const house = blankModel();
+  house.floors[0].areas = [lawn];
+  validateModel(house);
+  house.floors[0].areas = [{ ...lawn, hills: [{ position: [4, 4], height: 20, size: 4 }] }];
+  assert.throws(() => validateModel(house), /Invalid area geometry/);
+  house.floors[0].areas = [{ ...lawn, hills: Array(13).fill(lawn.hills[0]) }];
+  assert.throws(() => validateModel(house), /Invalid area geometry/);
+
+  // Refinement: a closed mesh that only gets finer near the hill.
+  const square = [[0, 0], [10, 0], [10, 8], [0, 8]];
+  const { points, triangles } = refineTriangles(square, [[0, 1, 2], [0, 2, 3]], hillDetail(lawn));
+  const turn = ([a, b, c]) =>
+    (points[b][0] - points[a][0]) * (points[c][1] - points[a][1]) -
+    (points[b][1] - points[a][1]) * (points[c][0] - points[a][0]);
+  const side = Math.sign(turn(triangles[0]));
+  assert.ok(triangles.every((face) => Math.sign(turn(face)) === side), 'all faces turn the same way');
+  const area = triangles.reduce((sum, face) => sum + Math.abs(turn(face)) / 2, 0);
+  assert.ok(Math.abs(area - 80) < 1e-6, 'the refined mesh covers the square: ' + area);
+  const edges = new Map();
+  for (const face of triangles)
+    for (let k = 0; k < 3; k++) {
+      const a = face[k],
+        b = face[(k + 1) % 3],
+        id = a < b ? a + ',' + b : b + ',' + a;
+      edges.set(id, (edges.get(id) || 0) + 1);
+    }
+  const onBoundary = ([x, z]) => x === 0 || x === 10 || z === 0 || z === 8;
+  for (const [id, count] of edges) {
+    const [a, b] = id.split(',').map((i) => points[Number(i)]);
+    if (onBoundary(a) && onBoundary(b) && (a[0] === b[0] || a[1] === b[1]))
+      assert.ok(count <= 2, 'boundary edge ' + id);
+    else assert.equal(count, 2, 'inner edge ' + id + ' is shared by two faces');
+  }
+  assert.ok(triangles.length > 100, 'the hill area is split: ' + triangles.length);
+  const near = (p) => Math.hypot(p[0] - 4, p[1] - 4) < 2;
+  for (const face of triangles)
+    for (let k = 0; k < 3; k++) {
+      const a = points[face[k]],
+        b = points[face[(k + 1) % 3]];
+      if (near(a) && near(b)) assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) <= 4 / 12 + 1e-9);
+    }
+  const capped = refineTriangles(square, [[0, 1, 2], [0, 2, 3]], () => 0.01, 500);
+  assert.ok(capped.triangles.length <= 500, 'the triangle limit holds: ' + capped.triangles.length);
+  const flat = refineTriangles(square, [[0, 1, 2], [0, 2, 3]], hillDetail({ hills: [] }));
+  assert.equal(flat.triangles.length, 2, 'no hills, no split');
+
+  // A bent side: an arc through the dragged point, ends unchanged.
+  const bent = bendSide(square, 0, [5, -2]);
+  assert.deepEqual(bent[0], [0, 0]);
+  assert.deepEqual(bent.at(-3), [10, 0]);
+  assert.ok(bent.length > 8 && bent.length <= 100, 'arc points: ' + bent.length);
+  const arc = bent.slice(1, -3),
+    radius = (25 + 4) / 4,
+    centre = [5, -2 + radius];
+  for (const [x, z] of arc)
+    assert.ok(Math.abs(Math.hypot(x - centre[0], z - centre[1]) - radius) < 0.002, 'on the circle: ' + [x, z]);
+  assert.ok(arc.every(([, z]) => z < 0), 'the arc bulges outward');
+  assert.ok(arc.some(([x, z]) => Math.hypot(x - 5, z + 2) < 0.2), 'the arc passes the dragged point');
+  // Inward works too; a point on the side keeps it straight.
+  assert.ok(bendSide(square, 2, [5, 6.5]).slice(3, -1).every(([, z]) => z < 8 && z >= 6.5 - 0.01));
+  assert.deepEqual(bendSide(square, 1, [10.01, 4]), square);
+  // The last side (back to the first corner) bends as well.
+  const closing = bendSide(square, 3, [-1.5, 4]);
+  assert.deepEqual(closing.slice(0, 4), square);
+  assert.ok(closing.slice(4).every(([x]) => x < 0));
+  // A bend that makes the outline cross itself is refused.
+  assert.throws(() => bendSide(square, 0, [5, 9]), /cross or touch/);
+}
+console.log('PASS: hills, refined surface meshes and bent sides.');

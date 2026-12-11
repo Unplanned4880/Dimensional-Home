@@ -2,9 +2,11 @@ import { outdoorItems } from './outdoor-objects.js';
 import {
   areasFor,
   areaNames,
+  areaContains,
   areaNamePoint,
   areaSize,
   floorBadgePoint,
+  hillsOf,
   roomNamePoint,
   surfaceIncline,
 } from './area-data.js';
@@ -158,6 +160,41 @@ export class FloorPlan {
   // extras.badge is the floor shortcut text shown on the dashboard house view;
   // extras.badgeTitle, nameTitle, cornerTitle, sideTitle and endTitle are
   // translated tooltips.
+  // Bend handles just outside the middle of each longer side of an area,
+  // and a handle in the middle of each hill.
+  shapeHandles(area, scale, extras) {
+    const target = attrs('areas', area.id),
+      size = Math.max(0.08, 6 / scale),
+      away = Math.max(0.12, 16 / scale);
+    const bends = area.polygon
+      .map((a, i, all) => {
+        const b = all[(i + 1) % all.length],
+          length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (length < 0.8) return '';
+        const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        let normal = [(b[1] - a[1]) / length, (a[0] - b[0]) / length];
+        if (areaContains(area, middle.map((n, axis) => n + normal[axis] * 0.05)))
+          normal = normal.map((n) => -n);
+        const [x, z] = middle.map((n, axis) => n + normal[axis] * away);
+        return titled(
+          polygon(
+            [[x, z - size], [x + size, z], [x, z + size], [x - size, z]],
+            'class="handle bend-handle" data-bend="' + i + '" ' + target,
+          ),
+          extras.bendTitle,
+        );
+      })
+      .join('');
+    const hills = hillsOf(area)
+      .map((hill, i) =>
+        titled(
+          circle(hill.position, Math.max(0.09, 7 / scale), 'class="handle hill-handle" data-hill="' + i + '" ' + target),
+          extras.hillTitle,
+        ),
+      )
+      .join('');
+    return bends + hills;
+  }
   render(floor, layers, selection, snap, exterior = false, extras = {}) {
     if (!this.bounds) this.fit(floor, 0.9, exterior);
     this.svg.toggleAttribute('data-rooms-unlocked', !layers.walls.locked);
@@ -335,6 +372,20 @@ export class FloorPlan {
         text([x, z + 0.95], '+' + meters(incline.rise) + ' m', 'class="measure incline-label"')
       );
     };
+    // Hills show their extent and height; the selected area's hills get a
+    // handle in the middle to move them.
+    const hillMarks = (area) =>
+      hillsOf(area)
+        .map(
+          (hill) =>
+            circle(hill.position, hill.size / 2, 'class="hill-ring" pointer-events="none"') +
+            text(
+              [hill.position[0], hill.position[1] + Math.max(0.3, 18 / scale)],
+              (hill.height < 0 ? '−' : '+') + meters(Math.abs(hill.height)) + ' m',
+              'class="measure hill-label"',
+            ),
+        )
+        .join('');
     const areas = layers.areas.hidden
       ? ''
       : areaItems
@@ -354,6 +405,7 @@ export class FloorPlan {
               ) +
               (editable ? namePin('areas', area, [x, z + 0.08]) : '') +
               inclineMark(area, [x, z]) +
+              hillMarks(area) +
               (active
                 ? text([x, z + 0.22], meters(areaSize(area.polygon)) + ' m²', 'class="measure"')
                 : '')
@@ -381,7 +433,7 @@ export class FloorPlan {
                     attrs('areas', activeArea.id),
                 ), extras.cornerTitle),
             )
-            .join('')
+            .join('') + this.shapeHandles(activeArea, scale, extras)
         : '';
     const furniture = layers.furniture.hidden
       ? ''

@@ -32,17 +32,168 @@ export function surfaceIncline(area) {
   return span > 1e-6 ? { direction, low, span, rise } : null;
 }
 
+// Hills and hollows on an outdoor surface. Each lifts the ground smoothly
+// around its `position`: by `height` metres in the middle (negative for a
+// hollow), fading to nothing at its edge, `size` metres across.
+export const MAX_HILLS = 12;
+export const hillsOf = (area) => (Array.isArray(area.hills) ? area.hills : []);
+export function validHill(hill) {
+  return (
+    !!hill &&
+    typeof hill === 'object' &&
+    Object.keys(hill).length === 3 &&
+    Array.isArray(hill.position) &&
+    hill.position.length === 2 &&
+    hill.position.every((n) => Number.isFinite(n) && Math.abs(n) <= 500) &&
+    Number.isFinite(hill.height) &&
+    Math.abs(hill.height) <= 10 &&
+    Number.isFinite(hill.size) &&
+    hill.size >= 0.5 &&
+    hill.size <= 100
+  );
+}
+export function hillLift(area, [x, z]) {
+  let lift = 0;
+  for (const hill of hillsOf(area)) {
+    const radius = hill.size / 2,
+      d = Math.hypot(x - hill.position[0], z - hill.position[1]);
+    if (d < radius) lift += hill.height * 0.5 * (1 + Math.cos((Math.PI * d) / radius));
+  }
+  return lift;
+}
+// Whether the surface is anything but flat and level.
+export const surfaceShaped = (area) => !!surfaceIncline(area) || hillsOf(area).length > 0;
+
 // The height of an outdoor surface at a point of the plan.
 export function surfaceHeight(area, [x, z]) {
-  const base = area.level || 0,
-    incline = surfaceIncline(area);
-  if (!incline) return base;
-  const t = (x * incline.direction[0] + z * incline.direction[1] - incline.low) / incline.span;
-  return Math.round((base + incline.rise * Math.min(1, Math.max(0, t))) * 10000) / 10000;
+  const incline = surfaceIncline(area);
+  let height = (area.level || 0) + hillLift(area, [x, z]);
+  if (incline) {
+    const t = (x * incline.direction[0] + z * incline.direction[1] - incline.low) / incline.span;
+    height += incline.rise * Math.min(1, Math.max(0, t));
+  }
+  return Math.round(height * 10000) / 10000;
 }
 
 // The height halfway up an outdoor surface, for buttons and the camera.
 export const surfaceMiddle = (area) => (area.level || 0) + (surfaceIncline(area)?.rise || 0) / 2;
+
+// How finely a surface's 3D mesh must follow its hills: the longest edge
+// allowed between two points, or Infinity away from every hill.
+export function hillDetail(area) {
+  const hills = hillsOf(area);
+  return (a, b) => {
+    let longest = Infinity;
+    for (const hill of hills) {
+      const [cx, cz] = hill.position,
+        dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        t = Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cz - a[1]) * dz) / (dx * dx + dz * dz || 1))),
+        d = Math.hypot(a[0] + dx * t - cx, a[1] + dz * t - cz);
+      if (d < hill.size / 2) longest = Math.min(longest, Math.max(0.12, hill.size / 12));
+    }
+    return longest;
+  };
+}
+
+// Splits triangles until every edge is at most `longest(a, b)` long. A long
+// edge is split in every triangle that shares it, so the mesh stays closed.
+// Stops early rather than pass `limit` triangles.
+export function refineTriangles(points, triangles, longest, limit = 24000) {
+  const all = points.map((p) => [p[0], p[1]]);
+  let faces = triangles.map((face) => [...face]);
+  const key = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
+  for (let round = 0; round < 16; round++) {
+    const split = new Map();
+    for (const face of faces)
+      for (let k = 0; k < 3; k++) {
+        const a = face[k],
+          b = face[(k + 1) % 3],
+          id = key(a, b);
+        if (split.has(id)) continue;
+        if (Math.hypot(all[b][0] - all[a][0], all[b][1] - all[a][1]) > longest(all[a], all[b]))
+          split.set(id, -1);
+      }
+    if (!split.size) break;
+    const added = [];
+    for (const id of split.keys()) {
+      const [a, b] = id.split(',').map(Number);
+      split.set(id, all.length + added.length);
+      added.push([(all[a][0] + all[b][0]) / 2, (all[a][1] + all[b][1]) / 2]);
+    }
+    const next = [];
+    for (const face of faces) {
+      const marks = [0, 1, 2].map((k) => split.get(key(face[k], face[(k + 1) % 3])));
+      const count = marks.filter((m) => m !== undefined).length;
+      if (!count) {
+        next.push(face);
+        continue;
+      }
+      if (count === 3) {
+        const [a, b, c] = face,
+          [ab, bc, ca] = marks;
+        next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+        continue;
+      }
+      // Turn the face so its first side is split (one split) or its last
+      // side is whole (two splits); the order of the corners stays the same.
+      let turn = 0;
+      if (count === 1) turn = marks.findIndex((m) => m !== undefined);
+      else turn = (marks.findIndex((m) => m === undefined) + 1) % 3;
+      const [a, b, c] = [0, 1, 2].map((k) => face[(k + turn) % 3]),
+        [m1, m2] = [0, 1].map((k) => marks[(k + turn) % 3]);
+      if (count === 1) next.push([a, m1, c], [m1, b, c]);
+      else {
+        const point = (i) => (i < all.length ? all[i] : added[i - all.length]),
+          across = (p, q) => Math.hypot(point(p)[0] - point(q)[0], point(p)[1] - point(q)[1]);
+        next.push([m1, b, m2]);
+        if (across(a, m2) <= across(m1, c)) next.push([a, m1, m2], [a, m2, c]);
+        else next.push([a, m1, c], [m1, m2, c]);
+      }
+    }
+    if (next.length > limit) break;
+    all.push(...added);
+    faces = next;
+  }
+  return { points: all, triangles: faces };
+}
+
+// Bends one side of an outline into a circular arc through `through`. The
+// side becomes a run of short sides; a point on the straight side keeps it.
+export function bendSide(points, side, through) {
+  const n = points.length,
+    a = points[side],
+    b = points[(side + 1) % n],
+    chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (chord < 1e-6 || Math.abs(cross(a, b, through)) / chord < 0.02)
+    return points.map((p) => [...p]);
+  const [ax, az] = a,
+    [bx, bz] = b,
+    [px, pz] = through,
+    d = 2 * (ax * (pz - bz) + px * (bz - az) + bx * (az - pz)),
+    ux = ((ax * ax + az * az) * (pz - bz) + (px * px + pz * pz) * (bz - az) + (bx * bx + bz * bz) * (az - pz)) / d,
+    uz = ((ax * ax + az * az) * (bx - px) + (px * px + pz * pz) * (ax - bx) + (bx * bx + bz * bz) * (px - ax)) / d,
+    radius = Math.hypot(ax - ux, az - uz),
+    turn = Math.PI * 2,
+    wrap = (angle) => ((angle % turn) + turn) % turn,
+    from = Math.atan2(az - uz, ax - ux);
+  let sweep = wrap(Math.atan2(bz - uz, bx - ux) - from);
+  if (wrap(Math.atan2(pz - uz, px - ux) - from) > sweep) sweep -= turn;
+  const room = 100 - n;
+  if (room < 2) throw Error('This outline has too many corners to bend a side.');
+  const steps = Math.min(room + 1, 33, Math.max(4, Math.ceil((Math.abs(sweep) * radius) / 0.25)));
+  const arc = [];
+  for (let k = 1; k < steps; k++) {
+    const angle = from + (sweep * k) / steps;
+    arc.push([
+      Math.round((ux + radius * Math.cos(angle)) * 1000) / 1000,
+      Math.round((uz + radius * Math.sin(angle)) * 1000) / 1000,
+    ]);
+  }
+  const outline = [...points.slice(0, side + 1), ...arc, ...points.slice(side + 1)].map((p) => [...p]);
+  validateAreaPolygon(outline);
+  return outline;
+}
 
 export function outdoorSurfaces(floor) {
   const seen = new Set();
@@ -58,6 +209,7 @@ export function outdoorSurfaces(floor) {
       Number((area.level || 0).toFixed(3)),
       area.incline || 0,
       area.incline_toward || 0,
+      hillsOf(area),
       edges,
     ]);
     if (seen.has(key)) return false;

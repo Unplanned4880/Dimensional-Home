@@ -29,6 +29,17 @@ def _point(value):
     return isinstance(value, list) and len(value) == 2 and all(map(_number, value))
 
 
+def _hill(value):
+    """One hill or hollow of an outdoor surface."""
+    return (
+        isinstance(value, dict)
+        and set(value) == {"position", "height", "size"}
+        and _point(value["position"])
+        and _number(value["height"], -10, 10)
+        and _number(value["size"], 0.5, 100)
+    )
+
+
 def _polygon(value):
     return (
         isinstance(value, list) and 3 <= len(value) <= 500 and all(map(_point, value))
@@ -268,6 +279,11 @@ def validate(model):
                 and _number(item.get("incline", 0), 0, 30)
                 and _number(item.get("incline_toward", 0), -360, 360),
                 "Invalid outdoor slope.",
+            )
+            hills = item.get("hills", [])
+            _require(
+                isinstance(hills, list) and len(hills) <= 12 and all(map(_hill, hills)),
+                "Invalid outdoor hills.",
             )
         for item in floor["rooms"] + areas + surfaces:
             _require(

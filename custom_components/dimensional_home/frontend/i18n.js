@@ -1067,7 +1067,7 @@ Add corner|Ecke hinzufügen
 Round corners|Ecken abrunden
 Add a corner in the middle of the longest side|Fügt in der Mitte der längsten Seite eine Ecke hinzu
 Cut every corner into two. Click again for rounder curves.|Teilt jede Ecke in zwei. Klicke erneut für rundere Kurven.
-Or drag the corners and sides on the plan. Middle-click or Alt+click a side to add a corner there, or a corner to remove it.|Oder ziehe Ecken und Seiten im Grundriss. Ein Mittelklick oder Alt+Klick auf eine Seite fügt dort eine Ecke hinzu, auf eine Ecke entfernt er sie.
+Or drag the corners and sides on the plan. Middle-click or Alt+click a side to add a corner there, or a corner to remove it. Drag the white diamond beside a side to bend it into a curve.|Oder ziehe Ecken und Seiten im Grundriss. Ein Mittelklick oder Alt+Klick auf eine Seite fügt dort eine Ecke hinzu, auf eine Ecke entfernt er sie. Ziehe die weiße Raute neben einer Seite, um sie zu einer Kurve zu biegen.
 The outline cannot be rounded further.|Die Form lässt sich nicht weiter abrunden.
 Corners rounded. Click again for a rounder outline.|Ecken abgerundet. Klicke erneut für eine rundere Form.
 Corner added in the middle of the longest side. Drag it to shape the outline.|Ecke in der Mitte der längsten Seite hinzugefügt. Ziehe sie, um die Form anzupassen.
@@ -1081,6 +1081,27 @@ Invalid outdoor slope.|Ungültige Schräge einer Außenfläche.`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
+// Hills and curved sides.
+for (const row of `Hills|Hügel
+Add hill|Hügel hinzufügen
+Add a hill in the middle of the area|Fügt in der Mitte der Fläche einen Hügel hinzu
+A hill lifts the ground smoothly around its dot. A negative height makes a hollow. Drag the dot on the plan to move it.|Ein Hügel hebt den Boden sanft rund um seinen Punkt an. Eine negative Höhe ergibt eine Mulde. Ziehe den Punkt im Grundriss, um ihn zu verschieben.
+Hill added. Drag its dot on the plan to move it, and set its height and size here.|Hügel hinzugefügt. Ziehe seinen Punkt im Grundriss, um ihn zu verschieben, und stelle hier Höhe und Größe ein.
+Hill removed.|Hügel entfernt.
+An area can have up to 12 hills.|Eine Fläche kann bis zu 12 Hügel haben.
+This hill no longer exists.|Diesen Hügel gibt es nicht mehr.
+Choose a hill size from 0.5 to 100 m.|Wähle eine Hügelgröße zwischen 0,5 und 100 m.
+Choose a hill height from -10 to 10 m.|Wähle eine Hügelhöhe zwischen -10 und 10 m.
+Invalid hill position.|Ungültige Position des Hügels.
+Invalid outdoor hills.|Ungültige Hügel einer Außenfläche.
+Drag to move this hill.|Ziehen, um diesen Hügel zu verschieben.
+Drag to bend this side into a curve.|Ziehen, um diese Seite zu einer Kurve zu biegen.
+This outline has too many corners to bend a side.|Diese Form hat zu viele Ecken, um eine Seite zu biegen.
+Drag the white diamond beside a side to bend it into a curve.|Ziehe die weiße Raute neben einer Seite, um sie zu einer Kurve zu biegen.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],
@@ -1139,6 +1160,10 @@ const rules = [
   [/^Invalid cover: (.+)$/, 'Ungültiger Rollladen: $1'],
   [/^Point (\d+) ([XZ])$/, 'Punkt $1 $2'],
   [/^Remove point (\d+)$/, 'Punkt $1 entfernen'],
+  [/^Hill (\d+) height \(m\)$/, 'Hügel $1: Höhe (m)'],
+  [/^Hill (\d+) size \(m\)$/, 'Hügel $1: Größe (m)'],
+  [/^Hill (\d+) ([XZ]) \(m\)$/, 'Hügel $1: $2 (m)'],
+  [/^Remove hill (\d+)$/, 'Hügel $1 entfernen'],
   [/^New outdoor areas get this surface: (.+)\.$/, (all, name) => 'Neue Außenflächen bekommen diesen Belag: ' + (DE.get(name) || name) + '.'],
   [/^(.+) show or hide$/, (all, name) => (DE.get(name) || name) + ' ein- oder ausblenden'],
   [/^(.+) lock or unlock$/, (all, name) => (DE.get(name) || name) + ' sperren oder entsperren'],

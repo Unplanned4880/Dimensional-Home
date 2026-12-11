@@ -37,7 +37,11 @@ import {
 import {
   addArea,
   addPolygonArea,
+  areaLabelPoint,
+  bendSide,
+  hillsOf,
   insertCorner,
+  MAX_HILLS,
   moveAreaOutline,
   outlineTarget,
   removeCorner,
@@ -45,6 +49,7 @@ import {
   validateAreaPolygon,
   OUTDOOR_MATERIALS,
   OUTDOOR_NAMES,
+  validHill,
 } from './area-data.js';
 import { applyGeometryRepair } from './geometry-repair.js';
 import {
@@ -1491,6 +1496,10 @@ class DimensionalHomeEditor extends HTMLElement {
   updateOutline(floor, item, outline) {
     validateAreaPolygon(outline);
     item.polygon = outline;
+    this.resurface(floor, item);
+  }
+  // Furniture and devices on an outdoor surface follow its height.
+  resurface(floor, item) {
     if (item.outdoor || floor.site?.surfaces?.includes(item))
       for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
   }
@@ -1506,6 +1515,18 @@ class DimensionalHomeEditor extends HTMLElement {
         this.updateOutline(floor, area, removeCorner(area.polygon, index));
       });
       this.status('Corner removed.');
+      return;
+    }
+    if (action.startsWith('remove-hill-')) {
+      if (this.selection?.kind !== 'areas' || !this.item || !this.canEdit('areas')) return;
+      const index = Number(action.slice(12));
+      this.edit((floor) => {
+        const area = this.object(floor, 'areas', this.selection.id);
+        area.hills = hillsOf(area).filter((_, i) => i !== index);
+        if (!area.hills.length) delete area.hills;
+        this.resurface(floor, area);
+      });
+      this.status('Hill removed.');
       return;
     }
     if (action === 'menu') {
@@ -1732,6 +1753,22 @@ class DimensionalHomeEditor extends HTMLElement {
         }, undefined, false);
         this.status('Floor shortcut moved back to its automatic position.');
         break;
+      case 'add-hill': {
+        if (this.selection?.kind !== 'areas' || !this.item || !this.canEdit('areas')) return;
+        this.edit((floor) => {
+          const area = this.object(floor, 'areas', this.selection.id);
+          if (hillsOf(area).length >= MAX_HILLS) throw Error('An area can have up to 12 hills.');
+          const xs = area.polygon.map((p) => p[0]),
+            zs = area.polygon.map((p) => p[1]),
+            narrow = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)),
+            size = Math.round(Math.max(1, Math.min(6, narrow * 0.6)) * 10) / 10,
+            position = areaLabelPoint(area).map((n) => Math.round(n * 100) / 100);
+          area.hills = [...hillsOf(area), { position, height: 1, size }];
+          this.resurface(floor, area);
+        });
+        this.status('Hill added. Drag its dot on the plan to move it, and set its height and size here.');
+        break;
+      }
       case 'add-corner':
       case 'round-corners': {
         if (this.selection?.kind !== 'areas' || !this.item || !this.canEdit('areas')) return;
@@ -2316,6 +2353,22 @@ class DimensionalHomeEditor extends HTMLElement {
             throw Error('Choose a rise from 0 to 30 m.');
           if (amount) item[key] = amount;
           else delete item[key];
+        } else if (kind === 'areas' && /^hill-\d+-(height|size|x|z)$/.test(key)) {
+          const [, index, part] = key.split('-'),
+            hill = hillsOf(item)[Number(index)];
+          if (!hill) throw Error('This hill no longer exists.');
+          const next = structuredClone(hill);
+          if (part === 'x' || part === 'z') next.position[part === 'x' ? 0 : 1] = value;
+          else next[part] = value;
+          if (!validHill(next))
+            throw Error(
+              part === 'size'
+                ? 'Choose a hill size from 0.5 to 100 m.'
+                : part === 'height'
+                  ? 'Choose a hill height from -10 to 10 m.'
+                  : 'Invalid hill position.',
+            );
+          item.hills[Number(index)] = next;
         } else if (kind === 'areas' && key.startsWith('vertex-')) {
           const [, index, axis] = key.split('-'),
             point = [...item.polygon[Number(index)]];
@@ -2362,7 +2415,7 @@ class DimensionalHomeEditor extends HTMLElement {
             else delete item.device_class;
           }
         }
-        if (kind === 'areas' && ['level', 'incline', 'incline_toward'].includes(key))
+        if (kind === 'areas' && (['level', 'incline', 'incline_toward'].includes(key) || key.startsWith('hill-')))
           for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
       });
     } catch (error) {
@@ -2640,6 +2693,24 @@ class DimensionalHomeEditor extends HTMLElement {
       );
       return;
     }
+    if (kind === 'areas' && drag.bend !== undefined) {
+      // The arc runs through the middle of the side, moved as far as the pointer.
+      const side = Number(drag.bend),
+        a = item.polygon[side],
+        b = item.polygon[(side + 1) % item.polygon.length],
+        through = [0, 1].map((axis) => (a[axis] + b[axis]) / 2 + point[axis] - drag.point[axis]);
+      delete item.shape;
+      this.updateOutline(floor, item, bendSide(item.polygon, side, through));
+      return;
+    }
+    if (kind === 'areas' && drag.hill !== undefined) {
+      const hill = hillsOf(item)[Number(drag.hill)];
+      if (!hill) return;
+      hill.position = translated(hill.position);
+      if (!validHill(hill)) throw Error('Invalid hill position.');
+      this.resurface(floor, item);
+      return;
+    }
     if (kind === 'areas' && drag.edge !== undefined) {
       this.updateOutline(
         floor,
@@ -2661,8 +2732,12 @@ class DimensionalHomeEditor extends HTMLElement {
       }
     } else if (kind === 'outdoor')
       moveOutdoor(item, end ? point : translated(item.position), !!end);
-    else if (kind === 'areas')
+    else if (kind === 'areas') {
+      // Moving the whole area takes its hills along.
+      if (vertex === undefined)
+        for (const hill of hillsOf(item)) hill.position = translated(hill.position);
       this.updateOutline(floor, item, moveAreaOutline(item, point, drag.point, vertex));
+    }
     else if (kind === 'rooms')
       moveRoom(floor, item, point.map((n, i) => Math.round((n - drag.point[i]) * 1000) / 1000));
     else if (end) setWallPoint(floor, item, end, point);
@@ -3019,6 +3094,8 @@ class DimensionalHomeEditor extends HTMLElement {
       cornerTitle: t(language(), 'Drag to resize.'),
       sideTitle: t(language(), 'Drag to move this side.'),
       endTitle: t(language(), 'Drag to move this end of the wall.'),
+      bendTitle: t(language(), 'Drag to bend this side into a curve.'),
+      hillTitle: t(language(), 'Drag to move this hill.'),
     };
   }
   render3D(rebuild) {
@@ -3821,6 +3898,23 @@ class DimensionalHomeEditor extends HTMLElement {
         )
         .join('') +
       '</div></details>';
+    // Hills of an outdoor area: height, size and place of each, then Add hill.
+    const hillFields = () =>
+      hillsOf(item)
+        .map(
+          (hill, i) =>
+            number('hill-' + i + '-height', 'Hill ' + (i + 1) + ' height (m)', hill.height) +
+            number('hill-' + i + '-size', 'Hill ' + (i + 1) + ' size (m)', hill.size) +
+            number('hill-' + i + '-x', 'Hill ' + (i + 1) + ' X (m)', hill.position[0]) +
+            number('hill-' + i + '-z', 'Hill ' + (i + 1) + ' Z (m)', hill.position[1]) +
+            '<div class="wide hill-remove">' +
+            button('remove-hill-' + i, 'Remove hill ' + (i + 1), 'class="link-button"') +
+            '</div>',
+        )
+        .join('') +
+      '<div class="wide inspector-actions">' +
+      button('add-hill', 'Add hill', 'title="Add a hill in the middle of the area"') +
+      '</div>';
     const areaLink = () =>
       select('ha_area', 'Home Assistant area', this.areaOptions(item.ha_area)) +
       '<div class="wide inspector-actions">' +
@@ -3856,6 +3950,11 @@ class DimensionalHomeEditor extends HTMLElement {
                       : option(String(item.incline_toward), item.incline_toward + '°')),
                 ),
               'Elevation is the low side. Rise makes the surface a slope, for a driveway or the street.',
+            ) +
+            group(
+              'Hills',
+              hillFields(),
+              'A hill lifts the ground smoothly around its dot. A negative height makes a hollow. Drag the dot on the plan to move it.',
             )
           : '') +
         group(
@@ -3865,7 +3964,7 @@ class DimensionalHomeEditor extends HTMLElement {
             button('add-corner', 'Add corner', 'title="Add a corner in the middle of the longest side"') +
             button('round-corners', 'Round corners', 'title="Cut every corner into two. Click again for rounder curves."') +
             '</div>',
-          'Or drag the corners and sides on the plan. Middle-click or Alt+click a side to add a corner there, or a corner to remove it.',
+          'Or drag the corners and sides on the plan. Middle-click or Alt+click a side to add a corner there, or a corner to remove it. Drag the white diamond beside a side to bend it into a curve.',
         ) +
         group('On the dashboard', nameControls(), nameHint),
       walls: () =>

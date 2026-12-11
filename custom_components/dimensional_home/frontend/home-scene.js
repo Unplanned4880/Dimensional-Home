@@ -16,6 +16,7 @@ import {
   surfaceTexture,
   studioEnvironment,
   softBox,
+  surfaceGeometry,
   shutterTexture,
   lightHaloTexture,
   createGrassTufts,
@@ -29,7 +30,7 @@ import {
   areaContains,
   outdoorSurfaces,
   surfaceHeight,
-  surfaceIncline,
+  surfaceShaped,
   surfaceLevel,
   surfaceMiddle,
 } from './area-data.js';
@@ -849,12 +850,12 @@ export class HomeScene {
       gravel: basic('#a39a89', { roughness: 1 }),
       asphalt: basic('#43484b', { roughness: 0.92 }),
     };
-    // A sloped surface: lift every vertex (or only the top ones) by the
-    // incline at its place. The mesh lies in shape space: x, -z, height.
+    // A sloped or hilly surface: lift every vertex (or only the top ones) by
+    // the surface height at its place. The mesh lies in shape space: x, -z, height.
     const incline = (mesh, area, topOnly = false) => {
-      if (!surfaceIncline(area)) return;
+      if (!surfaceShaped(area)) return;
       const position = mesh.geometry.attributes.position,
-        top = mesh.geometry.parameters?.options?.depth ?? 0,
+        top = mesh.geometry.parameters?.options?.depth ?? mesh.geometry.userData.depth ?? 0,
         base = area.level || 0;
       for (let i = 0; i < position.count; i++) {
         if (topOnly && position.getZ(i) < top - 1e-6) continue;
@@ -868,12 +869,8 @@ export class HomeScene {
       mesh.geometry.computeBoundingBox();
       mesh.geometry.computeBoundingSphere();
     };
-    const polygonMesh = (polygon, bottom, top, material) => {
-      const shape = new THREE.Shape(polygon.map(([x, z]) => new THREE.Vector2(x, -z))),
-        mesh = new THREE.Mesh(
-          new THREE.ExtrudeGeometry(shape, { depth: top - bottom, bevelEnabled: false }),
-          material,
-        );
+    const polygonMesh = (polygon, bottom, top, material, hills = undefined) => {
+      const mesh = new THREE.Mesh(surfaceGeometry({ polygon, hills }, top - bottom), material);
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.y = bottom;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -894,7 +891,13 @@ export class HomeScene {
     }
     for (const area of site.surfaces)
       if (area.material === 'grass' || area.material === 'garden') {
-        const terrain = polygonMesh(area.polygon, groundBase, (area.level || 0) - 0.18, soil);
+        const terrain = polygonMesh(
+          area.polygon,
+          groundBase,
+          (area.level || 0) - 0.18,
+          soil,
+          area.hills,
+        );
         incline(terrain, area, true);
         terrain.name = 'terrain_' + area.id;
         terrain.userData.wholeHouseOnly = true;
@@ -902,11 +905,10 @@ export class HomeScene {
         root.add(terrain);
       }
     for (const area of site.surfaces) {
-      const shape = new THREE.Shape(area.polygon.map(([x, z]) => new THREE.Vector2(x, -z))),
-        mesh = new THREE.Mesh(
-          new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false }),
-          area.material === 'deck' ? [deck, this.materials.facade] : surfaceMaterial[area.material],
-        );
+      const mesh = new THREE.Mesh(
+        surfaceGeometry(area, 0.18),
+        area.material === 'deck' ? [deck, this.materials.facade] : surfaceMaterial[area.material],
+      );
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.y = (area.level || 0) - 0.18;
       incline(mesh, area);
@@ -923,7 +925,7 @@ export class HomeScene {
       ((area.show_in_floor ??
       (!['grass', 'garden'].includes(area.material) &&
         (area.level || 0) === 0 &&
-        !surfaceIncline(area)))
+        !surfaceShaped(area)))
         ? terrace
         : root
       ).add(mesh);
@@ -3144,9 +3146,18 @@ export class HomeScene {
   showAreaOutline(area, floor) {
     this.showSelection(null);
     const y = (this.floorId === 'house' ? floor?.elevation || 0 : 0) + 0.065;
-    const points = area.polygon.map(
-      ([x, z]) => new THREE.Vector3(x, y + surfaceHeight(area, [x, z]), z),
-    );
+    // Over hills the outline follows the ground between the corners too.
+    const steps = (a, b) =>
+      area.hills?.length ? Math.min(40, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25)) : 1;
+    const points = area.polygon.flatMap((a, i, all) => {
+      const b = all[(i + 1) % all.length],
+        count = steps(a, b);
+      return Array.from({ length: count }, (_, k) => {
+        const x = a[0] + ((b[0] - a[0]) * k) / count,
+          z = a[1] + ((b[1] - a[1]) * k) / count;
+        return new THREE.Vector3(x, y + surfaceHeight(area, [x, z]), z);
+      });
+    });
     this.areaOutline = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(points),
       new THREE.LineBasicMaterial({ color: '#b4caff', transparent: true, opacity: 0.9 }),

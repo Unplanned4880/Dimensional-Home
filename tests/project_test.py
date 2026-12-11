@@ -399,6 +399,38 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(InvalidProject, message):
                 validate(broken)
 
+    def test_outdoor_hills(self):
+        model = deepcopy(self.model)
+        floor = model["floors"][0]
+        lawn = {
+            "id": "area-lawn",
+            "name": "Lawn",
+            "polygon": [[0, 0], [10, 0], [10, 8], [0, 8]],
+            "outdoor": True,
+            "material": "grass",
+            "hills": [
+                {"position": [4, 4], "height": 1.2, "size": 5},
+                {"position": [8, 2], "height": -0.4, "size": 2},
+            ],
+        }
+        floor["areas"] = [*floor.get("areas", []), lawn]
+        validate(model)
+        hill = {"position": [4, 4], "height": 1, "size": 5}
+        for hills in (
+            "hill",
+            [{**hill, "height": 11}],
+            [{**hill, "size": 0.2}],
+            [{**hill, "position": [4]}],
+            [{**hill, "position": [4, "4"]}],
+            [{**hill, "slope": 2}],
+            [{"position": [4, 4], "height": 1}],
+            [hill] * 13,
+        ):
+            broken = deepcopy(model)
+            broken["floors"][0]["areas"][-1]["hills"] = hills
+            with self.assertRaisesRegex(InvalidProject, "Invalid outdoor hills."):
+                validate(broken)
+
 
 if __name__ == "__main__":
     unittest.main()
