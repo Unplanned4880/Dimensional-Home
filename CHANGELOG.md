@@ -3,9 +3,11 @@
 ## 1.2.0
 
 - **Objects at any height.** Furniture and devices have a **Height above floor** in Properties. **Put on the furniture below** puts a lamp on a table or a vase on a shelf in one click.
+  - Objects stay on the furniture they stand on. Moving or turning a table carries the lamp on it, and a taller table lifts it. Deleting the table, or dragging the lamp off it, puts the lamp back on the floor or on the furniture below.
 - **Your own start view.** Administrators turn the 3D view to the angle they like and press **Save as start view** on the dashboard card. It applies to the whole-house view and to each floor, on every dashboard and screen size. **Use automatic view** goes back to the automatic framing.
 - **Easier outdoor editing.**
   - With **Outdoor editing** on, the outdoor tools are in the tool bar.
+  - **Path** tool: click along the middle of a garden path, gravel path, sidewalk, driveway or road, then double-click the last point or press **Enter**. It becomes an outdoor area of the chosen width and surface, which you can reshape like any other.
   - Choose the **Surface** before you draw: lawn, timber decking, garden soil, stone, concrete, and the new **gravel** and **asphalt**. The new area is named after it.
   - **Slopes**: give an outdoor surface a **Rise** and the direction it **rises toward**, for a driveway or the street in front of the house. The plan shows an arrow uphill, and furniture, devices, plants and snow on the surface follow the slope.
   - **Hills and hollows**: press **Add hill** on an outdoor area, then set the hill's height and size or drag its dot on the plan. A negative height makes a hollow. The ground, furniture, devices, plants and snow follow it.
@@ -14,6 +16,9 @@
   - On an area, **Add corner** and **Round corners** in Properties do the same. **Round corners** turns the corners into curves, so you can draw round lawns and curved paths.
   - Drag the white diamond beside a side of an area to bend just that side into a curve.
   - A room only takes or loses a corner on a straight side, so its walls, doors and windows stay as they are.
+- **Simpler Properties.** Every object has the same layout: the type and name at the top, then Name & Home Assistant, Size & position, Look, the object's own settings and On the dashboard, with Delete at the bottom. Sizes and positions are always in the same order, and every value shows its unit.
+- **Find furniture in the tool search.** **More tools** also finds furniture and room sets, in English and German (for example "chair" or "Stuhl"). Pick a result to place it, or choose **Show all in the catalog**.
+- Two quick clicks on a corner, side or name handle no longer start renaming the room or area.
 
 ## 1.1.0
 

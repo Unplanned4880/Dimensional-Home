@@ -4152,7 +4152,7 @@ class DimensionalHomeEditor extends HTMLElement {
           ['M', 'Measure'],
           ['Del', 'Delete the selection'],
           ['Esc', 'Deselect, Pan mode'],
-          ['Enter', 'Finish polygon'],
+          ['Enter', 'Finish a polygon or path'],
         ]
           .map(([key, effect]) => '<dt>' + key + '</dt><dd>' + effect + '</dd>')
           .join('') +

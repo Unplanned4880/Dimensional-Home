@@ -1113,6 +1113,7 @@ Invalid hill position.|Ungültige Position des Hügels.
 Invalid outdoor hills.|Ungültige Hügel einer Außenfläche.
 Drag to move this hill.|Ziehen, um diesen Hügel zu verschieben.
 Drag to bend this side into a curve.|Ziehen, um diese Seite zu einer Kurve zu biegen.
+Finish a polygon or path|Polygon oder Weg abschließen
 This outline has too many corners to bend a side.|Diese Form hat zu viele Ecken, um eine Seite zu biegen.
 Drag the white diamond beside a side to bend it into a curve.|Ziehe die weiße Raute neben einer Seite, um sie zu einer Kurve zu biegen.`.split('\n')) {
   const [en, de] = row.split('|');
