@@ -25,10 +25,12 @@ import {
   removeFloor,
   reshapeRoom,
   saveWallOpening,
+  setElevation,
   setSurface,
   setWallDimensions,
   setWallPoint,
   splitWall,
+  stackElevation,
   startOf,
   wallDimensions,
 } from './editor-model.js';
@@ -1695,6 +1697,9 @@ class DimensionalHomeEditor extends HTMLElement {
       case 'duplicate':
         this.duplicateFurniture();
         break;
+      case 'stack-on-furniture':
+        this.stackOnFurniture();
+        break;
       case 'roof-settings':
         this.setTool('select');
         this.selection = { kind: 'roof', id: 'roof' };
@@ -1858,6 +1863,19 @@ class DimensionalHomeEditor extends HTMLElement {
     });
     this.pickItem('furniture', copy);
     this.status('Furniture duplicated.');
+  }
+  // Puts the selected furniture or device on top of the furniture below it.
+  stackOnFurniture() {
+    const { kind, id } = this.selection || {};
+    if (!['furniture', 'markers'].includes(kind) || !this.item || !this.canEdit(kind)) return;
+    if (this.item.kind === 'weather') return;
+    const elevation = stackElevation(this.floor, this.item);
+    if (elevation === null) {
+      this.status('There is no furniture below this object.', true);
+      return;
+    }
+    this.edit((floor) => setElevation(this.object(floor, kind, id), elevation));
+    this.status('Placed on the furniture below.');
   }
   deleteItem() {
     const { kind, id } = this.selection || {};
@@ -2194,7 +2212,9 @@ class DimensionalHomeEditor extends HTMLElement {
           const point = [...item.position];
           point[Number(key.at(-1))] = value;
           moveItem(floor, kind, item, point);
-        } else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
+        } else if (key === 'elevation' && ['furniture', 'markers'].includes(kind))
+          setElevation(item, value);
+        else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
         else if (/^rect[0-3]$/.test(key)) {
           if (Number(key.at(-1)) >= 2 && value < 0.5)
             throw Error('Stairs must be at least 0.5 m wide and deep.');
@@ -3763,7 +3783,9 @@ class DimensionalHomeEditor extends HTMLElement {
             number('size1', 'Depth', item.size[1]) +
             number('height', 'Height', item.height ?? 0.8) +
             number('rotation', 'Rotation °', item.rotation || 0) +
-            position,
+            position +
+            number('elevation', 'Height above floor (m)', item.elevation || 0) +
+            button('stack-on-furniture', 'Put on the furniture below', 'class="wide" title="Place it on top of the furniture under its position"'),
           'Or drag it on the plan or in 3D.',
         ) +
         group(
@@ -3797,7 +3819,11 @@ class DimensionalHomeEditor extends HTMLElement {
             ? number('height', 'Station height (m)', item.height || 2.7) +
               number('mount_height', 'Mount offset (m)', item.mount_height || 0)
             : number('height', 'Mounting height', item.height ?? (item.kind === 'light' ? 2.6 : 0))) +
-            position,
+            position +
+            (item.kind === 'weather'
+              ? ''
+              : number('elevation', 'Height above floor (m)', item.elevation || 0) +
+                button('stack-on-furniture', 'Put on the furniture below', 'class="wide" title="Place it on top of the furniture under its position"')),
           'Or drag it on the plan or in 3D.',
         ) +
         (item.kind === 'weather'

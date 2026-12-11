@@ -206,6 +206,13 @@ Finish|Oberfläche
 Linked entity|Verknüpfte Entität
 Station height (m)|Stationshöhe (m)
 Mounting height|Montagehöhe
+Height above floor (m)|Höhe über dem Boden (m)
+Put on the furniture below|Auf das Möbel darunter stellen
+Place it on top of the furniture under its position|Stellt es auf das Möbel unter seiner Position
+There is no furniture below this object.|Unter diesem Objekt steht kein Möbel.
+Placed on the furniture below.|Auf das Möbel darunter gestellt.
+Enter a height between -10 m and 50 m.|Gib eine Höhe zwischen -10 m und 50 m ein.
+Invalid height above the floor.|Ungültige Höhe über dem Boden.
 Duplicate|Duplizieren
 Tree|Baum
 Shrub|Strauch

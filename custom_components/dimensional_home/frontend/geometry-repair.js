@@ -13,7 +13,7 @@ const fields = {
     'swing',
     'glazed',
   ],
-  furniture: ['kind', 'name', 'position', 'size', 'height', 'rotation', 'color'],
+  furniture: ['kind', 'name', 'position', 'size', 'height', 'elevation', 'rotation', 'color'],
 };
 
 export function applyGeometryRepair(model, repair) {

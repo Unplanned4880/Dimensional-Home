@@ -17,6 +17,10 @@ export const COLORS = {
   muted: '#8d9bac',
 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+// Height of furniture or a device above what it stands on (a table, a shelf).
+// Weather stations have their own station height and mount offset instead.
+export const itemElevation = (item) =>
+  item?.kind !== 'weather' && Number.isFinite(item?.elevation) ? item.elevation : 0;
 export function normalizeBearing(degrees) {
   const remainder = degrees % 360;
   return remainder < 0 ? (remainder + 360) % 360 : Math.abs(remainder);
@@ -470,6 +474,11 @@ export function validateModel(model) {
           !item.position.every((n) => Number.isFinite(n) && Math.abs(n) < 500)
         )
           throw Error('Invalid object position.');
+        if (
+          item.elevation !== undefined &&
+          (!Number.isFinite(item.elevation) || item.elevation < -10 || item.elevation > 50)
+        )
+          throw Error('Invalid height above the floor.');
       }
     }
     for (const marker of floor.markers)
@@ -566,6 +575,7 @@ export function locateModelEntity(model, entity, floorId) {
       );
     const outdoor = !!panel || marker?.kind === 'weather' || Number.isFinite(item.base_height);
     const ground = panel ? surfaceLevel(floor, position) : 0;
+    const lift = opening || panel ? 0 : itemElevation(item);
     const y =
       marker?.kind === 'weather'
         ? (item.base_height || 0) + (item.mount_height || 0) + (item.height || 2.7)
@@ -577,15 +587,16 @@ export function locateModelEntity(model, entity, floorId) {
                 : 0) +
             (panel.level || 0) +
             0.65
-          : (item.base_height || 0) + 0.42;
+          : (item.base_height || 0) + lift + 0.42;
     return {
       floorId: floor.id,
       floorName: floor.name,
       roomId: room?.id || null,
       roomName: room?.name || floor.name,
       position,
-      worldY: floor.elevation + (outdoor ? y : 1.15),
+      worldY: floor.elevation + (outdoor ? y : 1.15 + lift),
       outdoor,
+      itemElevation: lift,
     };
   }
   return null;

@@ -10,6 +10,7 @@ import {
   FURNITURE,
   COLORS,
   clamp,
+  itemElevation,
 } from './state-model.js';
 import {
   surfaceTexture,
@@ -626,7 +627,12 @@ export class HomeScene {
   buildMarker(floor, marker, parent) {
     const root = new THREE.Group();
     root.name = 'entity_' + marker.id;
-    root.position.set(marker.position[0], marker.base_height ?? 0, marker.position[1]);
+    const elevation = itemElevation(marker);
+    root.position.set(
+      marker.position[0],
+      (marker.base_height ?? 0) + elevation,
+      marker.position[1],
+    );
     root.userData = {
       floorId: floor.id,
       entity: marker.entity,
@@ -656,6 +662,10 @@ export class HomeScene {
       ceiling = floor.roof
         ? Math.min(storeyCeiling, roofHeight(floor.roof, marker.position[1]) - 0.16)
         : storeyCeiling,
+      // A floor lamp stands on what the device is placed on, such as a table.
+      // Every other fixture stays on the ceiling; only its marker is raised.
+      standing = marker.fixture === 'floor',
+      headroom = standing ? ceiling - elevation : ceiling,
       height = clamp(
         marker.height ??
           (marker.fixture === 'floor'
@@ -664,9 +674,13 @@ export class HomeScene {
               ? ceiling - 0.48
               : ceiling - 0.2),
         0.14,
-        Math.max(0.14, ceiling - 0.16),
+        Math.max(0.14, headroom - 0.16),
       ),
-      material = basic('#6e6e65', { emissive: '#ffc56c', emissiveIntensity: 0 });
+      material = basic('#6e6e65', { emissive: '#ffc56c', emissiveIntensity: 0 }),
+      mount = new THREE.Group();
+    mount.name = 'light_mount';
+    mount.position.y = standing ? 0 : -elevation;
+    root.add(mount);
     const proxy = new THREE.Mesh(
       new THREE.RingGeometry(0.09, 0.125, 24),
       new THREE.MeshBasicMaterial({ color: '#d4c3a3', side: THREE.DoubleSide }),
@@ -690,7 +704,7 @@ export class HomeScene {
       target = new THREE.Object3D();
     source.position.y = height;
     target.position.y = 0.045;
-    root.add(target);
+    mount.add(target);
     source.target = target;
     source.name = 'light_' + marker.id;
     source.castShadow = true;
@@ -704,12 +718,12 @@ export class HomeScene {
     source.shadow.bias = -0.00015;
     source.shadow.normalBias = 0.025;
     source.shadow.needsUpdate = true;
-    root.add(source);
+    mount.add(source);
     if (marker.fixture && marker.fixture !== 'none') {
       const housing = basic('#434954', { metalness: 0.28 }),
         fixture = new THREE.Group();
       fixture.name = 'light_fixture_' + marker.fixture;
-      root.add(fixture);
+      mount.add(fixture);
       if (marker.fixture === 'strip') {
         const length = marker.fixture_length || 1.2;
         fixture.add(
@@ -780,7 +794,7 @@ export class HomeScene {
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.052;
     glow.name = 'colored_light_footprint';
-    root.add(glow);
+    mount.add(glow);
     this.lightActors.push({
       floor: floor.id,
       entity: marker.entity,
@@ -2196,7 +2210,11 @@ export class HomeScene {
   }
   buildFurniture(floor, item, parent) {
     const group = new THREE.Group();
-    group.position.set(item.position[0], 0.045 + (item.base_height ?? 0), item.position[1]);
+    group.position.set(
+      item.position[0],
+      0.045 + (item.base_height ?? 0) + itemElevation(item),
+      item.position[1],
+    );
     group.rotation.y = ((item.rotation || 0) * Math.PI) / 180;
     group.name = 'furniture_' + floor.id + '_' + item.id;
     group.userData = {
@@ -3043,7 +3061,11 @@ export class HomeScene {
     const previous = floor.furniture.findIndex((f) => f.id === item.id);
     if (previous < 0) return false;
     floor.furniture[previous] = structuredClone(item);
-    group.position.set(item.position[0], 0.045 + (item.base_height ?? 0), item.position[1]);
+    group.position.set(
+      item.position[0],
+      0.045 + (item.base_height ?? 0) + itemElevation(item),
+      item.position[1],
+    );
     group.userData.overviewOnly = Number.isFinite(item.base_height);
     group.visible = !group.userData.overviewOnly || this.editorExterior;
     this.sunlight.shadow.needsUpdate = true;
