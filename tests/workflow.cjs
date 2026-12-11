@@ -699,6 +699,22 @@ async function workflow() {
     assert.ok(Math.hypot(corners[1][0] - 8.5, corners[1][1] - 5.5) < 0.02, JSON.stringify(corners));
     await page.mouse.click(...sidePoint, { button: 'middle' });
     assert.equal((await road()).polygon.length, 4, 'middle-click on a corner removes it ' + (await cornerTrail()));
+    // A middle drag still pans the plan and never adds a corner.
+    const viewBox = () => editor.locator('svg.plan').getAttribute('viewBox');
+    const outlineBefore = JSON.stringify((await road()).polygon),
+      viewBefore = await viewBox();
+    const middleDrag = async (dx, dy) => {
+      await page.mouse.move(...sidePoint);
+      await page.mouse.down({ button: 'middle' });
+      await page.mouse.move(sidePoint[0] + dx / 2, sidePoint[1] + dy / 2);
+      await page.mouse.move(sidePoint[0] + dx, sidePoint[1] + dy);
+      await page.mouse.up({ button: 'middle' });
+    };
+    await middleDrag(60, 30);
+    assert.notEqual(await viewBox(), viewBefore, 'a middle drag pans the plan');
+    assert.equal(JSON.stringify((await road()).polygon), outlineBefore, 'a middle drag adds no corner');
+    await middleDrag(-60, -30);
+    assert.equal(JSON.stringify((await road()).polygon), outlineBefore);
     // Alt+click does the same for trackpads.
     await page.keyboard.down('Alt');
     await page.mouse.click(...(await planPoint([9.5, 6])));

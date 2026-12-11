@@ -224,3 +224,28 @@ kitchen.undo();
 assert.equal(kitchen.model.floors[0].furniture[2].elevation, 0.815);
 
 console.log('PASS: room movement, linked contents and openings, shared walls, docking, undo, room resizing, name placement, floor deletion, and stacking objects on furniture');
+
+// A corner added on a room side changes no wall; dragging it out cuts the wall
+// there and the door keeps its relative place on its piece.
+{
+  const em = await import('../custom_components/dimensional_home/frontend/editor-model.js');
+  const { insertCorner, removeCorner } = await import('../custom_components/dimensional_home/frontend/area-data.js');
+  const plan = em.blankModel(),
+    level = plan.floors[0],
+    office = em.addRoom(level, [0, 0], [6, 4]);
+  const front = level.walls.find((wall) => em.startOf(wall)[1] === 4 && wall.to[1] === 4);
+  em.placeOpening(level, [1.5, 4], 'door');
+  const walls = JSON.stringify(level.walls),
+    outline = office.polygon || em.rectangle(office.rect),
+    side = outline.findIndex((p, i) => p[1] === 4 && outline[(i + 1) % outline.length][1] === 4);
+  office.polygon = insertCorner(outline, side, [4, 4]);
+  assert.equal(JSON.stringify(level.walls), walls, 'adding a corner changes no wall');
+  assert.deepEqual(removeCorner(office.polygon, side + 1), outline);
+  const moved = office.polygon.map((p) => (p[0] === 4 && p[1] === 4 ? [4, 5] : [...p]));
+  em.reshapeRoom(level, office, moved);
+  assert.equal(level.walls.length, 5, 'the front wall is cut at the new corner');
+  assert.ok(level.walls.every((wall) => wall.id !== front.id || em.startOf(wall)[1] === 4));
+  const door = em.openingPoint(level, level.openings[0]);
+  assert.ok(Math.hypot(door[0] - 1.5, door[1] - 4.375) < 0.01, 'door keeps its place: ' + door);
+}
+console.log('PASS: room corners added on a side');

@@ -2420,6 +2420,8 @@ class DimensionalHomeEditor extends HTMLElement {
         corner,
         hit: target ? { kind: target.dataset.kind, id: target.dataset.id } : null,
         point: corner ? this.plan.rawPoint(event) : null,
+        // Panning moves x and y along; the start tells a click from a drag.
+        start: [event.clientX, event.clientY],
         x: event.clientX,
         y: event.clientY,
       };
@@ -2716,7 +2718,7 @@ class DimensionalHomeEditor extends HTMLElement {
     if (press.pan) this.pointerMove(kind, event);
     this.cancelPointer();
     if (press.corner) {
-      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5)
+      if (Math.hypot(event.clientX - press.start[0], event.clientY - press.start[1]) < 5)
         this.perform(() => this.editCorner(press.hit, press.point));
       return;
     }
