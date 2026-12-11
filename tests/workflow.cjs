@@ -455,6 +455,8 @@ async function workflow() {
       }, id);
     const placeCatalog = async (query, id, x, z) => {
       await action('tool-furniture');
+      // The catalog reopens in the room sets view used above.
+      await action('browse-models');
       await editor.locator('.catalog-search').fill(query);
       await editor.locator('[data-action=catalog-' + id + ']').waitFor();
       await action('catalog-' + id);
@@ -485,7 +487,7 @@ async function workflow() {
     const undoDepth = await page.evaluate(() => window.testEditor.session.undoStack.length);
     await action('stack-on-furniture');
     assert.equal(
-      await editor.locator('.status').textContent(),
+      await editor.locator('footer .status').textContent(),
       'There is no furniture below this object.',
       'books at ' + JSON.stringify((await floor()).furniture.at(-1).position),
     );
@@ -519,7 +521,7 @@ async function workflow() {
       0.76,
       'books on the table: ' + JSON.stringify({ books: stacked, table: (await floor()).furniture.at(-2) }),
     );
-    assert.equal(await editor.locator('.status').textContent(), 'Placed on the furniture below.');
+    assert.equal(await editor.locator('footer .status').textContent(), 'Placed on the furniture below.');
     assert.equal(await editor.locator('.inspector [data-field=elevation]').inputValue(), '0.76');
     await page.waitForFunction((id) => {
       const e = window.testEditor,
