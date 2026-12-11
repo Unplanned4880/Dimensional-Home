@@ -1558,10 +1558,13 @@ class DimensionalHomeEditor extends HTMLElement {
     item.polygon = outline;
     this.resurface(floor, item);
   }
-  // Furniture and devices on an outdoor surface follow its height.
-  resurface(floor, item) {
-    if (item.outdoor || floor.site?.surfaces?.includes(item))
-      for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
+  // Furniture and devices on an outdoor surface follow its height, and what
+  // rests on furniture stays on its top. Without an item, every surface counts.
+  resurface(floor, item = null) {
+    if (item && !(item.outdoor || floor.site?.surfaces?.includes(item))) return;
+    const follow = floor.furniture.map((piece) => keepResting(floor, piece));
+    for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
+    for (const done of follow) done();
   }
   async action(action) {
     // Any other action ends a pending double click on the plan.
@@ -2120,7 +2123,7 @@ class DimensionalHomeEditor extends HTMLElement {
       else if (kind === 'areas') {
         if (floor.areas) floor.areas = floor.areas.filter((item) => item.id !== id);
         if (floor.site) floor.site.surfaces = floor.site.surfaces.filter((item) => item.id !== id);
-        for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
+        this.resurface(floor);
       } else floor[kind] = floor[kind].filter((item) => item.id !== id);
     });
     this.pickItem();
@@ -2520,7 +2523,7 @@ class DimensionalHomeEditor extends HTMLElement {
           }
         }
         if (kind === 'areas' && (['level', 'incline', 'incline_toward'].includes(key) || key.startsWith('hill-')))
-          for (const object of [...floor.furniture, ...floor.markers]) setSurface(floor, object);
+          this.resurface(floor);
         follow?.();
       });
     } catch (error) {

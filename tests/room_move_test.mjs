@@ -391,3 +391,34 @@ console.log('PASS: room corners added on a side');
   assert.equal(get('box').elevation, 0.765);
 }
 console.log('PASS: objects resting on furniture move, turn, rise and drop with it');
+
+// When a hill under an outdoor table changes, the lamp on the table stays on
+// its top, even though the ground under each moves by a different amount.
+{
+  const em = await import('../custom_components/dimensional_home/frontend/editor-model.js');
+  const garden = em.blankModel().floors[0];
+  garden.areas = [
+    {
+      id: 'area-lawn',
+      name: 'Lawn',
+      outdoor: true,
+      material: 'grass',
+      polygon: [[0, 0], [10, 0], [10, 10], [0, 10]],
+      hills: [{ position: [5, 5], height: 1, size: 6 }],
+    },
+  ];
+  const table = { id: 'furniture-table', kind: 'table', position: [4.6, 5], size: [1.6, 0.9], rotation: 0 };
+  const lamp = { id: 'marker-lamp', kind: 'light', entity: 'light.garden', position: [5.1, 5], height: 0 };
+  garden.furniture.push(table);
+  garden.markers.push(lamp);
+  em.setSurface(garden, table);
+  em.setSurface(garden, lamp);
+  em.setElevation(lamp, em.stackElevation(garden, lamp));
+  assert.ok(em.restsOn(lamp, table), 'the lamp starts on the table');
+  garden.areas[0].hills[0].height = 2;
+  const follow = garden.furniture.map((piece) => em.keepResting(garden, piece));
+  for (const object of [...garden.furniture, ...garden.markers]) em.setSurface(garden, object);
+  for (const done of follow) done();
+  assert.ok(em.restsOn(lamp, table), 'the lamp is still on the table: ' + JSON.stringify({ lamp, table }));
+}
+console.log('PASS: objects on outdoor furniture follow the ground');
