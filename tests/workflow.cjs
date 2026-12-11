@@ -295,6 +295,17 @@ async function workflow() {
       'Grundriss und 3D-Ansicht an diese Etage anpassen',
     );
     assert.equal(await editor.locator('.inspector .inspector-group h3').first().textContent(), 'Name und Home Assistant');
+    // In German the tool search finds furniture by its German name, and Show all
+    // opens the catalog with the same search.
+    await picker.locator('summary').click();
+    await picker.locator('.tool-search').fill('Stuhl');
+    await picker.locator('[data-results=models] [data-action=catalog-kenney-chair]').waitFor();
+    assert.equal(await picker.locator('[data-results=models] h2').textContent(), 'Möbel');
+    assert.ok(await picker.locator('.tool-empty').isHidden());
+    await picker.locator('[data-action=search-catalog]').click();
+    await editor.locator('.catalog-dialog .catalog-list [data-action=catalog-kenney-chair]').waitFor();
+    assert.equal(await editor.locator('.catalog-search').inputValue(), 'Stuhl');
+    await action('close-catalog');
     await count('rooms', 1);
     await editor.locator('.ui-language').selectOption('en');
     const save = editor.getByRole('button', { name: 'Save', exact: true });
@@ -410,11 +421,32 @@ async function workflow() {
         .locator('[data-action=catalog-kenney-chair] img')
         .evaluate((el) => el.clientWidth > 85),
     );
-    await action('catalog-kenney-chair');
+    await action('close-catalog');
+    // The tool search finds furniture too, and the keyboard reaches the results.
+    // Choosing one places the model just like the catalog does.
+    await picker.locator('summary').click();
+    await toolSearch.fill('chair');
+    const chairResult = picker.locator('[data-results=models] [data-action=catalog-kenney-chair]');
+    await chairResult.waitFor();
+    assert.ok((await picker.locator('[data-results=models] [data-action^=catalog-]').count()) <= 8);
+    assert.ok(await picker.locator('.tool-empty').isHidden());
+    await toolSearch.press('ArrowDown');
+    assert.match(await editor.evaluate((el) => el.shadowRoot.activeElement.dataset.action), /^catalog-/);
+    await chairResult.click();
+    assert.equal(await picker.getAttribute('open'), null);
+    assert.deepEqual(
+      await page.evaluate(() => [window.testEditor.tool, window.testEditor.furniture.id]),
+      ['furniture', 'kenney-chair'],
+    );
     await editor.locator('.furniture-finish').selectOption('metal');
     await sceneClick(2, 2);
     await count('furniture', 1);
     assert.equal((await floor()).furniture[0].material, 'metal');
+    assert.equal((await floor()).furniture[0].asset, 'kenney-chair');
+    assert.equal(
+      (await floor()).furniture[0].kind,
+      await page.evaluate(() => window.testEditor.catalog.find((item) => item.id === 'kenney-chair').kind),
+    );
     await page.waitForFunction(() => {
       const viewer = window.testEditor.viewer;
       return [...viewer.furnitureGroups.values()].some((group) => group.children[0]?.isGroup);
@@ -1368,13 +1400,28 @@ async function workflow() {
       delete window.testEditor.pickItem;
       delete window.testEditor.focusName;
     });
+    // Two quick clicks on a handle of the selected room never start renaming.
+    await editor.locator('svg.plan').focus();
+    const handledRoom = (await floor()).rooms[0];
+    for (const handle of ['.room-handle[data-vertex="0"]', '.edge-handle[data-edge="1"]', '.plan .name-pin']) {
+      const box = await editor.locator(handle).first().boundingBox();
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+      assert.notEqual(await editor.evaluate((el) => el.shadowRoot.activeElement?.dataset.field), 'name', handle);
+      assert.deepEqual((await floor()).rooms[0], handledRoom, handle);
+    }
     // Room properties are grouped, and Delete is set apart at the end.
     assert.deepEqual(await editor.locator('.inspector .inspector-group h3').allTextContents(), [
       'Name & Home Assistant',
-      'Size',
+      'Size & position',
       'Look',
       'On the dashboard',
     ]);
+    // The title names the type and the room; the room name is never translated.
+    assert.equal(await editor.locator('.inspector .inspector-title b').textContent(), 'Room');
+    assert.equal(
+      await editor.locator('.inspector .inspector-title [data-user-text]').textContent(),
+      (await floor()).rooms[0].name,
+    );
     assert.equal(await editor.locator('.inspector .stack > .inspector-danger:last-child [data-action=delete]').count(), 1);
     // The floor shortcut text and position.
     await editor.locator('.floor-short-name').fill('GF');

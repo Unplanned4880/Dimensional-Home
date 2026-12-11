@@ -1102,6 +1102,24 @@ Drag the white diamond beside a side to bend it into a curve.|Ziehe die weiße R
   DE.set(en, de);
 }
 
+// Tool search for furniture, and the shared layout of the Properties panel.
+for (const row of `Find a tool or furniture…|Werkzeug oder Möbel suchen…
+Show all in the catalog|Alle im Katalog anzeigen
+Open the furniture catalog with this search|Möbelkatalog mit dieser Suche öffnen
+Room set|Möbelgruppe
+Roof shape|Dachform
+Height & slope|Höhe und Neigung
+Start X (m)|Anfang X (m)
+Start Z (m)|Anfang Z (m)
+End X (m)|Ende X (m)
+End Z (m)|Ende Z (m)
+Thickness (m)|Dicke (m)
+Cutaway height (m)|Schnitthöhe (m)
+Distance from wall start (m)|Abstand vom Wandanfang (m)
+Mounting height (m)|Montagehöhe (m)`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],
@@ -1158,7 +1176,7 @@ const rules = [
   [/^Openings overlap on wall (.+)\.$/, 'Öffnungen überlappen sich auf Wand $1.'],
   [/^Duplicate opening: (.+)$/, 'Doppelte Öffnung: $1'],
   [/^Invalid cover: (.+)$/, 'Ungültiger Rollladen: $1'],
-  [/^Point (\d+) ([XZ])$/, 'Punkt $1 $2'],
+  [/^Point (\d+) ([XZ])( \(m\))?$/, 'Punkt $1 $2$3'],
   [/^Remove point (\d+)$/, 'Punkt $1 entfernen'],
   [/^Hill (\d+) height \(m\)$/, 'Hügel $1: Höhe (m)'],
   [/^Hill (\d+) size \(m\)$/, 'Hügel $1: Größe (m)'],

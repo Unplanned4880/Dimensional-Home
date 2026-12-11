@@ -471,10 +471,27 @@ input[type="color"] {
   display: grid;
   gap: 8px;
 }
-.inspector .stack > b {
+/* Properties: the object type, then its name */
+.inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.inspector-title b {
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.1px;
+}
+.inspector-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 13px;
 }
 .catalog-list {
   display: grid;
@@ -1098,6 +1115,20 @@ svg.plan:focus-visible {
 }
 .tool-empty {
   margin: 9px 2px 4px;
+}
+/* Furniture found by the tool search */
+.tool-thumb {
+  overflow: hidden;
+  background: #0e1b23;
+}
+.tool-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.tool-options .tool-show-all {
+  grid-column: 1/-1;
+  color: var(--text-2);
 }
 .outdoor-segment {
   stroke: #89accc;
