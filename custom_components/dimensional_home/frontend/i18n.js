@@ -1084,7 +1084,18 @@ Invalid outdoor slope.|Ungültige Schräge einer Außenfläche.`.split('\n')) {
 // Tool search for furniture, and the shared layout of the Properties panel.
 for (const row of `Find a tool or furniture…|Werkzeug oder Möbel suchen…
 Show all in the catalog|Alle im Katalog anzeigen
-Open the furniture catalog with this search|Möbelkatalog mit dieser Suche öffnen`.split('\n')) {
+Open the furniture catalog with this search|Möbelkatalog mit dieser Suche öffnen
+Room set|Möbelgruppe
+Roof shape|Dachform
+Height & slope|Höhe und Neigung
+Start X (m)|Anfang X (m)
+Start Z (m)|Anfang Z (m)
+End X (m)|Ende X (m)
+End Z (m)|Ende Z (m)
+Thickness (m)|Dicke (m)
+Cutaway height (m)|Schnitthöhe (m)
+Distance from wall start (m)|Abstand vom Wandanfang (m)
+Mounting height (m)|Montagehöhe (m)`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
@@ -1144,7 +1155,7 @@ const rules = [
   [/^Openings overlap on wall (.+)\.$/, 'Öffnungen überlappen sich auf Wand $1.'],
   [/^Duplicate opening: (.+)$/, 'Doppelte Öffnung: $1'],
   [/^Invalid cover: (.+)$/, 'Ungültiger Rollladen: $1'],
-  [/^Point (\d+) ([XZ])$/, 'Punkt $1 $2'],
+  [/^Point (\d+) ([XZ])( \(m\))?$/, 'Punkt $1 $2$3'],
   [/^Remove point (\d+)$/, 'Punkt $1 entfernen'],
   [/^New outdoor areas get this surface: (.+)\.$/, (all, name) => 'Neue Außenflächen bekommen diesen Belag: ' + (DE.get(name) || name) + '.'],
   [/^(.+) show or hide$/, (all, name) => (DE.get(name) || name) + ' ein- oder ausblenden'],

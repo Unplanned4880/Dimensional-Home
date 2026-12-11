@@ -1366,10 +1366,16 @@ async function workflow() {
     // Room properties are grouped, and Delete is set apart at the end.
     assert.deepEqual(await editor.locator('.inspector .inspector-group h3').allTextContents(), [
       'Name & Home Assistant',
-      'Size',
+      'Size & position',
       'Look',
       'On the dashboard',
     ]);
+    // The title names the type and the room; the room name is never translated.
+    assert.equal(await editor.locator('.inspector .inspector-title b').textContent(), 'Room');
+    assert.equal(
+      await editor.locator('.inspector .inspector-title [data-user-text]').textContent(),
+      (await floor()).rooms[0].name,
+    );
     assert.equal(await editor.locator('.inspector .stack > .inspector-danger:last-child [data-action=delete]').count(), 1);
     // The floor shortcut text and position.
     await editor.locator('.floor-short-name').fill('GF');

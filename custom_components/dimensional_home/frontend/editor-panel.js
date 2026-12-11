@@ -3701,128 +3701,216 @@ class DimensionalHomeEditor extends HTMLElement {
     const host = this.$('.inspector'),
       item = this.item,
       kind = this.selection?.kind;
-    // Fields are grouped under short headings. A group without fields is left
-    // out; its hint is shown below the fields.
-    const group = (title, body, hint = '') =>
-      body
+    // Every panel has the same layout: a title line with the object type and
+    // its name, then these groups in this order, each only when it has fields:
+    //   Name & Home Assistant, Size & position, Look, the groups of this type
+    //   (extra, in their own order), On the dashboard.
+    // Then the actions, and Delete set apart at the bottom. Size & position
+    // always lists Width, Depth, Height, X, Z, Rotation, then the height above
+    // the floor. A group is its fields, or [fields, hint]; the hint is a note
+    // under the fields.
+    const group = (title, content) => {
+      const [body, hint] = Array.isArray(content) ? content : [content];
+      return body
         ? '<div class="inspector-group"><h3>' +
-          title +
-          '</h3><div class="fields">' +
-          body +
-          '</div>' +
-          (hint ? '<p class="note">' + hint + '</p>' : '') +
-          '</div>'
+            title +
+            '</h3><div class="fields">' +
+            body +
+            '</div>' +
+            (hint ? '<p class="note">' + hint + '</p>' : '') +
+            '</div>'
         : '';
+    };
+    const panel = ({
+      type,
+      name = '',
+      translateName = false,
+      notes = '',
+      home,
+      homeTitle = 'Name & Home Assistant',
+      size,
+      look,
+      extra = [],
+      dashboard,
+      actions = '',
+      remove = '',
+    }) =>
+      '<div class="stack"><div class="inspector-title"><b>' +
+      esc(type) +
+      '</b>' +
+      (name
+        ? '<span class="inspector-name"' + (translateName ? '' : ' data-user-text') + '>' + esc(name) + '</span>'
+        : '') +
+      '</div>' +
+      notes +
+      group(homeTitle, home) +
+      group('Size & position', size) +
+      group('Look', look) +
+      extra.map(([title, ...content]) => group(title, content)).join('') +
+      group('On the dashboard', dashboard) +
+      (actions ? '<div class="inspector-actions">' + actions + '</div>' : '') +
+      (remove ? '<div class="inspector-danger">' + remove + '</div>' : '') +
+      '</div>';
     const wide = (html) => '<div class="wide">' + html + '</div>';
-    // Delete and remove are set apart at the bottom.
-    const danger = (html) => '<div class="inspector-danger">' + html + '</div>';
+    const deleteButton = () =>
+      button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z." aria-keyshortcuts="Delete"');
+    const stackButton = () =>
+      button('stack-on-furniture', 'Put on the furniture below', 'class="wide" title="Place it on top of the furniture under its position"');
     const lockNote = (layer) =>
       this.canEdit(layer)
         ? ''
         : '<p class="note inspector-locked">This layer is locked or hidden. Change that under Layers in the Project panel to edit it.</p>';
+    const disableLocked = (layer) => {
+      if (!this.canEdit(layer))
+        for (const input of host.querySelectorAll('button,input,select')) input.disabled = true;
+    };
+    // While a device, light or weather station is being placed.
     if (['device', 'light', 'weather'].includes(this.tool)) {
       const domain =
         this.tool === 'light' ? 'light' : this.tool === 'weather' ? 'sensor,weather' : '';
-      host.innerHTML =
-        '<div class="stack"><b>' +
-        esc(TOOLS[this.tool]) +
-        '</b>' +
-        this.entityField('entity', 'Home Assistant entity', this.device, domain, true) +
-        (this.tool === 'light'
-          ? '<label>Fixture model<select class="fixture-choice">' +
-            Object.entries(LIGHT_FIXTURES)
-              .map(([key, name]) => option(key, name))
-              .join('') +
-            '</select></label>'
-          : '') +
-        '<p class="note">Choose an entity and click where to place it.</p></div>';
+      host.innerHTML = panel({
+        type: TOOLS[this.tool],
+        homeTitle: 'Home Assistant',
+        home: [
+          this.entityField('entity', 'Home Assistant entity', this.device, domain, true),
+          'Choose an entity and click where to place it.',
+        ],
+        extra:
+          this.tool === 'light'
+            ? [
+                [
+                  'Light fixture',
+                  '<label class="wide">Fixture model<select class="fixture-choice">' +
+                    Object.entries(LIGHT_FIXTURES)
+                      .map(([key, name]) => option(key, name))
+                      .join('') +
+                    '</select></label>',
+                ],
+              ]
+            : [],
+      });
       host.querySelector('.device-choice').value = this.device || '';
       if (this.tool === 'light') host.querySelector('.fixture-choice').value = this.fixture;
       return;
     }
+    // While a furniture model or a room set is being placed.
     if (this.tool === 'furniture') {
-      const label = this.roomSet?.label || this.furniture.label;
-      host.innerHTML =
-        '<div class="stack"><b>' +
-        esc(label) +
-        '</b>' +
-        (this.roomSet
+      host.innerHTML = panel({
+        type: this.roomSet ? 'Room set' : 'Furniture',
+        name: this.roomSet?.label || this.furniture.label,
+        translateName: true,
+        notes: this.roomSet
           ? '<p class="note">Click the floor plan or the 3D view to place the set. You can move each piece afterward.</p>'
-          : '<label>Finish<select class="furniture-finish">' + option('', 'Default') +
-            Object.entries(FINISHES).map(([key, name]) => option(key, name)).join('') +
-            '</select></label><p class="note">Click the floor plan or the 3D view to place the model.</p>') +
-        '</div>';
+          : '',
+        look: this.roomSet
+          ? ''
+          : [
+              '<label class="wide">Finish<select class="furniture-finish">' +
+                option('', 'Default') +
+                Object.entries(FINISHES)
+                  .map(([key, name]) => option(key, name))
+                  .join('') +
+                '</select></label>',
+              'Click the floor plan or the 3D view to place the model.',
+            ],
+      });
       if (!this.roomSet) host.querySelector('.furniture-finish').value = this.furnitureFinish;
       return;
     }
     if (kind === 'roof') {
-      const shape = item
-        ? select(
-            'roof_type',
-            'Type',
-            option('flat', 'Flat') + option('slope', 'Shed') + option('gable', 'Gable'),
-          ) +
+      const drawNote =
+        'Draw two corners, drag the roof to move it, or drag its corner handles. The 3D editor shows the roof while it is selected.';
+      const roofType = item
+        ? item.type === 'gable'
+          ? 'gable'
+          : item.type === 'slope' || item.slope
+            ? 'slope'
+            : 'flat'
+        : '';
+      host.innerHTML = panel({
+        type: 'Roof',
+        notes:
+          lockNote('roof') +
+          (item
+            ? ''
+            : '<p class="note">' +
+              drawNote +
+              '</p><p class="note">This floor has no roof yet. Add roof covers the whole floor. Draw footprint lets you click two corners.</p>'),
+        size: item && [
           number('width', 'Width (m)', item.width) +
-          number('depth', 'Depth (m)', item.depth) +
-          number('center0', 'Center X (m)', item.center[0]) +
-          number('center1', 'Center Z (m)', item.center[1])
-        : '';
-      const height = item
-        ? number(
-            'north_height',
-            item.type === 'gable' ? 'Eave height (m)' : 'Base height (m)',
-            item.north_height,
-          ) +
-          (item.type === 'gable' || item.type === 'slope' || item.slope
-            ? number('pitch', 'Pitch (%)', Math.round(item.slope * 1000) / 10)
-            : '') +
-          number('overhang', 'Overhang (m)', item.overhang ?? item.front_overhang ?? 0.25)
-        : '';
-      const look = item
-        ? field(
+            number('depth', 'Depth (m)', item.depth) +
+            number('center0', 'X (m)', item.center[0]) +
+            number('center1', 'Z (m)', item.center[1]),
+          drawNote,
+        ],
+        look:
+          item &&
+          field(
             'color',
             'Roof color',
             item.color || this.session.model.appearance?.roof || '#51636a',
             'color',
-          )
-        : '';
-      host.innerHTML =
-        '<div class="stack"><b>Roof</b>' +
-        lockNote('roof') +
-        '<p class="note">Draw two corners, drag the roof to move it, or drag its corner handles. The 3D editor shows the roof while it is selected.</p>' +
-        (item
-          ? ''
-          : '<p class="note">This floor has no roof yet. Add roof covers the whole floor. Draw footprint lets you click two corners.</p>') +
-        group('Shape', shape) +
-        group('Height', height) +
-        group('Look', look) +
-        '<div class="inspector-actions">' +
-        button('draw-roof', item ? 'Redraw footprint' : 'Draw footprint') +
-        (item ? '' : button('add-roof', 'Add roof', 'class="primary"')) +
-        '</div>' +
-        (item ? danger(button('remove-roof', 'Remove roof', 'class="danger"')) : '') +
-        '</div>';
-      if (item)
-        host.querySelector('select').value =
-          item.type === 'gable' ? 'gable' : item.type === 'slope' || item.slope ? 'slope' : 'flat';
-      if (!this.canEdit('roof'))
-        for (const input of host.querySelectorAll('button,input,select')) input.disabled = true;
+          ),
+        extra: [
+          [
+            'Roof shape',
+            item &&
+              select(
+                'roof_type',
+                'Type',
+                option('flat', 'Flat') + option('slope', 'Shed') + option('gable', 'Gable'),
+              ) +
+                number(
+                  'north_height',
+                  item.type === 'gable' ? 'Eave height (m)' : 'Base height (m)',
+                  item.north_height,
+                ) +
+                (item.type === 'gable' || item.type === 'slope' || item.slope
+                  ? number('pitch', 'Pitch (%)', Math.round(item.slope * 1000) / 10)
+                  : '') +
+                number('overhang', 'Overhang (m)', item.overhang ?? item.front_overhang ?? 0.25),
+          ],
+        ],
+        actions:
+          button('draw-roof', item ? 'Redraw footprint' : 'Draw footprint') +
+          (item ? '' : button('add-roof', 'Add roof', 'class="primary"')),
+        remove: item ? button('remove-roof', 'Remove roof', 'class="danger"') : '',
+      });
+      // By its field, not its place: the layout may change.
+      const roofSelect = host.querySelector('[data-field=roof_type]');
+      if (roofSelect) roofSelect.value = roofType;
+      disableLocked('roof');
       return;
     }
     if (kind === 'outdoor' && item) {
       const [x, z] = item.position,
         source = item.source,
-        solar = item.kind === 'collector' ? source.solar || {} : null;
-      const place =
+        solar = item.kind === 'collector' ? source.solar || {} : null,
+        panelKind = ['thermal', 'pv'].includes(item.kind);
+      const ends = item.end
+        ? number('end0', 'End X (m)', item.end[0]) + number('end1', 'End Z (m)', item.end[1])
+        : '';
+      const size =
+        (item.kind === 'fence' ? number('height', 'Height (m)', source.height || 1) : '') +
+        (panelKind
+          ? number('width', 'Width (m)', source.width) + number('length', 'Length (m)', source.length)
+          : '') +
+        (solar ? number('length', 'Panel length (m)', solar.length || 1.04) : '') +
         number('from0', 'X (m)', x) +
         number('from1', 'Z (m)', z) +
-        (item.end
-          ? number('end0', 'End X', item.end[0]) + number('end1', 'End Z', item.end[1])
-          : '');
-      const details =
+        ends +
+        (panelKind
+          ? number('rotation', 'Rotation (°)', source.rotation) +
+            number('tilt', 'Tilt (°)', source.tilt) +
+            number('level', 'Mount offset (m)', source.level) +
+            select(
+              'mount',
+              'Mount',
+              option('surface', 'Surface') + (this.floor.roof ? option('roof', 'Roof') : ''),
+            )
+          : '') +
         (item.kind === 'fence'
-          ? number('height', 'Height (m)', source.height || 1) +
-            number('level', 'Level (m)', source.level || 0) +
+          ? number('level', 'Level (m)', source.level || 0) +
             number('end_level', 'End level (m)', source.end_level ?? source.level ?? 0)
           : '') +
         (item.kind === 'retaining'
@@ -3830,42 +3918,22 @@ class DimensionalHomeEditor extends HTMLElement {
             number('top', 'Top (m)', source.top) +
             (source.end_top !== undefined ? number('end_top', 'End top (m)', source.end_top) : '')
           : '') +
-        (solar
-          ? number('count', 'Collectors', solar.count || 6) +
-            number('length', 'Panel length (m)', solar.length || 1.04) +
-            number('offset_y', 'Height offset (m)', solar.offset_y || 0)
-          : '') +
-        (['thermal', 'pv'].includes(item.kind)
-          ? number('width', 'Width (m)', source.width) +
-            number('length', 'Length (m)', source.length) +
-            number('tilt', 'Tilt (°)', source.tilt) +
-            number('rotation', 'Rotation (°)', source.rotation) +
-            number('level', 'Mount offset (m)', source.level) +
-            select(
-              'mount',
-              'Mount',
-              option('surface', 'Surface') + (this.floor.roof ? option('roof', 'Roof') : ''),
-            ) +
-            this.entityField('entity', 'Power or temperature sensor', source.entity, 'sensor')
-          : '');
-      host.innerHTML =
-        '<div class="stack"><b>' +
-        esc(OUTDOOR_TOOLS[item.kind] || 'Solar collector bank') +
-        '</b>' +
-        lockNote(kind) +
-        group(
-          'Position',
-          place,
-          item.end ? 'Or drag it or its end point on the plan.' : 'Or drag it on the plan.',
-        ) +
-        group('Details', details) +
-        danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z." aria-keyshortcuts="Delete"')) +
-        '</div>';
+        (solar ? number('offset_y', 'Height offset (m)', solar.offset_y || 0) : '');
+      host.innerHTML = panel({
+        type: OUTDOOR_TOOLS[item.kind] || 'Solar collector bank',
+        notes: lockNote(kind),
+        homeTitle: 'Home Assistant',
+        home: panelKind
+          ? this.entityField('entity', 'Power or temperature sensor', source.entity, 'sensor')
+          : '',
+        size: [size, item.end ? 'Or drag it or its end point on the plan.' : 'Or drag it on the plan.'],
+        extra: [['Details', solar ? number('count', 'Collectors', solar.count || 6) : '']],
+        remove: deleteButton(),
+      });
       for (const input of host.querySelectorAll('select'))
         input.value =
           source[input.dataset.field] || (input.dataset.field === 'mount' ? 'surface' : '');
-      if (!this.canEdit(kind))
-        for (const input of host.querySelectorAll('button,input,select')) input.disabled = true;
+      disableLocked(kind);
       return;
     }
     if (!item) {
@@ -3909,21 +3977,20 @@ class DimensionalHomeEditor extends HTMLElement {
       return;
     }
     // Where the name appears on the dashboard card.
-    const nameControls = () =>
+    const nameControls = () => [
       '<label class="toggle wide"><input type="checkbox" data-field="show_name"' +
-      (item.hide_label ? '' : ' checked') +
-      '> Show name on the dashboard</label>' +
-      (item.label_offset
-        ? button('reset-name', 'Reset name position', 'class="wide"')
-        : '');
-    const nameHint = 'Drag the yellow dot on the plan to move the name.';
+        (item.hide_label ? '' : ' checked') +
+        '> Show name on the dashboard</label>' +
+        (item.label_offset ? button('reset-name', 'Reset name position', 'class="wide"') : ''),
+      'Drag the yellow dot on the plan to move the name.',
+    ];
     const corners = (prefix, removable = false) =>
       '<details class="wide"><summary>Corner coordinates</summary><div class="fields">' +
       item.polygon
         .map(
           ([x, z], i, all) =>
-            number(prefix + '-' + i + '-0', 'Point ' + (i + 1) + ' X', x) +
-            number(prefix + '-' + i + '-1', 'Point ' + (i + 1) + ' Z', z) +
+            number(prefix + '-' + i + '-0', 'Point ' + (i + 1) + ' X (m)', x) +
+            number(prefix + '-' + i + '-1', 'Point ' + (i + 1) + ' Z (m)', z) +
             (removable && all.length > 3
               ? '<div class="wide corner-remove">' +
                 button('remove-corner-' + i, 'Remove point ' + (i + 1), 'class="link-button"') +
@@ -3941,35 +4008,30 @@ class DimensionalHomeEditor extends HTMLElement {
         : '') +
       '</div>';
     const position = item.position
-      ? number('position0', 'X', item.position[0]) + number('position1', 'Z', item.position[1])
+      ? number('position0', 'X (m)', item.position[0]) + number('position1', 'Z (m)', item.position[1])
       : '';
+    const dragHint = 'Or drag it on the plan or in 3D.';
     const sections = {
-      areas: () =>
-        group('Name & Home Assistant', wide(field('name', 'Name', item.name || 'Outdoor area')) + areaLink()) +
-        (item.outdoor || this.floor.site?.surfaces?.some((a) => a.id === item.id)
-          ? group(
-              'Surface',
-              select(
-                'material',
-                'Surface',
-                Object.entries(OUTDOOR_MATERIALS)
-                  .map(([k, v]) => option(k, v))
-                  .join(''),
-              ) +
-                number('level', 'Elevation (m)', item.level || 0) +
-                number('incline', 'Rise (m)', item.incline || 0) +
-                select(
-                  'incline_toward',
-                  'Rises toward',
-                  INCLINE_TOWARD.map(([degrees, name]) => option(String(degrees), name)).join('') +
-                    (INCLINE_TOWARD.some(([degrees]) => degrees === (item.incline_toward || 0))
-                      ? ''
-                      : option(String(item.incline_toward), item.incline_toward + '°')),
-                ),
-              'Elevation is the low side. Rise makes the surface a slope, for a driveway or the street.',
-            )
-          : '') +
-        group(
+      areas: () => {
+        const outdoor =
+          item.outdoor || this.floor.site?.surfaces?.some((a) => a.id === item.id);
+        // The groups of an area, in order. Outdoor areas get Height & slope;
+        // a group about the ground's shape (such as hills) belongs right after it.
+        const heightAndSlope = [
+          'Height & slope',
+          number('level', 'Elevation (m)', item.level || 0) +
+            number('incline', 'Rise (m)', item.incline || 0) +
+            select(
+              'incline_toward',
+              'Rises toward',
+              INCLINE_TOWARD.map(([degrees, name]) => option(String(degrees), name)).join('') +
+                (INCLINE_TOWARD.some(([degrees]) => degrees === (item.incline_toward || 0))
+                  ? ''
+                  : option(String(item.incline_toward), item.incline_toward + '°')),
+            ),
+          'Elevation is the low side. Rise makes the surface a slope, for a driveway or the street.',
+        ];
+        const shape = [
           'Shape',
           corners('vertex', true) +
             '<div class="wide inspector-actions">' +
@@ -3977,45 +4039,56 @@ class DimensionalHomeEditor extends HTMLElement {
             button('round-corners', 'Round corners', 'title="Cut every corner into two. Click again for rounder curves."') +
             '</div>',
           'Or drag the corners and sides on the plan. Middle-click or Alt+click a side to add a corner there, or a corner to remove it.',
-        ) +
-        group('On the dashboard', nameControls(), nameHint),
-      walls: () =>
-        group(
-          'Size & position',
+        ];
+        return {
+          type: outdoor ? 'Outdoor area' : 'Indoor area',
+          name: item.name,
+          home: wide(field('name', 'Name', item.name || 'Outdoor area')) + areaLink(),
+          look: outdoor
+            ? select(
+                'material',
+                'Surface',
+                Object.entries(OUTDOOR_MATERIALS)
+                  .map(([k, v]) => option(k, v))
+                  .join(''),
+              )
+            : '',
+          extra: [...(outdoor ? [heightAndSlope] : []), shape],
+          dashboard: nameControls(),
+        };
+      },
+      walls: () => ({
+        size: [
           number('length', 'Length (m)', Number(wallDimensions(item).length.toFixed(3))) +
-            number('angle', 'Angle (°)', Number(wallDimensions(item).angle.toFixed(3))) +
-            number('start0', 'Start X', startOf(item)[0]) +
-            number('start1', 'Start Z', startOf(item)[1]) +
-            number('to0', 'End X', item.to[0]) +
-            number('to1', 'End Z', item.to[1]),
+            number('thickness', 'Thickness (m)', item.thickness || 0.14) +
+            number('height', 'Cutaway height (m)', item.height || 1.15) +
+            number('start0', 'Start X (m)', startOf(item)[0]) +
+            number('start1', 'Start Z (m)', startOf(item)[1]) +
+            number('to0', 'End X (m)', item.to[0]) +
+            number('to1', 'End Z (m)', item.to[1]) +
+            number('angle', 'Angle (°)', Number(wallDimensions(item).angle.toFixed(3))),
           'Or drag the wall ends on the plan.',
-        ) +
-        group(
-          'Look',
-          number('height', 'Cutaway height', item.height || 1.15) +
-            number('thickness', 'Thickness', item.thickness || 0.14) +
-            field('color', 'Wall color', item.color || '#e4e0d6', 'color') +
-            select(
-              'glass_partition',
-              'Wall type',
-              option('solid', 'Solid') + option('glass', 'Glass'),
-            ),
-        ) +
-        group(
-          'Doors & windows',
-          button('wall-elevation', 'Wall elevation', 'class="wide" title="Open a front view to add doors and windows or to split the wall"'),
-        ),
-      rooms: () =>
-        group('Name & Home Assistant', wide(field('name', 'Name', item.name)) + areaLink()) +
-        group(
-          'Size',
-          item.polygon
-            ? corners('corner')
-            : number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3]),
-          'Or drag the corners and sides on the plan.',
-        ) +
-        group(
-          'Look',
+        ],
+        look:
+          field('color', 'Wall color', item.color || '#e4e0d6', 'color') +
+          select('glass_partition', 'Wall type', option('solid', 'Solid') + option('glass', 'Glass')),
+        extra: [
+          [
+            'Doors & windows',
+            button('wall-elevation', 'Wall elevation', 'class="wide" title="Open a front view to add doors and windows or to split the wall"'),
+          ],
+        ],
+      }),
+      rooms: () => ({
+        name: item.name,
+        home: wide(field('name', 'Name', item.name)) + areaLink(),
+        size: item.polygon
+          ? ''
+          : [
+              number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3]),
+              'Or drag the corners and sides on the plan.',
+            ],
+        look:
           select(
             'material',
             'Flooring',
@@ -4023,128 +4096,125 @@ class DimensionalHomeEditor extends HTMLElement {
               .map(([k, v]) => option(k, v))
               .join(''),
           ) + field('color', 'Floor color', item.color || '#ffffff', 'color'),
-        ) +
-        group('On the dashboard', nameControls(), nameHint),
-      openings: () =>
-        group(
-          'Position & size',
-          number('offset', 'Distance from wall start', item.offset) +
-            number('width', 'Width', item.width) +
-            number('height', 'Height', item.height ?? (item.kind === 'window' ? 1.1 : 2.05)) +
-            number('sill', 'Sill height', item.sill ?? 0),
-          'Or drag it along the wall on the plan.',
-        ) +
-        group(
-          'Home Assistant',
+        extra: item.polygon
+          ? [['Shape', corners('corner'), 'Or drag the corners and sides on the plan.']]
+          : [],
+        dashboard: nameControls(),
+      }),
+      openings: () => ({
+        type: OPENING_TITLE[item.kind] || TITLE.openings,
+        homeTitle: 'Home Assistant',
+        home:
           this.entityField('entity', 'Door or window contact', item.entity, 'binary_sensor') +
-            this.entityField('cover', 'Blind', item.cover, 'cover'),
-        ),
-      stairs: () =>
-        group(
-          'Position & size',
-          ['X', 'Z', 'Width', 'Depth']
-            .map((label, i) => number('rect' + i, label, item.rect[i]))
-            .join('') +
-            number('rise', 'Rise', item.rise || 3) +
-            number('rotation', 'Rotation °', item.rotation || 0),
+          this.entityField('cover', 'Blind', item.cover, 'cover'),
+        size: [
+          number('width', 'Width (m)', item.width) +
+            number('height', 'Height (m)', item.height ?? (item.kind === 'window' ? 1.1 : 2.05)) +
+            number('offset', 'Distance from wall start (m)', item.offset) +
+            number('sill', 'Sill height (m)', item.sill ?? 0),
+          'Or drag it along the wall on the plan.',
+        ],
+      }),
+      stairs: () => ({
+        size: [
+          number('rect2', 'Width (m)', item.rect[2]) +
+            number('rect3', 'Depth (m)', item.rect[3]) +
+            number('rise', 'Height (m)', item.rise || 3) +
+            number('rect0', 'X (m)', item.rect[0]) +
+            number('rect1', 'Z (m)', item.rect[1]) +
+            number('rotation', 'Rotation (°)', item.rotation || 0),
           'Or drag the stairs on the plan.',
-        ),
-      furniture: () =>
-        group(
-          'Name & Home Assistant',
+        ],
+      }),
+      furniture: () => ({
+        name: item.name,
+        home: [
           wide(field('name', 'Name', item.name || FURNITURE[item.kind][0])) +
             this.entityField('entity', 'Linked entity', item.entity),
           'The linked entity appears as a button on the dashboard.',
-        ) +
-        group(
-          'Size & position',
-          number('size0', 'Width', item.size[0]) +
-            number('size1', 'Depth', item.size[1]) +
-            number('height', 'Height', item.height ?? 0.8) +
-            number('rotation', 'Rotation °', item.rotation || 0) +
+        ],
+        size: [
+          number('size0', 'Width (m)', item.size[0]) +
+            number('size1', 'Depth (m)', item.size[1]) +
+            number('height', 'Height (m)', item.height ?? 0.8) +
             position +
+            number('rotation', 'Rotation (°)', item.rotation || 0) +
             number('elevation', 'Height above floor (m)', item.elevation || 0) +
-            button('stack-on-furniture', 'Put on the furniture below', 'class="wide" title="Place it on top of the furniture under its position"'),
-          'Or drag it on the plan or in 3D.',
-        ) +
-        group(
-          'Look',
+            stackButton(),
+          dragHint,
+        ],
+        look:
           field('color', 'Color', item.color || '#a38b72', 'color') +
-            select(
-              'material',
-              'Finish',
-              Object.entries(FINISHES)
-                .map(([k, v]) => option(k, v))
-                .join(''),
-            ),
-        ),
-      markers: () =>
-        '<p class="note">' +
-        esc(t(language(), item.kind === 'weather' ? 'Weather station' :
-          classifyEntity(item.entity, this._hass?.states?.[item.entity], item).label)) +
-        '</p>' +
-        group(
-          'Home Assistant',
-          this.entityField(
+          select(
+            'material',
+            'Finish',
+            Object.entries(FINISHES)
+              .map(([k, v]) => option(k, v))
+              .join(''),
+          ),
+        actions: button('duplicate', 'Duplicate', 'title="Duplicate this piece (Ctrl+D)"'),
+      }),
+      markers: () => {
+        const weather = item.kind === 'weather';
+        return {
+          type: weather
+            ? 'Weather station'
+            : classifyEntity(item.entity, this._hass?.states?.[item.entity], item).label || TITLE.markers,
+          name: item.entity ? this.entityLabel(item.entity) : '',
+          homeTitle: 'Home Assistant',
+          home: this.entityField(
             'entity',
             'Home Assistant entity',
             item.entity,
-            item.kind === 'weather' ? 'sensor,weather' : '',
+            weather ? 'sensor,weather' : '',
           ),
-        ) +
-        group(
-          'Placement',
-          (item.kind === 'weather'
-            ? number('height', 'Station height (m)', item.height || 2.7) +
-              number('mount_height', 'Mount offset (m)', item.mount_height || 0)
-            : number('height', 'Mounting height', item.height ?? (item.kind === 'light' ? 2.6 : 0))) +
-            position +
-            (item.kind === 'weather'
-              ? ''
-              : number('elevation', 'Height above floor (m)', item.elevation || 0) +
-                button('stack-on-furniture', 'Put on the furniture below', 'class="wide" title="Place it on top of the furniture under its position"')),
-          'Or drag it on the plan or in 3D.',
-        ) +
-        (item.kind === 'weather'
-          ? group(
-              'Weather sensors',
-              Object.entries(WEATHER_FIELDS)
-                .map(([key, [label, domain]]) =>
-                  this.entityField('weather-' + key, label, item.weather_entities?.[key], domain),
-                )
-                .join(''),
-            )
-          : '') +
-        (item.kind === 'light'
-          ? group(
+          size: [
+            (weather
+              ? number('height', 'Station height (m)', item.height || 2.7)
+              : number('height', 'Mounting height (m)', item.height ?? (item.kind === 'light' ? 2.6 : 0))) +
+              position +
+              (weather
+                ? number('mount_height', 'Mount offset (m)', item.mount_height || 0)
+                : number('elevation', 'Height above floor (m)', item.elevation || 0) + stackButton()),
+            dragHint,
+          ],
+          extra: [
+            [
               'Light fixture',
-              select(
-                'fixture',
-                'Fixture model',
-                Object.entries(LIGHT_FIXTURES)
-                  .map(([key, label]) => option(key, label))
-                  .join(''),
-              ) +
-                (item.fixture === 'strip'
-                  ? number('fixture_length', 'Length (m)', item.fixture_length || 1.2) +
-                    number('fixture_rotation', 'Rotation (°)', item.fixture_rotation || 0)
-                  : ''),
-            )
-          : ''),
+              item.kind === 'light'
+                ? select(
+                    'fixture',
+                    'Fixture model',
+                    Object.entries(LIGHT_FIXTURES)
+                      .map(([key, label]) => option(key, label))
+                      .join(''),
+                  ) +
+                  (item.fixture === 'strip'
+                    ? number('fixture_length', 'Length (m)', item.fixture_length || 1.2) +
+                      number('fixture_rotation', 'Rotation (°)', item.fixture_rotation || 0)
+                    : '')
+                : '',
+            ],
+            [
+              'Weather sensors',
+              weather
+                ? Object.entries(WEATHER_FIELDS)
+                    .map(([key, [label, domain]]) =>
+                      this.entityField('weather-' + key, label, item.weather_entities?.[key], domain),
+                    )
+                    .join('')
+                : '',
+            ],
+          ],
+        };
+      },
     };
-    host.innerHTML =
-      '<div class="stack"><b>' +
-      ((kind === 'openings' && OPENING_TITLE[item.kind]) || TITLE[kind]) +
-      '</b>' +
-      lockNote(kind) +
-      sections[kind]() +
-      (kind === 'furniture'
-        ? '<div class="inspector-actions">' +
-          button('duplicate', 'Duplicate', 'title="Duplicate this piece (Ctrl+D)"') +
-          '</div>'
-        : '') +
-      danger(button('delete', 'Delete', 'class="danger" title="You can undo this with Ctrl+Z." aria-keyshortcuts="Delete"')) +
-      '</div>';
+    host.innerHTML = panel({
+      type: TITLE[kind],
+      notes: lockNote(kind),
+      remove: deleteButton(),
+      ...sections[kind](),
+    });
     for (const input of host.querySelectorAll('select'))
       input.value = input.dataset.field.startsWith('weather-')
         ? item.weather_entities?.[input.dataset.field.slice(8)] || ''
@@ -4158,8 +4228,7 @@ class DimensionalHomeEditor extends HTMLElement {
               : 'solid'
             : item[input.dataset.field] ||
               (input.dataset.field === 'material' ? (kind === 'rooms' ? 'wood' : 'matte') : '');
-    if (!this.canEdit(kind))
-      for (const input of host.querySelectorAll('button,input,select')) input.disabled = true;
+    disableLocked(kind);
   }
 }
 

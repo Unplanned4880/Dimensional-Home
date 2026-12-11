@@ -471,10 +471,27 @@ input[type="color"] {
   display: grid;
   gap: 8px;
 }
-.inspector .stack > b {
+/* Properties: the object type, then its name */
+.inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.inspector-title b {
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.1px;
+}
+.inspector-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 13px;
 }
 .catalog-list {
   display: grid;
