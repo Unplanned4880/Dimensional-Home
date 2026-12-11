@@ -729,6 +729,26 @@ async function workflow() {
     assert.equal((await road()).polygon.length, 11);
     for (let i = 0; i < 9; i++) await action('undo');
     assert.deepEqual(await model(), beforeSurfaces, 'undo restores the plan before the road');
+    // The Path tool widens a clicked centre line into an outdoor area. A
+    // double-click on the last point finishes it, in one undo step.
+    await action('tool-path');
+    await editor.locator('.path-preset').selectOption('sidewalk');
+    assert.equal(await editor.locator('.path-width').inputValue(), '1.5');
+    await planClick(7.5, 5.5);
+    await planClick(9.5, 5.5);
+    assert.equal(await editor.locator('svg.plan .guide polygon').count(), 1, 'the strip is previewed');
+    const lastPoint = await planPoint([9.5, 6.5]);
+    await page.mouse.dblclick(...lastPoint);
+    const sidewalk = (await floor()).areas.at(-1);
+    assert.deepEqual(
+      [sidewalk.material, sidewalk.name, sidewalk.outdoor, sidewalk.polygon.length],
+      ['concrete', 'Sidewalk', true, 6],
+      JSON.stringify(sidewalk),
+    );
+    assert.deepEqual(sidewalk.polygon, [[7.5, 6.25], [8.75, 6.25], [8.75, 6.5], [10.25, 6.5], [10.25, 4.75], [7.5, 4.75]]);
+    assert.equal(await page.evaluate(() => window.testEditor.tool), 'select');
+    await action('undo');
+    assert.deepEqual(await model(), beforeSurfaces, 'one undo removes the path');
     await action('tool-outdoor');
     await editor.locator('.outdoor-material').selectOption('deck');
     await action('tool-select');
