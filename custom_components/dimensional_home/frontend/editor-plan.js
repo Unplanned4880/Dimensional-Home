@@ -523,6 +523,20 @@ export class FloorPlan {
           )
         : '');
   }
+  // The strip a new path covers, its centre line and the points clicked so far.
+  // Without an outline (the path crosses itself) only the line shows, in red.
+  pathGuide(points, outline, cursor = null) {
+    const target = this.svg.querySelector('.guide');
+    if (!target) return;
+    const centre = cursor ? [...points, cursor] : points;
+    target.innerHTML =
+      (outline ? polygon(outline) : '') +
+      (centre.length >= 2
+        ? '<polyline class="path-centre' + (outline ? '' : ' path-invalid') + '" points="' +
+          centre.map((p) => p.join(',')).join(' ') + '"/>'
+        : '') +
+      points.map((p) => circle(p, 0.075)).join('');
+  }
   guide(start, end, tool) {
     const target = this.svg.querySelector('.guide');
     if (!target) return;

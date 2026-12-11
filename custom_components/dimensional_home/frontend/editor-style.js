@@ -1980,6 +1980,30 @@ dialog::backdrop {
   min-height: 30px;
   padding: 4px 6px;
 }
+.path-tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.path-tools select {
+  min-height: 30px;
+  padding: 4px 6px;
+}
+.path-tools input {
+  width: 64px;
+  min-height: 30px;
+  padding: 4px 6px;
+}
+.guide .path-centre {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 0.035;
+  stroke-dasharray: 0.1 0.06;
+}
+.guide .path-invalid {
+  stroke: #ff8a80;
+  stroke-dasharray: none;
+}
 .incline-mark polyline {
   fill: none;
   stroke: #f0c36a;

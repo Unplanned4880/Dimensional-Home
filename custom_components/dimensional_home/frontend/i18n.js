@@ -1048,6 +1048,22 @@ Paved area|Pflasterfläche
 Concrete area|Betonfläche
 Gravel path|Kiesweg
 Road|Straße
+Path|Weg
+Path type|Wegart
+Garden path|Gartenweg
+Sidewalk|Gehweg
+The kind of path to draw|Die Art des Wegs, den du zeichnest
+The width of the new path|Die Breite des neuen Wegs
+Finish path|Weg abschließen
+Create the path. You can also double-click the last point or press Enter.|Weg erstellen. Du kannst auch auf den letzten Punkt doppelklicken oder die Eingabetaste drücken.
+Choose a path, driveway or road, click points along its middle, then double-click the last point.|Wähle einen Weg, eine Einfahrt oder eine Straße, klicke Punkte entlang der Mitte und doppelklicke dann auf den letzten Punkt.
+Click points along the middle of the path, then double-click the last point or press Enter.|Klicke Punkte entlang der Wegmitte und doppelklicke dann auf den letzten Punkt oder drücke die Eingabetaste.
+Click at least two points for a path.|Klicke mindestens zwei Punkte für einen Weg.
+Enter a path width.|Gib eine Wegbreite ein.
+The path crosses itself. Draw it with gentler turns.|Der Weg kreuzt sich selbst. Zeichne ihn mit sanfteren Kurven.
+Finish the path before adding more points.|Schließe den Weg ab, bevor du weitere Punkte hinzufügst.
+Choose a path width from 0.2 to 20 m.|Wähle eine Wegbreite von 0,2 bis 20 m.
+Path created. Drag its corners to adjust it, or change its surface in Properties.|Weg erstellt. Ziehe an den Ecken, um ihn anzupassen, oder ändere den Belag unter Eigenschaften.
 Outdoor|Außen
 Choose a surface such as lawn, gravel or asphalt, then draw it outside the house.|Wähle einen Belag wie Rasen, Kies oder Asphalt und zeichne die Fläche rund ums Haus.
 The surface of the new outdoor area|Belag der neuen Außenfläche
