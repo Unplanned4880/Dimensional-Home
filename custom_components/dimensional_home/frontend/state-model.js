@@ -1,4 +1,4 @@
-import { areaContains, MAX_HILLS, surfaceLevel, validHill } from './area-data.js';
+import { areaContains, floorHeightAt, MAX_HILLS, surfaceLevel, validHill } from './area-data.js';
 import { binarySensorLabel } from './entity-types.js';
 import { MAX_EXTRA_ROOFS, mountRoof, roofHeight } from './roof-data.js';
 const rectangleFor = ([x, z, w, d]) => [
@@ -407,6 +407,21 @@ export function validateModel(model) {
         (item.hide_label !== undefined && typeof item.hide_label !== 'boolean')
       )
         throw Error('Invalid name position.');
+    const outside = (value, low, high) =>
+      value !== undefined && (!Number.isFinite(value) || value < low || value > high);
+    for (const room of floor.rooms)
+      if (outside(room.elevation, -1.5, 3)) throw Error('Invalid room floor height.');
+    if (
+      floor.builtins !== undefined &&
+      floor.builtins !== null &&
+      (!Array.isArray(floor.builtins) ||
+        floor.builtins.some((item) => !item || outside(item.elevation, -3, 10)))
+    )
+      throw Error('Invalid built-in height.');
+    // Optional: left out of this floor's inside view on the dashboard.
+    for (const item of [...floor.rooms, ...(floor.areas || []), ...(floor.site?.surfaces || [])])
+      if (item.hide_in_floor_view !== undefined && typeof item.hide_in_floor_view !== 'boolean')
+        throw Error('Invalid floor view setting.');
     if (walls.size !== floor.walls.length) throw Error('Duplicate wall ID.');
     for (const wall of floor.walls) {
       const a = wall.from_ || wall.from;
@@ -638,7 +653,8 @@ export function locateModelEntity(model, entity, floorId) {
       roomId: room?.id || null,
       roomName: room?.name || floor.name,
       position,
-      worldY: floor.elevation + (outdoor ? y : 1.15 + lift),
+      worldY:
+        floor.elevation + (outdoor ? y : 1.15 + lift + (opening ? 0 : floorHeightAt(floor, position))),
       outdoor,
       itemElevation: lift,
     };

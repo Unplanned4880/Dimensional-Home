@@ -1361,6 +1361,42 @@ summary::marker {
   opacity: 0.45;
   font-style: italic;
 }
+/* Rooms and areas left out of the dashboard's floor view. Units are metres. */
+.plan .floor-view-hidden {
+  fill-opacity: 0.35;
+  stroke-width: 0.04;
+  stroke-dasharray: 0.14 0.09;
+}
+/* The Floor view list in Properties when nothing is selected. */
+.floor-view-list {
+  display: grid;
+  gap: 2px;
+}
+.floor-view-item {
+  min-height: 32px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.floor-view-item:hover {
+  background: #ffffff0d;
+}
+.floor-view-item span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.floor-view-item small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+.floor-view-item:has(input:not(:checked)) span {
+  color: var(--muted);
+}
+.floor-view-group > button {
+  justify-self: start;
+}
 .floor-badge circle {
   fill: #22314df2;
   stroke: #a9bfff;

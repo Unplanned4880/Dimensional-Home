@@ -2301,6 +2301,252 @@ async function workflow() {
       false,
     );
     console.log('PASS: update notice when the server runs a newer version.');
+    {
+      // A raised room floor: the room's floor and the furniture in it rise in
+      // 3D, the plan tags the room with its height, and undo lowers it again.
+      const setup = await page.evaluate(() => {
+        const ed = window.testEditor,
+          room = ed.floor.rooms.find((r) => r.material !== 'stairs' && !r.elevation);
+        if (!room) return null;
+        const [x, z, w, d] = room.rect;
+        const center = room.polygon
+          ? room.polygon.reduce((s, p) => [s[0] + p[0] / room.polygon.length, s[1] + p[1] / room.polygon.length], [0, 0])
+          : [x + w / 2, z + d / 2];
+        ed.edit((floor) =>
+          floor.furniture.push({ id: 'height-test-table', kind: 'table', position: center, size: [0.6, 0.6], rotation: 0 }),
+        );
+        ed.pickItem('rooms', ed.floor.rooms.find((r) => r.id === room.id));
+        return { floorId: ed.floor.id, roomId: room.id };
+      });
+      assert.ok(setup, 'a room to raise');
+      const heights = () =>
+        page.evaluate(({ floorId, roomId }) => {
+          const scene = window.testEditor.viewer?.scene,
+            floor = scene?.getObjectByName('room_' + floorId + '_' + roomId),
+            table = scene?.getObjectByName('furniture_' + floorId + '_height-test-table');
+          if (!floor || !table) return null;
+          floor.updateMatrixWorld(true);
+          floor.geometry.computeBoundingBox();
+          const top = floor.geometry.boundingBox.clone().applyMatrix4(floor.matrixWorld).max.y;
+          return [top, table.getWorldPosition(table.position.clone()).y];
+        }, setup);
+      await page.waitForFunction(() => !window.testEditor.busy && window.testEditor.viewer);
+      await page.waitForFunction(
+        (args) => !!window.testEditor.viewer?.scene.getObjectByName('furniture_' + args.floorId + '_height-test-table'),
+        setup,
+      );
+      const before = await heights();
+      assert.ok(before, 'the room floor and the table are in the 3D view');
+      const input = editor.locator('.inspector [data-field="elevation"]');
+      assert.equal(await input.isEnabled(), true, 'the floor height field can be edited');
+      await input.fill('0.45');
+      await input.press('Tab');
+      await page.waitForFunction(
+        ({ floorId, roomId }) =>
+          window.testEditor.session.model.floors
+            .find((f) => f.id === floorId)
+            .rooms.find((r) => r.id === roomId).elevation === 0.45,
+        setup,
+      );
+      await page.waitForFunction(
+        ({ floorId, roomId, top }) => {
+          const floor = window.testEditor.viewer?.scene.getObjectByName('room_' + floorId + '_' + roomId);
+          if (!floor) return false;
+          floor.updateMatrixWorld(true);
+          floor.geometry.computeBoundingBox();
+          return floor.geometry.boundingBox.clone().applyMatrix4(floor.matrixWorld).max.y > top + 0.4;
+        },
+        { ...setup, top: before[0] },
+      );
+      const raised = await heights();
+      assert.ok(Math.abs(raised[0] - before[0] - 0.45) < 0.002, 'the floor rose by 0.45 m: ' + raised + ' / ' + before);
+      assert.ok(Math.abs(raised[1] - before[1] - 0.45) < 0.002, 'the table rose with it: ' + raised + ' / ' + before);
+      await editor.locator('svg.plan .room-height').first().waitFor();
+      assert.deepEqual(await editor.locator('svg.plan .room-height').allTextContents(), ['+0.45 m']);
+      await action('undo');
+      await page.waitForFunction(
+        ({ floorId, roomId }) =>
+          !('elevation' in
+            window.testEditor.session.model.floors.find((f) => f.id === floorId).rooms.find((r) => r.id === roomId)),
+        setup,
+      );
+      assert.equal(await editor.locator('svg.plan .room-height').count(), 0, 'undo removes the height tag');
+      await page.waitForFunction(
+        ({ floorId, roomId, top }) => {
+          const floor = window.testEditor.viewer?.scene.getObjectByName('room_' + floorId + '_' + roomId);
+          if (!floor) return false;
+          floor.updateMatrixWorld(true);
+          floor.geometry.computeBoundingBox();
+          return Math.abs(floor.geometry.boundingBox.clone().applyMatrix4(floor.matrixWorld).max.y - top) < 0.002;
+        },
+        { ...setup, top: before[0] },
+      );
+      await action('undo');
+      await page.waitForFunction(
+        () => !window.testEditor.session.model.floors.some((f) => f.furniture.some((i) => i.id === 'height-test-table')),
+      );
+      console.log('PASS: raised room floor in the editor, the 3D view and the plan, and undo.');
+    }
+
+    // Floor view: a room left out of a storey's inside view, chosen in the
+    // editor and changed per device with the card's Rooms list.
+    {
+      await page.evaluate(() => (window.floorViewSession = window.testEditor.session));
+      await action('new-project');
+      await action('start-demo');
+      await page.waitForFunction(
+        () =>
+          !window.testEditor.busy &&
+          window.testEditor.session !== window.floorViewSession &&
+          window.testEditor.session.model.floors.some((floor) => floor.id === 'ground'),
+      );
+      if ((await floor()).id !== 'ground')
+        await page.evaluate(() => window.testEditor.chooseFloor('ground'));
+      await page.waitForFunction(() => window.testEditor.floor.rooms.some((room) => room.id === 'kitchen'));
+      if (await editor.locator('#properties-sidebar').isHidden())
+        await action('toggle-properties-sidebar');
+      await page.evaluate(() => window.testEditor.pickItem('rooms', null));
+      const kitchenBox = editor.locator('.inspector [data-floor-view="room:kitchen"]');
+      assert.equal(await kitchenBox.isChecked(), true);
+      await kitchenBox.uncheck();
+      await page.waitForFunction(
+        () => window.testEditor.floor.rooms.find((room) => room.id === 'kitchen').hide_in_floor_view === true,
+      );
+      await editor.locator('svg.plan .room.floor-view-hidden').waitFor();
+      assert.equal(await editor.locator('.inspector [data-floor-view="room:kitchen"]').isChecked(), false);
+      await editor.locator('.inspector [data-action="floor-view-show-all"]').waitFor();
+      // The editor's own 3D view keeps showing the room.
+      assert.notEqual(
+        await page.evaluate(() => {
+          const object = window.testEditor.viewer?.scene.getObjectByName('room_ground_kitchen');
+          if (!object) return 'no 3D view';
+          for (let node = object; node; node = node.parent) if (!node.visible) return false;
+          return true;
+        }),
+        false,
+      );
+      await page.evaluate(() => {
+        window.floorViewModel = structuredClone(window.testEditor.session.model);
+        localStorage.removeItem('dimensional-home-floor-view:floor-view:ground');
+      });
+      const addFloorViewCard = () =>
+        page.evaluate((version) => {
+          const model = window.floorViewModel,
+            card = document.createElement('dimensional-home-card');
+          card.id = 'fv-card';
+          card.setConfig({
+            project_id: 'floor-view',
+            default_view: 'floor',
+            default_floor: 'ground',
+            height: 560,
+            effects: { transition: 'none', quality: 'low' },
+          });
+          card.hass = {
+            ...window.hass,
+            connection: { subscribeMessage: async () => () => {} },
+            callWS: async (msg) => {
+              if (msg.type === 'dimensional_home/get')
+                return structuredClone({ model, revision: 1, project_id: 'floor-view', project_revision: 1, version });
+              throw Error(msg.type);
+            },
+          };
+          document.body.append(card);
+        }, VERSION);
+      const floorViewReady = (floorId) =>
+        page.waitForFunction((floorId) => {
+          const c = document.getElementById('fv-card')?.core;
+          return c?.viewer && c.$('.loading').hidden && !c.viewer.transition && c.viewer.floorId === floorId;
+        }, floorId);
+      const shownInCard = () =>
+        page.evaluate(() => {
+          const viewer = document.getElementById('fv-card').core.viewer,
+            shown = (name) => {
+              const object = viewer.scene.getObjectByName(name);
+              if (!object) return 'missing ' + name;
+              for (let node = object; node; node = node.parent) if (!node.visible) return false;
+              return true;
+            };
+          return {
+            kitchen: shown('room_ground_kitchen'),
+            fridge: shown('furniture_ground_kitchen-fridge'),
+            dining: shown('room_ground_dining'),
+          };
+        });
+      await addFloorViewCard();
+      await floorViewReady('ground');
+      const fvCard = page.locator('#fv-card dimensional-home-card-core');
+      assert.deepEqual(await shownInCard(), { kitchen: false, fridge: false, dining: true }, 'Inside view without the Kitchen');
+      assert.equal(await fvCard.locator('.room-label[data-room="kitchen"]').count(), 0);
+      assert.equal(await fvCard.locator('.area-bar button').filter({ hasText: 'Kitchen' }).count(), 0);
+      const roomsButton = fvCard.locator('.floor-rooms-button');
+      const listed = await page.evaluate(() => {
+        const ground = window.floorViewModel.floors.find((f) => f.id === 'ground'),
+          areas = new Set([...(ground.areas || []), ...(ground.site?.surfaces || [])].map((a) => a.id));
+        return ground.rooms.filter((room) => room.material !== 'stairs').length + areas.size;
+      });
+      assert.equal(await roomsButton.locator('.floor-rooms-count').textContent(), listed - 1 + '/' + listed);
+      // The whole house view still shows the house, Kitchen included.
+      await fvCard.locator('.floor-button[data-floor="house"]').click();
+      await floorViewReady('house');
+      assert.equal(await roomsButton.isVisible(), false);
+      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: true, dining: true }, 'House view');
+      await fvCard.locator('.floor-button[data-floor="ground"]').click();
+      await floorViewReady('ground');
+      assert.deepEqual(await shownInCard(), { kitchen: false, fridge: false, dining: true }, 'Inside again');
+      // The Rooms list shows it again on this device.
+      await roomsButton.click();
+      const cardKitchen = fvCard.locator('[data-floor-view-item="room:kitchen"]');
+      await cardKitchen.waitFor();
+      await page.waitForFunction(() =>
+        document.getElementById('fv-card').core.shadowRoot.activeElement?.matches('[data-floor-view-item]'),
+      );
+      assert.equal(await roomsButton.getAttribute('aria-expanded'), 'true');
+      assert.equal(await cardKitchen.isChecked(), false);
+      await cardKitchen.check();
+      await page.waitForFunction(() => {
+        const object = document.getElementById('fv-card').core.viewer.scene.getObjectByName('room_ground_kitchen');
+        for (let node = object; node; node = node.parent) if (!node.visible) return false;
+        return true;
+      });
+      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: true, dining: true }, 'Shown from the Rooms list');
+      await fvCard.locator('.room-label[data-room="kitchen"]').waitFor({ state: 'attached' });
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('dimensional-home-floor-view:floor-view:ground')),
+        '{"room:kitchen":true}',
+      );
+      await fvCard.locator('[data-action="floor-view-reset"]').waitFor();
+      // Escape closes only the list and returns to the button.
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() =>
+        document.getElementById('fv-card').core.shadowRoot.activeElement?.matches('.floor-rooms-button'),
+      );
+      assert.equal(await cardKitchen.count(), 0);
+      assert.equal(await roomsButton.getAttribute('aria-expanded'), 'false');
+      // The choice survives a reload of the card.
+      await page.locator('#fv-card').evaluate((card) => card.remove());
+      await addFloorViewCard();
+      await floorViewReady('ground');
+      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: true, dining: true }, 'After a reload');
+      assert.equal(await roomsButton.locator('.floor-rooms-count').isHidden(), true);
+      await page.locator('#fv-card').evaluate((card) => card.setConfig({ ...card.config, language: 'de' }));
+      await roomsButton.filter({ hasText: 'Räume' }).waitFor();
+      // Reset returns to the setting saved in the editor.
+      await roomsButton.click();
+      await fvCard.locator('.drawer h2').filter({ hasText: 'Räume' }).waitFor();
+      await fvCard.locator('[data-action="floor-view-reset"]').click();
+      await page.waitForFunction(
+        () => localStorage.getItem('dimensional-home-floor-view:floor-view:ground') === null,
+      );
+      assert.deepEqual(await shownInCard(), { kitchen: false, fridge: false, dining: true }, 'After Reset');
+      assert.equal(await fvCard.locator('[data-floor-view-item="room:kitchen"]').isChecked(), false);
+      await page.locator('#fv-card').evaluate((card) => card.remove());
+      await action('undo');
+      await page.waitForFunction(
+        () => window.testEditor.floor.rooms.find((room) => room.id === 'kitchen').hide_in_floor_view === undefined,
+      );
+      assert.equal(await editor.locator('svg.plan .room.floor-view-hidden').count(), 0);
+      console.log('PASS: floor view choice in the editor, hidden room in the inside view only, Rooms list per device, reload, Escape, German and Reset.');
+    }
     // A small extra roof beside the house shapes only the walls under it, and a
     // wall can have its own height, capped by the roof over it.
     {

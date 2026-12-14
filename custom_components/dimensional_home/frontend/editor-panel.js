@@ -33,6 +33,7 @@ import {
   roofById,
   saveWallOpening,
   setElevation,
+  setRoomElevation,
   setSurface,
   setWallDimensions,
   setWallPoint,
@@ -90,6 +91,7 @@ import {
 } from './i18n.js';
 import { loadCardCore } from './display-card.js';
 import { MAX_EXTRA_ROOFS, anchorRoofEdge } from './roof-data.js';
+import { floorViewItems } from './floor-view.js';
 
 const BASE = 'dimensional_home/';
 const TOOLS = {
@@ -1880,6 +1882,22 @@ class DimensionalHomeEditor extends HTMLElement {
         );
         break;
       }
+      case 'floor-view-show-all': {
+        const hidden = floorViewItems(this.floor).filter(
+          (item) => !item.saved && !this.floorViewLocked(item),
+        );
+        if (!hidden.length) return;
+        this.edit((floor) => {
+          for (const item of hidden)
+            delete (
+              item.kind === 'room'
+                ? floor.rooms.find((room) => room.id === item.id)
+                : this.object(floor, 'areas', item.id)
+            ).hide_in_floor_view;
+        }, undefined, false);
+        this.status('Every room and area shows in the floor view again.');
+        break;
+      }
       case 'reset-name':
         if (!this.item || !['rooms', 'areas'].includes(this.selection?.kind)) return;
         this.edit((floor) => {
@@ -2388,6 +2406,19 @@ class DimensionalHomeEditor extends HTMLElement {
       });
       return;
     }
+    if (target.dataset.floorView) {
+      const item = floorViewItems(this.floor).find((entry) => entry.key === target.dataset.floorView);
+      if (!item || this.floorViewLocked(item)) return this.refresh();
+      this.edit((floor) => {
+        const source =
+          item.kind === 'room'
+            ? floor.rooms.find((room) => room.id === item.id)
+            : this.object(floor, 'areas', item.id);
+        if (target.checked) delete source.hide_in_floor_view;
+        else source.hide_in_floor_view = true;
+      }, undefined, false);
+      return;
+    }
     if (!target.dataset.field || !this.item) return;
     const { kind, id } = this.selection;
     if (!this.canEdit(kind)) return;
@@ -2412,6 +2443,9 @@ class DimensionalHomeEditor extends HTMLElement {
         if (key === 'show_name') {
           if (target.checked) delete item.hide_label;
           else item.hide_label = true;
+        } else if (key === 'show_in_floor_view') {
+          if (target.checked) delete item.hide_in_floor_view;
+          else item.hide_in_floor_view = true;
         } else if (kind === 'rooms' && key.startsWith('corner-')) {
           const [, index, axis] = key.split('-'),
             outline = item.polygon.map((point) => [...point]);
@@ -2534,6 +2568,7 @@ class DimensionalHomeEditor extends HTMLElement {
           moveResting(floor, kind, item, point);
         } else if (key === 'elevation' && ['furniture', 'markers'].includes(kind))
           setElevation(item, value);
+        else if (key === 'elevation' && kind === 'rooms') setRoomElevation(floor, item, value);
         else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
         else if (/^rect[0-3]$/.test(key)) {
           if (Number(key.at(-1)) >= 2 && value < 0.5)
@@ -3588,7 +3623,7 @@ class DimensionalHomeEditor extends HTMLElement {
       '<label>Floor name<input class="floor-name" value="' +
       esc(this.floor.name) +
       '"></label>' +
-      '<label title="Height of the floor base in metres. The ground floor is usually 0.">Elevation (m)<input type="number" step="0.1" class="floor-height" value="' +
+      '<label title="Height of the floor base in metres. The ground floor is usually 0.">Floor height above ground (m)<input type="number" step="0.1" class="floor-height" value="' +
       this.floor.elevation +
       '"></label>' +
       '<label>Short name on the dashboard<input class="floor-short-name" maxlength="12" placeholder="' +
@@ -3922,18 +3957,60 @@ class DimensionalHomeEditor extends HTMLElement {
     if (next.id) input.setAttribute('aria-activedescendant', next.id);
     next.scrollIntoView({ block: 'nearest' });
   }
+  // A room or area on a locked layer keeps its floor view setting.
+  floorViewLocked(item) {
+    return !!this.layerState[layerFor[item.kind === 'room' ? 'rooms' : 'areas']]?.locked;
+  }
+  // Properties with nothing selected: which rooms and areas the dashboard shows
+  // in this floor's inside view. The whole house view always shows everything.
+  floorViewGroup() {
+    const items = floorViewItems(this.floor);
+    if (!items.length) return '';
+    const kind = (item) =>
+      item.kind === 'room' ? 'Room' : item.outdoor ? 'Outdoor area' : 'Indoor area';
+    return (
+      '<div class="inspector-group floor-view-group"><h3>Floor view</h3>' +
+      '<p class="note">Ticked rooms and areas show in the dashboard\'s inside view of this floor. The whole house view always shows everything.</p>' +
+      '<div class="floor-view-list" role="group" aria-label="Shown in the floor view">' +
+      items
+        .map(
+          (item) =>
+            '<label class="toggle floor-view-item"><input type="checkbox" data-floor-view="' +
+            esc(item.key) +
+            '"' +
+            (item.saved ? ' checked' : '') +
+            (this.floorViewLocked(item) ? ' disabled' : '') +
+            '><span' +
+            (item.named ? ' data-user-text' : '') +
+            '>' +
+            esc(item.name) +
+            '</span><small>' +
+            kind(item) +
+            '</small></label>',
+        )
+        .join('') +
+      '</div>' +
+      (items.some((item) => !item.saved)
+        ? button('floor-view-show-all', 'Show all', 'title="Show every room and area of this floor in the floor view"')
+        : '') +
+      '</div>'
+    );
+  }
   renderInspector() {
     // A re-render must not throw the user out of the field they are in.
     const host = this.$('.inspector'),
       active = this.shadowRoot.activeElement,
       key = JSON.stringify(this.selection),
       field = host.contains(active) && active?.dataset?.field,
+      floorViewKey = host.contains(active) && active?.dataset?.floorView,
       range =
         field && typeof active.selectionStart === 'number'
           ? [active.selectionStart, active.selectionEnd]
           : null;
     this._renderInspector();
     localizeUI(host, language());
+    if (floorViewKey)
+      host.querySelector('[data-floor-view="' + CSS.escape(floorViewKey) + '"]')?.focus({ preventScroll: true });
     if (!field || JSON.stringify(this.selection) !== key) return;
     const again = host.querySelector('[data-field="' + CSS.escape(field) + '"]');
     if (!again) return;
@@ -4207,6 +4284,7 @@ class DimensionalHomeEditor extends HTMLElement {
             esc(hint) +
             '</p></div>'
           : '') +
+        this.floorViewGroup() +
         '<p class="note">Select an object on the plan or in 3D to edit it here.</p>' +
         '<ul class="inspector-tips">' +
         '<li>Drag an object to move it.</li>' +
@@ -4240,6 +4318,9 @@ class DimensionalHomeEditor extends HTMLElement {
       '<label class="toggle wide"><input type="checkbox" data-field="show_name"' +
         (item.hide_label ? '' : ' checked') +
         '> Show name on the dashboard</label>' +
+        '<label class="toggle wide"><input type="checkbox" data-field="show_in_floor_view"' +
+        (item.hide_in_floor_view ? '' : ' checked') +
+        '> Show in the floor view</label>' +
         (item.label_offset ? button('reset-name', 'Reset name position', 'class="wide"') : ''),
       'Drag the yellow dot on the plan to move the name.',
     ];
@@ -4370,12 +4451,20 @@ class DimensionalHomeEditor extends HTMLElement {
       rooms: () => ({
         name: item.name,
         home: wide(field('name', 'Name', item.name)) + areaLink(),
-        size: item.polygon
-          ? ''
-          : [
-              number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3]),
-              'Or drag the corners and sides on the plan.',
-            ],
+        // Size & position ends with the floor height, like the height above
+        // the floor of furniture. A stairwell room has no floor of its own.
+        size: [
+          (item.polygon
+            ? ''
+            : number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3])) +
+            (item.material === 'stairs' ? '' : number('elevation', 'Floor height (m)', item.elevation || 0)),
+          [
+            item.polygon ? '' : 'Or drag the corners and sides on the plan.',
+            item.material === 'stairs' ? '' : "Raise or lower this room's floor for a step or a sunken area.",
+          ]
+            .filter(Boolean)
+            .join('<br>'),
+        ],
         look:
           select(
             'material',

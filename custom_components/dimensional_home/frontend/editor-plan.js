@@ -7,6 +7,7 @@ import {
   areaSize,
   floorBadgePoint,
   hillsOf,
+  roomElevation,
   roomNamePoint,
   surfaceIncline,
 } from './area-data.js';
@@ -253,6 +254,16 @@ export class FloorPlan {
               ),
               editable ? namePin('rooms', room, [x, z]) : '',
               text([x, z + 0.16], meters(areaSize(points)) + ' m²', 'class="measure"'),
+              // A raised or sunken floor shows its height, like a hill.
+              roomElevation(room)
+                ? text(
+                    [x, z + 0.35],
+                    (roomElevation(room) < 0 ? '−' : '+') +
+                      meters(Math.abs(roomElevation(room))) +
+                      ' m',
+                    'class="measure hill-label room-height"',
+                  )
+                : '',
             );
             if (editable) {
               // Corners resize the room; on a rectangle the sides resize one direction.
@@ -274,7 +285,8 @@ export class FloorPlan {
                 );
               });
             }
-            return shape('rooms', room, points, 'room');
+            // Left out of the dashboard's floor view: dashed and paler.
+            return shape('rooms', room, points, 'room' + (room.hide_in_floor_view ? ' floor-view-hidden' : ''));
           })
           .join('');
     const architecture = layers.walls.hidden
@@ -394,7 +406,13 @@ export class FloorPlan {
               active = selected(selection, 'areas', area),
               editable = active && !layers.areas.locked;
             return (
-              shape('areas', area, area.polygon, area.outdoor ? 'outdoor-area' : 'indoor-area') +
+              shape(
+                'areas',
+                area,
+                area.polygon,
+                (area.outdoor ? 'outdoor-area' : 'indoor-area') +
+                  (area.hide_in_floor_view ? ' floor-view-hidden' : ''),
+              ) +
               text(
                 [x, z],
                 names[i],

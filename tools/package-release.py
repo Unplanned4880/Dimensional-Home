@@ -37,6 +37,7 @@ ROOT_FILES = {
     "tests/catalog_setup_test.mjs",
     "tests/room_move_test.mjs",
     "tests/roof_test.mjs",
+    "tests/floor_view_test.mjs",
 }
 COMPONENT_FILES = {
     "__init__.py",
@@ -64,6 +65,7 @@ FRONTEND_FILES = {
     "effect-particles.js",
     "entity-types.js",
     "floor-reference.js",
+    "floor-view.js",
     "furnishing-data.js",
     "geometry-repair.js",
     "home-card.js",

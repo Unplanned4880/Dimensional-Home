@@ -1120,6 +1120,21 @@ Drag the white diamond beside a side to bend it into a curve.|Ziehe die weiße R
   DE.set(en, de);
 }
 
+// Floor view: which rooms and areas a storey's inside view shows (editor and card).
+for (const row of `Rooms|Räume
+What the inside view of this floor shows. Your choice is kept on this device.|Was die Innenansicht dieser Etage zeigt. Deine Auswahl bleibt auf diesem Gerät gespeichert.
+Shown in the floor view|In der Etagenansicht gezeigt
+Reset to the saved setting|Auf die gespeicherte Einstellung zurücksetzen
+Ticked rooms and areas show in the dashboard's inside view of this floor. The whole house view always shows everything.|Angehakte Räume und Bereiche erscheinen im Dashboard in der Innenansicht dieser Etage. Die Ansicht des ganzen Hauses zeigt immer alles.
+Show in the floor view|In der Etagenansicht zeigen
+Show all|Alle zeigen
+Show every room and area of this floor in the floor view|Alle Räume und Bereiche dieser Etage in der Etagenansicht zeigen
+Every room and area shows in the floor view again.|Alle Räume und Bereiche erscheinen wieder in der Etagenansicht.
+Invalid floor view setting.|Ungültige Einstellung für die Etagenansicht.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+
 // Tool search for furniture, and the shared layout of the Properties panel.
 for (const row of `Find a tool or furniture…|Werkzeug oder Möbel suchen…
 Show all in the catalog|Alle im Katalog anzeigen
@@ -1154,6 +1169,17 @@ Auto|Automatisch
 Or drag the wall ends on the plan. An empty wall height follows the storey or the roof.|Oder ziehe im Grundriss an den Wandenden. Ohne Wandhöhe folgt die Wand dem Geschoss oder dem Dach.
 Choose a wall height from 0.2 to 12 m.|Wähle eine Wandhöhe von 0,2 bis 12 m.
 Invalid wall height.|Ungültige Wandhöhe.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+
+// Raised and sunken room floors, and the floor height of a storey.
+for (const row of `Floor height (m)|Bodenhöhe (m)
+Raise or lower this room's floor for a step or a sunken area.|Hebe oder senke den Boden dieses Raums für eine Stufe oder einen abgesenkten Bereich.
+Floor height above ground (m)|Höhe der Etage über dem Gelände (m)
+Choose a floor height from -1.5 to 3 m.|Wähle eine Bodenhöhe zwischen -1,5 und 3 m.
+Invalid room floor height.|Ungültige Bodenhöhe eines Raums.
+Invalid built-in height.|Ungültige Höhe eines Einbaus.`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }

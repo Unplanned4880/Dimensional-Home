@@ -122,6 +122,20 @@ class Projects(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidProject):
             validate(broken)
 
+    async def test_floor_view_choice(self):
+        floor = self.model["floors"][0]
+        validate(self.model)
+        floor["rooms"][0]["hide_in_floor_view"] = True
+        floor["rooms"][1]["hide_in_floor_view"] = False
+        floor["areas"][0]["hide_in_floor_view"] = True
+        validate(self.model)
+        for path in (("rooms", 0), ("areas", 0)):
+            for value in ("yes", 1, None, [True]):
+                broken = deepcopy(self.model)
+                broken["floors"][0][path[0]][path[1]]["hide_in_floor_view"] = value
+                with self.assertRaisesRegex(InvalidProject, "Invalid floor view setting."):
+                    validate(broken)
+
     async def test_fixture_solar_and_weather_round_trip(self):
         floor = self.model["floors"][0]
         floor["markers"].extend(
@@ -473,6 +487,38 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(InvalidProject, "Invalid outdoor hills."):
                 validate(broken)
 
+
+    def test_room_and_builtin_heights(self):
+        model = deepcopy(self.model)
+        floor = model["floors"][0]
+        floor["rooms"][0]["elevation"] = 0.45
+        floor["rooms"][-1]["elevation"] = -0.3
+        floor.setdefault("builtins", []).append(
+            {"id": "test-hearth", "kind": "fireplace", "rect": [1, 1, 1, 0.5], "elevation": 0.4}
+        )
+        validate(model)
+        for value in (3, -1.5, 0):
+            changed = deepcopy(model)
+            changed["floors"][0]["rooms"][0]["elevation"] = value
+            validate(changed)
+        for value in (3.1, -1.6, "0.4", True, None):
+            broken = deepcopy(model)
+            broken["floors"][0]["rooms"][0]["elevation"] = value
+            with self.subTest(room=value), self.assertRaisesRegex(
+                InvalidProject, "Invalid room floor height."
+            ):
+                validate(broken)
+        for value in (10.5, -3.5, "1", None):
+            broken = deepcopy(model)
+            broken["floors"][0]["builtins"][-1]["elevation"] = value
+            with self.subTest(builtin=value), self.assertRaisesRegex(
+                InvalidProject, "Invalid built-in height."
+            ):
+                validate(broken)
+        broken = deepcopy(model)
+        broken["floors"][0]["builtins"] = {"id": "hearth"}
+        with self.assertRaisesRegex(InvalidProject, "Invalid built-in height."):
+            validate(broken)
 
 if __name__ == "__main__":
     unittest.main()
