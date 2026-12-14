@@ -1120,6 +1120,21 @@ Drag the white diamond beside a side to bend it into a curve.|Ziehe die weiße R
   DE.set(en, de);
 }
 
+// Floor view: which rooms and areas a storey's inside view shows (editor and card).
+for (const row of `Rooms|Räume
+What the inside view of this floor shows. Your choice is kept on this device.|Was die Innenansicht dieser Etage zeigt. Deine Auswahl bleibt auf diesem Gerät gespeichert.
+Shown in the floor view|In der Etagenansicht gezeigt
+Reset to the saved setting|Auf die gespeicherte Einstellung zurücksetzen
+Ticked rooms and areas show in the dashboard's inside view of this floor. The whole house view always shows everything.|Angehakte Räume und Bereiche erscheinen im Dashboard in der Innenansicht dieser Etage. Die Ansicht des ganzen Hauses zeigt immer alles.
+Show in the floor view|In der Etagenansicht zeigen
+Show all|Alle zeigen
+Show every room and area of this floor in the floor view|Alle Räume und Bereiche dieser Etage in der Etagenansicht zeigen
+Every room and area shows in the floor view again.|Alle Räume und Bereiche erscheinen wieder in der Etagenansicht.
+Invalid floor view setting.|Ungültige Einstellung für die Etagenansicht.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+
 // Tool search for furniture, and the shared layout of the Properties panel.
 for (const row of `Find a tool or furniture…|Werkzeug oder Möbel suchen…
 Show all in the catalog|Alle im Katalog anzeigen

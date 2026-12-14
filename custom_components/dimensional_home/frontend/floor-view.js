@@ -16,6 +16,7 @@ export function floorViewItems(floor) {
       kind: 'room',
       id: room.id,
       name: room.name,
+      named: !!room.name,
       polygon: roomOutlinePoints(room),
       saved: !room.hide_in_floor_view,
     }));
@@ -30,6 +31,7 @@ export function floorViewItems(floor) {
       kind: 'area',
       id: area.id,
       name: area.name || (outdoor ? 'Outdoor area' : 'Indoor area'),
+      named: !!area.name,
       outdoor,
       polygon: area.polygon,
       saved: !area.hide_in_floor_view,

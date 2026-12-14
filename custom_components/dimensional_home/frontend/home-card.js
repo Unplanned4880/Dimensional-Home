@@ -19,6 +19,7 @@ import {
   surfaceHeight,
 } from './area-data.js';
 import { entityPresentation } from './entity-types.js';
+import { cleanOverrides, floorViewState, setOverride } from './floor-view.js';
 import { HomeScene } from './home-scene.js';
 import { pickWeatherEntity } from './live-effects.js';
 import {
@@ -52,6 +53,8 @@ const esc = (value) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+// The key of an area chip or label in the floor view choice.
+const floorViewKeyOf = (area) => (area.roomId ? 'room:' + area.roomId : 'area:' + area.id);
 const paths = {
   home: 'M3 10 12 3l9 7 M5 9v12h14V9 M9 21v-7h6v7',
   floor: 'M3 3h18v18H3z M3 12h7v9 M10 3v5h11 M15 8v7h6',
@@ -1983,6 +1986,104 @@ ha-card {
   outline: 1px solid #a9bfff;
   color: #c2d1ff;
 }
+/* Rooms list: which rooms and areas a storey's inside view shows. */
+.floor-rooms-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 10px;
+  min-height: 36px;
+  border: 1px solid var(--dh-line);
+  border-radius: 8px;
+  color: var(--dh-text);
+  background: transparent;
+  font-size: 11px;
+}
+.floor-rooms-button[hidden] {
+  display: none;
+}
+.floor-rooms-button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--dh-mint);
+}
+.floor-rooms-button span {
+  flex: 1;
+  text-align: left;
+}
+.floor-rooms-count {
+  color: var(--dh-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.floor-rooms-button[aria-expanded="true"] {
+  background: #96aff138;
+  border-color: #a9bfff88;
+}
+.floor-rooms-list {
+  display: grid;
+  gap: 6px;
+}
+.floor-rooms-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #21323d;
+  cursor: pointer;
+}
+.floor-rooms-row:focus-within {
+  outline: 2px solid var(--dh-mint);
+  outline-offset: 1px;
+}
+.floor-rooms-row input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--dh-mint);
+}
+.floor-rooms-row input:focus-visible {
+  outline: none;
+}
+.floor-rooms-row span {
+  min-width: 0;
+}
+.floor-rooms-row strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.floor-rooms-row small {
+  display: block;
+  font-size: 10px;
+  color: var(--dh-muted);
+}
+.floor-rooms-row:has(input:not(:checked)) strong {
+  color: var(--dh-muted);
+}
+.floor-rooms-reset {
+  margin-top: 10px;
+  min-height: 44px;
+}
+@media (max-width: 650px) {
+  .sidebar:has(.floor-rooms-button:not([hidden])) .floor-mode {
+    grid-column: 1;
+  }
+  .floor-rooms-button {
+    grid-column: 2;
+    grid-row: 3;
+    width: auto;
+    min-height: 31px;
+    margin-top: 9px;
+  }
+}
 `;
 
 export class DimensionalHomeView extends HTMLElement {
@@ -2013,6 +2114,12 @@ export class DimensionalHomeView extends HTMLElement {
         event.preventDefault();
         if (!event.repeat) this.hotspotGesture(target, 'hold');
       }
+    });
+    this.shadowRoot.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || this.selected?.kind !== 'floor-rooms') return;
+      event.preventDefault();
+      event.stopPropagation();
+      this._closeFloorRooms();
     });
     this.filters = new Set(['light', 'contact', 'cover', 'other']);
     this.showLabels = true;
@@ -2242,6 +2349,15 @@ export class DimensionalHomeView extends HTMLElement {
     const viewTools = document.createElement('template');
     viewTools.innerHTML = `<button class="tool" data-action="save-view" aria-label="Save as start view" title="Save as start view" hidden>${icon('pin')}<span>Save as start view</span></button><button class="tool" data-action="clear-view" aria-label="Use automatic view" title="Use automatic view" hidden>${icon('unpin')}<span>Use automatic view</span></button>`;
     this.$('.side-bottom').replaceChildren(reset, ...viewTools.content.children, badge);
+    // Rooms: which rooms and areas this storey's inside view shows on this device.
+    const floorRooms = document.createElement('button');
+    floorRooms.className = 'floor-rooms-button';
+    floorRooms.dataset.action = 'floor-rooms';
+    floorRooms.hidden = true;
+    floorRooms.setAttribute('aria-expanded', 'false');
+    floorRooms.setAttribute('aria-controls', 'floor-rooms-list');
+    floorRooms.innerHTML = `${icon('floor')}<span>Rooms</span><small class="floor-rooms-count" data-user-text></small>`;
+    this.$('.floor-mode').after(floorRooms);
     const viewStatus = document.createElement('div');
     viewStatus.className = 'view-status';
     viewStatus.setAttribute('role', 'status');
@@ -2272,6 +2388,8 @@ export class DimensionalHomeView extends HTMLElement {
       localizeUI(this.$('.canvas'), this.locale);
       this.viewer.floorView = this.floorView;
       this.viewer.savedViews = this.savedViews;
+      this._loadFloorViewOverrides();
+      this.viewer.floorViewOverrides = this._floorViewOverrides;
       this.viewer.setModel(this.model);
       this.viewer.setEffects(this._effects());
       this.viewer.updateStates(this._hass?.states || {});
@@ -2374,6 +2492,148 @@ export class DimensionalHomeView extends HTMLElement {
         String(button.dataset.floorMode === (this.floorView || 'inside')),
       );
   }
+  // Rooms list: a viewer picks which rooms and areas a storey's inside view
+  // shows. It starts from the setting saved in the editor; changes stay on this
+  // device (per house and floor) until Reset.
+  _floorViewStorage(floorId) {
+    const id = this.config?.project_id;
+    return id ? 'dimensional-home-floor-view:' + id + ':' + floorId : null;
+  }
+  _loadFloorViewOverrides() {
+    const all = {};
+    for (const floor of this.model?.floors || []) {
+      const key = this._floorViewStorage(floor.id);
+      let stored = this._floorViewMemory?.[floor.id];
+      if (key)
+        try {
+          stored = JSON.parse(localStorage.getItem(key) || 'null');
+        } catch {
+          stored = null;
+        }
+      const overrides = cleanOverrides(floor, stored);
+      if (Object.keys(overrides).length) all[floor.id] = overrides;
+    }
+    this._floorViewOverrides = all;
+    this._floorViewCache = null;
+  }
+  // What the current view leaves out, or null outside a storey's inside view.
+  _floorViewState() {
+    const floor = this.floorId !== 'house' && !this._outsideFloor() ? this._floor() : null;
+    if (!floor) return null;
+    const overrides = this._floorViewOverrides?.[floor.id],
+      cache = this._floorViewCache;
+    if (cache?.floor === floor && cache.overrides === overrides) return cache.state;
+    const state = floorViewState(floor, overrides);
+    this._floorViewCache = { floor, overrides, state };
+    return state;
+  }
+  _storeFloorView(floorId, overrides) {
+    const all = { ...this._floorViewOverrides },
+      empty = !Object.keys(overrides).length;
+    if (empty) delete all[floorId];
+    else all[floorId] = overrides;
+    this._floorViewOverrides = all;
+    const key = this._floorViewStorage(floorId);
+    if (key)
+      try {
+        if (empty) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(overrides));
+      } catch {}
+    else (this._floorViewMemory ??= {})[floorId] = overrides;
+    this.viewer?.setFloorViewOverrides(all);
+    const state = this._floorViewState(),
+      area = this.focusedArea?.area;
+    if (area && state?.isHidden(floorViewKeyOf(area))) {
+      this.focusedArea = null;
+      this.viewer?.clearAreaOutline();
+    }
+    if (this.selected?.kind === 'room' && state?.isHidden('room:' + this.selected.roomId))
+      this.selected = null;
+    this._renderAreas();
+    this._renderOverlay();
+    this._refreshStateUI();
+    this._renderFloorRoomsButton();
+    const resetLink = this.$('[data-action="floor-view-reset"]');
+    if (resetLink) resetLink.hidden = empty;
+  }
+  _setFloorViewItem(key, shown) {
+    const floor = this._floor();
+    if (!floor) return;
+    this._storeFloorView(
+      floor.id,
+      setOverride(floor, this._floorViewOverrides?.[floor.id] || {}, key, shown),
+    );
+  }
+  _resetFloorView() {
+    const floor = this._floor();
+    if (!floor) return;
+    this._storeFloorView(floor.id, {});
+    for (const input of this.shadowRoot.querySelectorAll('[data-floor-view-item]'))
+      input.checked = !this._floorViewState()?.isHidden(input.dataset.floorViewItem);
+    this.$('[data-floor-view-item]')?.focus({ preventScroll: true });
+  }
+  _renderFloorRoomsButton() {
+    const button = this.$?.('.floor-rooms-button');
+    if (!button) return;
+    const state = this._floorViewState();
+    button.hidden = !state?.items.length;
+    const open = this.selected?.kind === 'floor-rooms';
+    button.setAttribute('aria-expanded', String(open));
+    button.classList.toggle('active', open);
+    const count = button.querySelector('.floor-rooms-count');
+    count.textContent = state?.hidden.size
+      ? state.items.length - state.hidden.size + '/' + state.items.length
+      : '';
+    count.hidden = !state?.hidden.size;
+  }
+  _openFloorRooms() {
+    if (!this._floorViewState()?.items.length) return;
+    this.selected = { kind: 'floor-rooms' };
+    this._renderDrawer();
+    this._renderFloorRoomsButton();
+    this.$('[data-floor-view-item]')?.focus({ preventScroll: true });
+  }
+  _closeFloorRooms() {
+    this.selected = null;
+    this._renderDrawer();
+    this._renderFloorRoomsButton();
+    this.$('.floor-rooms-button')?.focus({ preventScroll: true });
+  }
+  _renderFloorRooms(drawer, close) {
+    const state = this._floorViewState();
+    if (!state?.items.length) {
+      this.selected = null;
+      drawer.innerHTML = '';
+      return;
+    }
+    const kind = (item) =>
+      item.kind === 'room' ? 'Room' : item.outdoor ? 'Outdoor area' : 'Indoor area';
+    const html =
+      close +
+      '<h2>Rooms</h2><div class="status">What the inside view of this floor shows. Your choice is kept on this device.</div>' +
+      '<div class="floor-rooms-list" id="floor-rooms-list" role="group" aria-label="Shown in the floor view">' +
+      state.items
+        .map(
+          (item) =>
+            '<label class="floor-rooms-row"><input type="checkbox" data-floor-view-item="' +
+            esc(item.key) +
+            '"' +
+            (state.isHidden(item.key) ? '' : ' checked') +
+            '><span><strong data-user-text>' +
+            esc(this._nameForDemo(item.name)) +
+            '</strong><small>' +
+            kind(item) +
+            '</small></span></label>',
+        )
+        .join('') +
+      '</div><button class="link-button floor-rooms-reset" data-action="floor-view-reset"' +
+      (Object.keys(this._floorViewOverrides?.[this.floorId] || {}).length ? '' : ' hidden') +
+      '>Reset to the saved setting</button>';
+    // A state update redraws the drawer; keep the list (and its focus) when nothing changed.
+    if (this._floorRoomsHTML === html && drawer.querySelector('.floor-rooms-list')) return;
+    this._floorRoomsHTML = html;
+    drawer.innerHTML = html;
+  }
   // Saving start views needs an administrator and a saved house (not the
   // example card or the editor preview).
   _canSaveView() {
@@ -2461,6 +2721,7 @@ export class DimensionalHomeView extends HTMLElement {
     this.$('.hint').textContent = this._text(
       this.floorId === 'house' ? 'Select a floor to look inside' : 'Drag to orbit · Scroll to zoom',
     );
+    this._renderFloorRoomsButton();
   }
   _setFloor(id, animate = true) {
     if (!this.viewer || (id !== 'house' && !this.model.floors.some((f) => f.id === id))) return;
@@ -2481,9 +2742,11 @@ export class DimensionalHomeView extends HTMLElement {
     if (!bar || !this.model) return;
     const outside = this._outdoorView();
     const floors = this.floorId === 'house' ? this.model.floors : [this._floor()].filter(Boolean);
+    const shown = this._floorViewState();
     const list = floors.flatMap((floor) =>
       areasFor(floor, { rooms: !outside, dedupeOutdoor: true })
         .filter((area) => Boolean(area.outdoor) === outside)
+        .filter((area) => !shown?.isHidden(floorViewKeyOf(area)))
         .map((area) => ({ area, floor })),
     );
     const names = areaNames(list.map((entry) => entry.area)).map((name) => this._nameForDemo(name));
@@ -2610,11 +2873,16 @@ export class DimensionalHomeView extends HTMLElement {
       return;
     }
     if (!floor) return;
-    const focus = this.focusedArea?.area;
+    const focus = this.focusedArea?.area,
+      shown = this._floorViewState();
     this.$('.labels').innerHTML =
       floor.rooms
         .filter(
-          (r) => r.material !== 'stairs' && !r.hide_label && (!focus || r.id === focus.roomId),
+          (r) =>
+            r.material !== 'stairs' &&
+            !r.hide_label &&
+            !shown?.isHidden('room:' + r.id) &&
+            (!focus || r.id === focus.roomId),
         )
         .map(
           (r) =>
@@ -2685,6 +2953,11 @@ export class DimensionalHomeView extends HTMLElement {
           overlayLift: entry.kind === 'cover' && opening.entity ? 48 : 0,
         });
     }
+    // Rooms and areas left out of this view take their devices along.
+    if (shown?.hidden.size)
+      this.overlayItems = this.overlayItems.filter((item) =>
+        item.opening ? !shown.walls.has(item.opening.wall) : !shown.hiddenAt(item.position),
+      );
     if (focus)
       this.overlayItems = this.overlayItems.filter(
         (item) =>
@@ -2921,7 +3194,8 @@ export class DimensionalHomeView extends HTMLElement {
       el.hidden =
         (house && item.kind === 'ventilation') ||
         !!this.viewer.transition ||
-        (!house && (item.kind === 'heating' || item.floorId !== this.floorId));
+        (!house && (item.kind === 'heating' || item.floorId !== this.floorId)) ||
+        (!house && !!this._floorViewState()?.hiddenAt(item.position));
       if (el.hidden) continue;
       const p = this.viewer.project(
         ...item.position,
@@ -3601,6 +3875,7 @@ export class DimensionalHomeView extends HTMLElement {
   _renderDrawer() {
     this._writeDrawer();
     localizeUI(this.$('.drawer'), this.locale);
+    this._renderFloorRoomsButton();
   }
   _writeDrawer() {
     const drawer = this.$('.drawer');
@@ -3613,6 +3888,10 @@ export class DimensionalHomeView extends HTMLElement {
     const close = `<button class="close" data-action="close" aria-label="Close details">${icon('close')}</button>`;
     if (this.selected.kind === 'finder') {
       this._renderDeviceFinder(drawer, close);
+      return;
+    }
+    if (this.selected.kind === 'floor-rooms') {
+      this._renderFloorRooms(drawer, close);
       return;
     }
     if (this.selected.kind === 'lighting') {
@@ -4030,6 +4309,13 @@ export class DimensionalHomeView extends HTMLElement {
       return;
     }
     switch (button.dataset.action) {
+      case 'floor-rooms':
+        if (this.selected?.kind === 'floor-rooms') this._closeFloorRooms();
+        else this._openFloorRooms();
+        break;
+      case 'floor-view-reset':
+        this._resetFloorView();
+        break;
       case 'find-device':
         this.selected = { kind: 'finder' };
         this._renderDrawer();
@@ -4087,6 +4373,10 @@ export class DimensionalHomeView extends HTMLElement {
     const input = event.target,
       control = input.dataset.control,
       entity = this.selected?.entity;
+    if (input.dataset.floorViewItem) {
+      this._setFloorViewItem(input.dataset.floorViewItem, input.checked);
+      return;
+    }
     if (control === 'daylight-hour') {
       this.viewer.setLighting({ mode: 'time', hour: Number(input.value) });
       this._refreshStateUI();

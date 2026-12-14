@@ -274,7 +274,8 @@ export class FloorPlan {
                 );
               });
             }
-            return shape('rooms', room, points, 'room');
+            // Left out of the dashboard's floor view: dashed and paler.
+            return shape('rooms', room, points, 'room' + (room.hide_in_floor_view ? ' floor-view-hidden' : ''));
           })
           .join('');
     const architecture = layers.walls.hidden
@@ -394,7 +395,13 @@ export class FloorPlan {
               active = selected(selection, 'areas', area),
               editable = active && !layers.areas.locked;
             return (
-              shape('areas', area, area.polygon, area.outdoor ? 'outdoor-area' : 'indoor-area') +
+              shape(
+                'areas',
+                area,
+                area.polygon,
+                (area.outdoor ? 'outdoor-area' : 'indoor-area') +
+                  (area.hide_in_floor_view ? ' floor-view-hidden' : ''),
+              ) +
               text(
                 [x, z],
                 names[i],

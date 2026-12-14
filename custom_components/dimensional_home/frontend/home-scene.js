@@ -25,6 +25,7 @@ import { LiveEffects } from './live-effects.js';
 import { plantingBed, sculptedPlant } from './landscape.js';
 import { MotionBudget } from './motion-budget.js';
 import { compactStaticMeshes } from './static-batches.js';
+import { floorViewState } from './floor-view.js';
 import {
   areaBounds,
   areaContains,
@@ -2471,6 +2472,7 @@ export class HomeScene {
   }
   applyView(id) {
     this.floorId = id;
+    this.restoreFloorView();
     const house = id === 'house',
       outside = !this.editor && !house && this.floorView === 'outside',
       shell = house || outside;
@@ -2522,10 +2524,104 @@ export class HomeScene {
         );
     this.ground.position.y =
       (house ? Math.min(...this.model.floors.map((floor) => floor.elevation)) : 0) - 0.2;
+    this.applyFloorView();
     this.liveEffects?.setView(outside ? 'exterior' : id);
     this.sunlight.shadow.needsUpdate = true;
     this.invalidateLightShadows(true);
     this.needsRender = true;
+  }
+  // A viewer's own choice of rooms and areas per floor: { floorId: { 'room:id': shown } }.
+  setFloorViewOverrides(overrides = {}) {
+    this.floorViewOverrides = overrides || {};
+    if (!this.model || !this.floorId) return;
+    this.applyFloorView();
+    this.liveEffects?.updateVisibility();
+    this.sunlight.shadow.needsUpdate = true;
+    this.invalidateLightShadows(true);
+    this.needsRender = true;
+  }
+  // Rooms and areas set not to show in a storey's inside view: their floor or
+  // surface, what stands in them and the walls around only them are hidden.
+  // Only the dashboard's inside view of one storey; the editor and the house
+  // view show everything. A separate pass over the built scene, by position.
+  restoreFloorView() {
+    for (const object of this.floorViewHidden || []) {
+      object.visible = true;
+      delete object.userData.floorViewHidden;
+    }
+    // Live effects decide their own visibility; they only read this flag.
+    for (const object of this.floorViewFlagged || []) delete object.userData.floorViewHidden;
+    this.floorViewHidden = [];
+    this.floorViewFlagged = [];
+    this.floorViewState = null;
+  }
+  applyFloorView() {
+    this.restoreFloorView();
+    const id = this.floorId,
+      floor = this.model?.floors.find((f) => f.id === id),
+      group = this.floorGroups.get(id);
+    if (this.editor || !floor || !group || this.floorView === 'outside') return;
+    const state = floorViewState(floor, this.floorViewOverrides?.[id]);
+    if (!state.hidden.size) return;
+    this.floorViewState = state;
+    const hide = (object) => {
+      if (!object?.visible || object.userData.floorViewHidden) return;
+      object.visible = false;
+      object.userData.floorViewHidden = true;
+      this.floorViewHidden.push(object);
+    };
+    const contents = group.getObjectByName('contents_' + id),
+      interior = group.getObjectByName('interior_' + id);
+    for (const object of contents?.children || [])
+      if (object.userData.roomId) {
+        if (state.isHidden('room:' + object.userData.roomId)) hide(object);
+      } else if (object.name.startsWith('builtin_')) {
+        const item = (floor.builtins || []).find((b) => 'builtin_' + b.id === object.name);
+        if (item) {
+          const [x, z, w, d] = item.rect;
+          if (state.hiddenAt([x + w / 2, z + d / 2])) hide(object);
+        }
+      }
+    for (const item of floor.furniture)
+      if (state.hiddenAt(item.position)) hide(this.furnitureGroups.get(id + ':' + item.id));
+    for (const marker of floor.markers)
+      if (marker.kind !== 'weather' && state.hiddenAt(marker.position))
+        hide(this.markerGroups.get(id + ':' + marker.id));
+    for (const wall of floor.walls)
+      if (state.walls.has(wall.id))
+        hide(interior?.getObjectByName('wall_' + id + '_' + wall.id));
+    // Outdoor surfaces, railings and solar panels shown with the storey.
+    const railings = floor.site?.railings || [],
+      panels = floor.site?.panels || [];
+    group.traverse((object) => {
+      const data = object.userData;
+      if (data.selectKind === 'area' && data.areaId) {
+        if (state.isHidden('area:' + data.areaId)) hide(object);
+        return;
+      }
+      const [kind, index] = String(data.outdoorId || '').split(':'),
+        railing = kind === 'railing' && railings[Number(index)],
+        panel = (kind === 'pv' || kind === 'thermal') && panels[Number(index)];
+      if (railing) {
+        const [a, b] = railing;
+        if (state.hiddenAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])) hide(object);
+      } else if (panel && panel.mount !== 'roof' && state.hiddenAt(panel.position)) hide(object);
+    });
+    for (const actor of [
+      ...(this.liveEffects?.heatingActors || []),
+      ...(this.liveEffects?.alarmActors || []),
+    ]) {
+      const marker = actor.floor === id && actor.marker;
+      if (
+        marker &&
+        (marker.kind === 'climate' && marker.room
+          ? state.isHidden('room:' + marker.room)
+          : state.hiddenAt(marker.position))
+      ) {
+        actor.root.userData.floorViewHidden = true;
+        this.floorViewFlagged.push(actor.root);
+      }
+    }
   }
   setFloor(id) {
     if (id !== 'house' && !this.floorGroups.has(id)) return;
