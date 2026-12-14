@@ -193,8 +193,10 @@ const style = `
   flex: none;
 }
 .area-bar button[aria-pressed="true"] {
-  border-color: #a9bfff;
-  color: #a9bfff;
+  border-color: var(--dh-pressed-line);
+  background: var(--dh-pressed);
+  color: var(--dh-text);
+  font-weight: 600;
 }
 .area-bar .filter:before {
   display: none;
@@ -206,17 +208,22 @@ const style = `
   margin-top: 12px;
 }
 .check-tools button {
-  min-height: 38px;
+  min-height: 40px;
   border: 1px solid var(--dh-line);
   background: transparent;
-  border-radius: 9px;
-  padding: 5px;
+  border-radius: var(--dh-radius-sm);
+  padding: 4px;
   color: var(--dh-text);
   font-size: 11px;
+  line-height: 1.3;
 }
-.check-tools button:hover,
+.check-tools button:hover {
+  background: var(--dh-raised-hover);
+}
 .check-tools button[aria-pressed="true"] {
-  background: #7f9eb522;
+  background: var(--dh-pressed);
+  border-color: var(--dh-pressed-line);
+  font-weight: 600;
 }
 .check-row > span:nth-child(2) {
   flex: 1;
@@ -238,13 +245,15 @@ const style = `
   margin: 0;
 }
 .check-pair .check-locate {
-  min-width: 42px;
-  background: #263944;
-  color: var(--dh-text);
-  border-radius: 10px;
+  min-width: 44px;
+  background: var(--dh-raised);
+  color: var(--dh-muted);
+  border-radius: var(--dh-radius);
+  font-size: 15px;
 }
 .check-pair .check-locate:hover {
-  background: #385568;
+  background: var(--dh-raised-hover);
+  color: var(--dh-text);
 }
 .hotspot.jump-target {
   outline: 3px solid #fff1a8;
@@ -314,7 +323,7 @@ select:focus-visible {
 }
 button:disabled {
   opacity: 0.45;
-  cursor: wait;
+  cursor: not-allowed;
 }
 svg {
   width: 22px;
@@ -585,15 +594,24 @@ ha-card {
   margin: 10px 0 4px;
 }
 .cover-stages .action {
-  min-height: 34px;
+  min-height: 40px;
   padding: 6px 2px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.cover-stages .action.active {
-  background: color-mix(in srgb, var(--dh-mint) 26%, #253540);
+.drawer .cover-stages .action.active {
+  background: var(--dh-selected);
   color: var(--dh-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh-mint) 60%, transparent);
+  border-color: var(--dh-pressed-line);
+  box-shadow: inset 0 0 0 1px var(--dh-pressed-line);
+  font-weight: 650;
+}
+.drawer .cover-slats-title {
+  margin: 16px 0 0;
+}
+.cover-slats-title + .tilt-actions {
+  margin-top: 8px;
 }
 .tilt-actions .action {
   position: relative;
@@ -676,12 +694,12 @@ ha-card {
   position: absolute;
   right: 18px;
   top: 0;
-  width: 292px;
+  width: 320px;
   max-height: calc(100% - 76px);
   background: #17242fed;
   border: 1px solid #ffffff14;
   backdrop-filter: blur(14px);
-  border-radius: 22px;
+  border-radius: var(--dh-radius-lg);
   box-shadow: 0 16px 50px #0005;
   z-index: 6;
   overflow: auto;
@@ -699,13 +717,17 @@ ha-card {
   position: absolute;
   right: 10px;
   top: 9px;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: transparent;
   color: var(--dh-muted);
+}
+.drawer .close:hover {
+  background: var(--dh-raised-hover);
+  color: var(--dh-text);
 }
 .drawer .status {
   font-size: 12px;
@@ -719,10 +741,10 @@ ha-card {
   color: var(--dh-muted);
 }
 .action {
-  background: #a9bfff1c;
-  color: var(--dh-mint);
+  background: color-mix(in srgb, var(--dh-text) 15%, var(--dh-surface));
+  color: var(--dh-text);
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--dh-radius);
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -732,7 +754,7 @@ ha-card {
   font-size: 12px;
 }
 .action.secondary {
-  background: #253540;
+  background: var(--dh-raised);
   color: var(--dh-text);
 }
 .actions {
@@ -759,13 +781,21 @@ input[type="range"] {
 }
 select,
 input[type="color"] {
-  background: #22333f;
+  background: var(--dh-raised);
   color: var(--dh-text);
   border: 1px solid var(--dh-line);
-  border-radius: 10px;
-  min-height: 40px;
-  padding: 7px;
+  border-radius: var(--dh-radius);
+  min-height: 44px;
+  padding: 7px 10px;
   width: 100%;
+}
+select:hover,
+input[type="color"]:hover {
+  background: var(--dh-raised-hover);
+}
+select option {
+  background: var(--dh-surface);
+  color: var(--dh-text);
 }
 .entity-row {
   display: flex;
@@ -773,8 +803,8 @@ input[type="color"] {
   align-items: center;
   text-align: left;
   width: 100%;
-  background: #21323d;
-  border-radius: 12px;
+  background: var(--dh-raised);
+  border-radius: var(--dh-radius);
   padding: 12px;
   margin-bottom: 8px;
   min-height: 53px;
@@ -843,9 +873,9 @@ input[type="color"] {
   margin: 12px 0;
 }
 .editor .buttons button {
-  background: #263944;
+  background: var(--dh-raised);
   color: var(--dh-text);
-  border-radius: 10px;
+  border-radius: var(--dh-radius-sm);
   min-height: 38px;
   flex: 1;
   font-size: 12px;
@@ -1190,7 +1220,18 @@ ha-card {
   border: 1px solid #a9bfff1a;
 }
 .entity-row {
-  background: linear-gradient(135deg, #233943, #1e303a);
+  transition: background-color 0.15s;
+}
+@media (hover: hover) {
+  .entity-row:not(:disabled):hover {
+    background: var(--dh-raised-hover);
+  }
+  .drawer .action:not(:disabled):hover {
+    background: color-mix(in srgb, var(--dh-text) 21%, var(--dh-surface));
+  }
+  .drawer .action.secondary:not(:disabled, .active):hover {
+    background: var(--dh-raised-hover);
+  }
 }
 .saved {
   line-height: 1.6;
@@ -1240,12 +1281,41 @@ ha-card {
   --dh-mint: var(--primary-text-color, #e4e7eb);
   --dh-bg: transparent;
   --dh-side: transparent;
+  /* Surfaces and states mixed from the theme, so light themes work too. */
+  --dh-surface: var(--card-background-color, #202830);
+  --dh-raised: color-mix(in srgb, var(--dh-text) 7%, var(--dh-surface));
+  --dh-raised-hover: color-mix(in srgb, var(--dh-text) 12%, var(--dh-surface));
+  --dh-pressed: color-mix(in srgb, var(--dh-text) 14%, var(--dh-surface));
+  --dh-selected: color-mix(in srgb, var(--dh-text) 28%, var(--dh-surface));
+  --dh-pressed-line: color-mix(in srgb, var(--dh-text) 42%, transparent);
+  --dh-radius-sm: 10px;
+  --dh-radius: 12px;
+  --dh-radius-lg: 20px;
+}
+:host(:focus) {
+  outline: none;
+}
+ha-card {
+  position: relative;
+}
+/* Keyboard focus on the card itself (its shortcuts): a ring that follows the corners. */
+:host(:focus-visible) .shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--dh-pressed-line);
+  pointer-events: none;
 }
 ha-card {
   background: transparent;
   border: 0;
   box-shadow: none;
   border-radius: 18px;
+}
+.shell {
+  border-radius: inherit;
 }
 .shell {
   grid-template-columns: 196px minmax(0, 1fr);
@@ -1311,8 +1381,8 @@ ha-card {
 .floor-button.active,
 .filter.active,
 .tool.active {
-  background: color-mix(in srgb, var(--dh-text) 9%, transparent);
-  border: 1px solid var(--dh-line);
+  background: var(--dh-pressed);
+  border: 1px solid var(--dh-pressed-line);
   box-shadow: none;
   color: var(--dh-text);
 }
@@ -1432,20 +1502,27 @@ ha-card {
   border-color: var(--dh-line);
 }
 .drawer .action {
-  background: color-mix(in srgb, var(--dh-text) 15%, var(--card-background-color, #23272d));
+  background: color-mix(in srgb, var(--dh-text) 15%, var(--dh-surface));
   color: var(--dh-text);
   border-color: var(--dh-line);
 }
+.drawer .action.secondary {
+  background: var(--dh-raised);
+}
 .drawer .entity-row {
-  background: color-mix(in srgb, var(--dh-text) 6%, var(--card-background-color, #23272d));
+  background: var(--dh-raised);
 }
 .drawer .entity-row svg {
   color: var(--dh-muted);
 }
 @media (hover: hover) {
-  .floor-button:hover,
-  .tool:hover {
-    background: color-mix(in srgb, var(--dh-text) 6%, transparent);
+  .floor-button:not(.active):hover,
+  .tool:not(.active):hover,
+  .floor-mode button:not([aria-pressed="true"]):hover,
+  .floor-rooms-button:not([aria-expanded="true"]):hover,
+  .area-bar button:not([aria-pressed="true"]):hover,
+  .filter:hover {
+    background: var(--dh-raised-hover);
     border-color: var(--dh-line);
   }
   .house-floor:hover {
@@ -1608,7 +1685,9 @@ ha-card {
 }
 .side-bottom > .tool span {
   display: inline;
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
 }
 .editor-tools {
   position: absolute;
@@ -1935,6 +2014,17 @@ ha-card {
 .summary .stat.tinted strong {
   color: var(--stat-tone);
 }
+/* The status colours are pastel for dark themes; on a light card they are
+   darkened to keep at least 4.5:1 contrast. */
+.shell[data-scheme="light"] .summary .stat.tinted {
+  background: color-mix(in srgb, var(--stat-tone) 10%, transparent);
+  border-color: color-mix(in srgb, var(--stat-tone) 22%, transparent);
+  border-left-color: var(--stat-tone);
+}
+.shell[data-scheme="light"] .summary .stat.tinted svg,
+.shell[data-scheme="light"] .summary .stat.tinted strong {
+  color: color-mix(in srgb, var(--stat-tone) 50%, #000);
+}
 .summary .stat small {
   color: var(--dh-muted);
 }
@@ -2025,16 +2115,17 @@ ha-card {
 .floor-mode button {
   flex: 1;
   padding: 7px 6px;
-  min-height: 31px;
+  min-height: 36px;
   border: 1px solid var(--dh-line);
-  border-radius: 8px;
+  border-radius: var(--dh-radius-sm);
   color: var(--dh-text);
   background: transparent;
   font-size: 11px;
 }
 .floor-mode button[aria-pressed="true"] {
-  background: #96aff138;
-  border-color: #a9bfff88;
+  background: var(--dh-pressed);
+  border-color: var(--dh-pressed-line);
+  font-weight: 600;
 }
 @media (max-width: 650px) {
   .floor-mode {
@@ -2071,8 +2162,10 @@ ha-card {
     radial-gradient(ellipse at 50% 70%, #dde3e5aa, transparent 70%);
 }
 .area-model-label[aria-pressed="true"] {
-  outline: 1px solid #a9bfff;
-  color: #c2d1ff;
+  outline: 2px solid var(--dh-text);
+  outline-offset: 1px;
+  color: var(--dh-text);
+  font-weight: 600;
 }
 /* Rooms list: which rooms and areas a storey's inside view shows. */
 .floor-rooms-button {
@@ -2084,7 +2177,7 @@ ha-card {
   padding: 7px 10px;
   min-height: 36px;
   border: 1px solid var(--dh-line);
-  border-radius: 8px;
+  border-radius: var(--dh-radius-sm);
   color: var(--dh-text);
   background: transparent;
   font-size: 11px;
@@ -2108,8 +2201,9 @@ ha-card {
   font-variant-numeric: tabular-nums;
 }
 .floor-rooms-button[aria-expanded="true"] {
-  background: #96aff138;
-  border-color: #a9bfff88;
+  background: var(--dh-pressed);
+  border-color: var(--dh-pressed-line);
+  font-weight: 600;
 }
 .floor-rooms-list {
   display: grid;
@@ -2121,9 +2215,15 @@ ha-card {
   gap: 11px;
   min-height: 48px;
   padding: 8px 12px;
-  border-radius: 12px;
-  background: #21323d;
+  border-radius: var(--dh-radius);
+  background: var(--dh-raised);
   cursor: pointer;
+  transition: background-color 0.15s;
+}
+@media (hover: hover) {
+  .floor-rooms-row:hover {
+    background: var(--dh-raised-hover);
+  }
 }
 .floor-rooms-row:has(input:focus-visible) {
   outline: 2px solid var(--dh-mint);
@@ -2168,8 +2268,59 @@ ha-card {
     grid-column: 2;
     grid-row: 3;
     width: auto;
-    min-height: 31px;
+    min-height: 44px;
     margin-top: 9px;
+  }
+}
+/* Phones: 44 px touch targets, the view tools in one row and a popup as wide
+   as the card. */
+@media (max-width: 650px) {
+  .floor-button,
+  .floor-mode button,
+  .check-tools button,
+  .side-bottom > .tool,
+  .area-bar button,
+  .filter,
+  .cover-stages .action {
+    min-height: 44px;
+  }
+  .floor-button {
+    height: 44px;
+  }
+  .side-bottom {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .side-bottom > .tool {
+    width: 44px;
+    min-width: 44px;
+  }
+  .side-bottom .version {
+    padding: 0 0 0 4px;
+  }
+  .drawer {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: calc(100% - 78px);
+  }
+  .area-bar:not([hidden]) ~ .drawer {
+    top: max(64px, calc(var(--area-button-size, 12px) * 2.45 + 28px));
+    max-height: calc(100% - 136px);
+  }
+  .drawer .close {
+    width: 44px;
+    height: 44px;
+    right: 6px;
+    top: 6px;
+  }
+  /* Hotspots keep their size on the house but take taps from a 44 px circle. */
+  .hotspot::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
   }
 }
 `;
@@ -2277,6 +2428,10 @@ export class DimensionalHomeView extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     noteHomeAssistantLanguage(hass);
+    if (hass?.themes !== this._themes) {
+      this._themes = hass?.themes;
+      this._noteColorScheme();
+    }
     if (this.viewer && this.lang !== this.locale) this._applyLanguage();
     if (this.viewer && this._canSaveView() !== this._viewToolsShown) this._renderViewTools();
     // A parked card (see disconnectedCallback) catches up when it reconnects.
@@ -2295,6 +2450,17 @@ export class DimensionalHomeView extends HTMLElement {
   }
   get hass() {
     return this._hass;
+  }
+  // Light Home Assistant themes get darker status colours, so that coloured
+  // text keeps its contrast on a light card.
+  _noteColorScheme() {
+    const shell = this.shadowRoot?.querySelector('.shell');
+    if (!shell) return;
+    const color = getComputedStyle(shell).color,
+      scale = color.startsWith('rgb') ? 1 : color.startsWith('color(srgb') ? 255 : 0;
+    const [r, g, b] = (color.match(/[\d.]+/g) || []).map((v) => Number(v) * scale);
+    // Dark text means a light theme; unknown colour formats keep the dark look.
+    shell.dataset.scheme = scale && 0.2126 * r + 0.7152 * g + 0.0722 * b < 128 ? 'light' : 'dark';
   }
   // Home Assistant sends hass for every state change in the house. The linked
   // entity list only changes with the model or the effect settings, and the
@@ -2453,6 +2619,7 @@ export class DimensionalHomeView extends HTMLElement {
     this.$('.shell').append(viewStatus);
     this.lang = this.locale;
     localizeUI(this.shadowRoot, this.locale);
+    this._noteColorScheme();
     this._updateClock();
     this._clockTimer = setInterval(() => this._updateClock(), 30000);
     try {
@@ -3664,15 +3831,15 @@ export class DimensionalHomeView extends HTMLElement {
         'contact-stat',
         'window',
         open + ' open',
-        contacts.length + ' contacts' + (unknown ? ' · ' + unknown + ' unknown' : ''),
+        contacts.length + (contacts.length === 1 ? ' contact' : ' contacts') + (unknown ? ' · ' + unknown + ' unknown' : ''),
         'data-summary="contacts" data-active="' + (open > 0) + '"',
         open ? '#ff7c9f' : '',
       ),
       stat(
         'light-stat',
         'light',
-        active + ' lights on',
-        lights.length + ' lights' + (unknownLights ? ' · ' + unknownLights + ' unknown' : ''),
+        active + (active === 1 ? ' light on' : ' lights on'),
+        lights.length + (lights.length === 1 ? ' light' : ' lights') + (unknownLights ? ' · ' + unknownLights + ' unknown' : ''),
         'data-summary="lights" data-active="' + (active > 0) + '"',
         active ? '#ffd166' : '',
       ),
@@ -3685,7 +3852,7 @@ export class DimensionalHomeView extends HTMLElement {
           coverSummaryTitle(coverTally),
           covers.length +
             ' ' +
-            (covers.length === 1 ? 'Cover' : 'Covers') +
+            (covers.length === 1 ? 'cover' : 'covers') +
             (coverUnknown ? ' · ' + coverUnknown + ' unknown' : ''),
           'data-summary="covers"',
           coverTally.closed || coverTally.partly || coverTally.moving ? '#b9a3f5' : '',
@@ -3697,13 +3864,13 @@ export class DimensionalHomeView extends HTMLElement {
           'heating-stat',
           'climate',
           heatActive
-            ? heatActive + ' heating zones active'
+            ? heatActive + (heatActive === 1 ? ' heating zone active' : ' heating zones active')
             : heatUnknown
               ? 'Heating state unknown'
               : 'Heating idle',
           heatUnknown
             ? heatUnknown + ' without activity feedback'
-            : heating.length + ' Heating zones',
+            : heating.length + (heating.length === 1 ? ' heating zone' : ' heating zones'),
           'data-summary="heating" data-active="' + (heatActive > 0) + '"',
           heatActive ? '#ff9e55' : '',
         ),
@@ -4243,7 +4410,7 @@ export class DimensionalHomeView extends HTMLElement {
       }
       // Slats of a venetian blind: open, stop and close them, and their angle.
       if (features.openTilt || features.closeTilt || features.stopTilt)
-        controls += `<div class="actions tilt-actions">${[
+        controls += `<div class="section-title cover-slats-title">Slats</div><div class="actions tilt-actions">${[
           ['open_cover_tilt', 'up', features.openTilt, 'Open slats'],
           ['stop_cover_tilt', 'stop', features.stopTilt, 'Stop slats'],
           ['close_cover_tilt', 'down', features.closeTilt, 'Close slats'],
