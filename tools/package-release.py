@@ -36,6 +36,7 @@ ROOT_FILES = {
     "tests/privacy_test.py",
     "tests/catalog_setup_test.mjs",
     "tests/room_move_test.mjs",
+    "tests/roof_test.mjs",
 }
 COMPONENT_FILES = {
     "__init__.py",

@@ -354,6 +354,48 @@ class Projects(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidProject):
             validate(invalid)
 
+    def test_extra_roofs_edge_height_and_wall_height(self):
+        model = deepcopy(self.model)
+        ground = model["floors"][0]
+        shed = {
+            "id": "shed-roof",
+            "type": "slope",
+            "center": [13.5, 2.5],
+            "width": 3.6,
+            "depth": 3.6,
+            "north_height": 2.6,
+            "slope": -0.15,
+            "edge_height": True,
+        }
+        ground["roofs"] = [shed]
+        ground["walls"][0]["full_height"] = 1.6
+        model["floors"][-1]["roof"]["edge_height"] = True
+        validate(model)
+
+        def broken(change, message):
+            copy = deepcopy(model)
+            change(copy["floors"][0])
+            with self.assertRaisesRegex(InvalidProject, message):
+                validate(copy)
+
+        broken(lambda f: f["roofs"][0].update(id="roof"), "roof ID")
+        broken(lambda f: f["roofs"][0].pop("id"), "roof ID")
+        broken(lambda f: f["roofs"].append(deepcopy(f["roofs"][0])), "roof ID")
+        broken(
+            lambda f: f.update(
+                roofs=[{**shed, "id": f"r{i}"} for i in range(13)]
+            ),
+            "roof list",
+        )
+        broken(lambda f: f.update(roofs={"id": "x"}), "roof list")
+        broken(lambda f: f["roofs"][0].update(edge_height="yes"), "roof geometry")
+        broken(lambda f: f["roofs"][0].update(north_height=20), "roof geometry")
+        broken(lambda f: f["roofs"][0].update(type="gable", slope=-0.2), "roof geometry")
+        broken(lambda f: f["walls"][0].update(full_height=0.1), "wall height")
+        broken(lambda f: f["walls"][0].update(full_height=12.5), "wall height")
+        broken(lambda f: f["walls"][0].update(full_height="2"), "wall height")
+        broken(lambda f: f["walls"][0].update(full_height=True), "wall height")
+
     async def test_north_bearing_persists_and_validates(self):
         validate(self.model)
         model = {**self.model, "north_angle": 359.5}
