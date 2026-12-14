@@ -292,6 +292,10 @@ def validate(model):
                 and isinstance(item.get("hide_label", False), bool),
                 "Invalid name position.",
             )
+            _require(
+                isinstance(item.get("hide_in_floor_view", False), bool),
+                "Invalid floor view setting.",
+            )
         lengths = {}
         for wall in floor["walls"]:
             start, end = wall.get("from_", wall.get("from")), wall.get("to")

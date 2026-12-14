@@ -283,6 +283,7 @@ export class LiveEffects {
           this.heatingActors.push({
             floor: floor.id,
             entity: marker.entity,
+            marker,
             root: actor,
             particles,
             line: lineMaterial,
@@ -320,6 +321,7 @@ export class LiveEffects {
           this.alarmActors.push({
             floor: floor.id,
             entity: marker.entity,
+            marker,
             root: group,
             ring,
             particles,
@@ -697,11 +699,17 @@ export class LiveEffects {
     const enabled = this.options.enabled !== false;
     for (const { id, root } of this.floorRoots) root.visible = enabled && this.floorId === id;
     for (const actor of this.heatingActors) {
-      actor.root.visible = enabled && this.options.heating !== false && !!actor.active;
+      // floorViewHidden: the room is left out of this floor's inside view.
+      actor.root.visible =
+        enabled &&
+        this.options.heating !== false &&
+        !!actor.active &&
+        !actor.root.userData.floorViewHidden;
       actor.particles.visible = !this.reducedMotion && this.viewer.motionBudget?.level !== 'still';
     }
     for (const actor of this.alarmActors) {
-      actor.root.visible = enabled && this.options.alarm !== false && actor.active;
+      actor.root.visible =
+        enabled && this.options.alarm !== false && actor.active && !actor.root.userData.floorViewHidden;
       actor.particles.visible =
         actor.status === 'triggered' &&
         !this.reducedMotion &&
