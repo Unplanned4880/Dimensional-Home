@@ -34,7 +34,16 @@ import {
   surfaceLevel,
   surfaceMiddle,
 } from './area-data.js';
-import { roofHeight, roofPlanes, roofExtensions } from './roof-data.js';
+import {
+  floorRoofs,
+  mountRoof,
+  profileMin,
+  profileSlice,
+  roofHeight,
+  roofPlanes,
+  roofExtensions,
+  wallTopProfile,
+} from './roof-data.js';
 import { exteriorWallIds, terrainBottom, wallOutsideSign } from './geometry-data.js';
 import {
   catalogModel,
@@ -616,7 +625,8 @@ export class HomeScene {
     for (const wall of floor.walls.filter((w) => !exterior.has(w.id)))
       this.buildWall(floor, { ...wall, height: storeyHeight }, partitions, false, true);
     // One shared slab per storey avoids coplanar shell/interior faces.
-    if (floor.roof) this.buildRoof(floor, this.editor ? floorGroup : shell);
+    for (const roof of floorRoofs(floor))
+      this.buildRoof(floor, this.editor ? floorGroup : shell, roof);
     const outdoor = outdoorSurfaces(floor);
     if (floor.site || outdoor.length)
       this.buildSite({ ...floor.site, surfaces: outdoor }, floorGroup, floor);
@@ -672,8 +682,9 @@ export class HomeScene {
       storeyCeiling = nextFloor ? nextFloor.elevation - floor.elevation - 0.18 : 2.92,
       // Under a pitched roof a fixture hangs from the storey ceiling, or lower where
       // the roof slopes below it; it never climbs towards the ridge.
-      ceiling = floor.roof
-        ? Math.min(storeyCeiling, roofHeight(floor.roof, marker.position[1]) - 0.16)
+      ceilingRoof = mountRoof(floor, marker.position),
+      ceiling = ceilingRoof
+        ? Math.min(storeyCeiling, roofHeight(ceilingRoof, marker.position[1]) - 0.16)
         : storeyCeiling,
       // A floor lamp stands on what the device is placed on, such as a table.
       // Every other fixture stays on the ceiling; only its marker is raised.
@@ -1137,15 +1148,16 @@ export class HomeScene {
       }
     for (const [index, item] of (site.panels || []).entries()) {
       const terrain = surfaceLevel(floor, item.position);
+      const roof = item.mount === 'roof' ? mountRoof(floor, item.position) : null;
       const mount =
-        item.mount === 'roof' && floor.roof
-          ? roofHeight(floor.roof, item.position[1])
+        roof
+          ? roofHeight(roof, item.position[1])
           : Number.isFinite(terrain)
             ? terrain
             : 0;
       const elevation = mount + (item.level || 0);
       const panel = this.buildSolarPanel({ ...item, level: elevation }, terrace, floor.id, index);
-      if (item.mount === 'roof' && floor.roof)
+      if (roof)
         ((panel.userData.overviewOnly = true), (panel.userData.editorOutdoor = true));
     }
     root.add(createGrassTufts(site));
@@ -1532,13 +1544,14 @@ export class HomeScene {
       box(w, cutH, 0.16, wall, x + w / 2, cutH / 2, z + 0.08),
     );
   }
-  buildRoof(floor, parent) {
-    const r = floor.roof,
-      [cx, cz] = r.center,
+  buildRoof(floor, parent, r = floor.roof) {
+    const [cx, cz] = r.center,
+      main = r === floor.roof,
       root = new THREE.Group();
-    root.name = 'timber_overhanging_roof';
+    root.name = main ? 'timber_overhanging_roof' : 'timber_overhanging_roof_' + r.id;
     root.userData = {
       floorId: floor.id,
+      roofId: main ? 'roof' : r.id,
       selectKind: this.editor ? 'roof' : 'floor',
       overviewOnly: true,
       editorRoof: true,
@@ -1673,7 +1686,11 @@ export class HomeScene {
       root.userData = { floorId: floor.id, wallId: wall.id, selectKind: 'wall' };
     group.add(root);
     if (root.userData.selectKind) this.pickables.push(root);
-    const height = wall.height || 1.15,
+    const fullHeight = exterior || fullInterior,
+      // The cutaway never rises above the wall's own height.
+      height = fullHeight
+        ? wall.height || 1.15
+        : Math.min(wall.height || 1.15, wall.full_height ?? Infinity),
       t = wall.thickness || 0.14;
     const baseWall = wall.glass_partition
       ? basic('#afd7de', {
@@ -1691,15 +1708,15 @@ export class HomeScene {
     const openings = floor.openings
       .filter((o) => o.wall === wall.id)
       .sort((a, b) => a.offset - b.offset);
-    const fullHeight = exterior || fullInterior,
-      heightAt = (s) =>
-        fullHeight && floor.roof
-          ? roofHeight(floor.roof, start[1] + ((wall.to[1] - start[1]) * s) / length) - 0.14
-          : height;
-    const ridge =
-      fullHeight && floor.roof?.type === 'gable' && start[1] !== wall.to[1]
-        ? ((floor.roof.center[1] - start[1]) * length) / (wall.to[1] - start[1])
-        : -1;
+    // The top of a full-height wall follows the roof over each part of it and
+    // steps where a roof or the floor above ends.
+    const profile = fullHeight
+        ? wallTopProfile(this.model, floor, wall)
+        : [
+            [0, height],
+            [length, height],
+          ],
+      topBetween = (a, b) => profileMin(profile, a, b);
     const piece = (a, b, h = null, y = null, bottom = 0) => {
       if (b - a <= 0.002) return;
       if (h !== null) {
@@ -1709,9 +1726,7 @@ export class HomeScene {
       const shape = new THREE.Shape();
       shape.moveTo(a, bottom);
       shape.lineTo(b, bottom);
-      shape.lineTo(b, heightAt(b));
-      if (ridge > a && ridge < b) shape.lineTo(ridge, heightAt(ridge));
-      shape.lineTo(a, heightAt(a));
+      for (const [s, y] of profileSlice(profile, a, b).reverse()) shape.lineTo(s, y);
       shape.closePath();
       const geometry = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
       geometry.translate(0, 0, -t / 2);
@@ -1736,7 +1751,7 @@ export class HomeScene {
           ? 2.55
           : 2.25;
       const top = fullHeight
-        ? Math.min(wantedTop, heightAt(a) - 0.1, heightAt(b) - 0.1)
+        ? Math.min(wantedTop, topBetween(a, b) - 0.1)
         : Math.min(opening.height ? sill + opening.height : height - 0.045, height - 0.045);
       if (sill > 0.04) piece(a, b, sill, sill / 2);
       piece(a, b, null, null, top);
@@ -1920,16 +1935,16 @@ export class HomeScene {
       const finish = new THREE.Shape();
       finish.moveTo(0, -0.18);
       finish.lineTo(length, -0.18);
-      finish.lineTo(length, heightAt(length) + (floor.roof ? 0 : 0.18));
-      if (ridge > 0 && ridge < length) finish.lineTo(ridge, heightAt(ridge));
-      finish.lineTo(0, heightAt(0) + (floor.roof ? 0 : 0.18));
+      // Beside the slab of the floor above, the skin also covers the slab edge.
+      const skinTop = wallTopProfile(this.model, floor, wall, { extra: 0.18 });
+      for (const [s, y] of profileSlice(skinTop, 0, length).reverse()) finish.lineTo(s, y);
       finish.closePath();
       for (const o of openings) {
         const a = o.offset - o.width / 2,
           b = o.offset + o.width / 2,
           sill = o.kind === 'window' ? (o.sill ?? 0.85) : 0.03,
           wanted = o.height ? sill + o.height : o.kind === 'garage' ? 2.55 : 2.25,
-          top = Math.min(wanted, heightAt(a) - 0.1, heightAt(b) - 0.1),
+          top = Math.min(wanted, topBetween(a, b) - 0.1),
           hole = new THREE.Path();
         hole.moveTo(a, sill);
         hole.lineTo(a, top);
@@ -2499,7 +2514,8 @@ export class HomeScene {
           return;
         }
         if (this.editor && o.userData.editorRoof) {
-          o.visible = !!this.editorRoof;
+          // The editor shows the selected roof; true shows every roof.
+          o.visible = this.editorRoof === true || this.editorRoof === o.userData.roofId;
           return;
         }
         if (
