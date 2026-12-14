@@ -1813,7 +1813,7 @@ export class HomeScene {
       const a = opening.offset - opening.width / 2,
         b = opening.offset + opening.width / 2;
       piece(cursor, a);
-      const sill =
+      let sill =
         opening.kind === 'window'
           ? fullHeight
             ? (opening.sill ?? 0.85)
@@ -1827,6 +1827,9 @@ export class HomeScene {
       const top = fullHeight
         ? Math.min(wantedTop, topBetween(a, b) - 0.1)
         : Math.min(opening.height ? sill + opening.height : height - 0.045, height - 0.045);
+      // A low wall or roof can leave less room than the sill: shrink the opening
+      // from below instead of drawing it upside down.
+      if (top - sill < 0.05) sill = Math.max(0.03, top - 0.05);
       if (sill > 0.04) piece(a, b, sill, sill / 2);
       piece(a, b, null, null, top);
       const actorRoot = new THREE.Group();
