@@ -4111,7 +4111,7 @@ class DimensionalHomeEditor extends HTMLElement {
                   'north_height',
                   item.type === 'gable'
                     ? 'Eave height (m)'
-                    : item.edge_height
+                    : item.edge_height && roofType === 'slope'
                       ? 'Height at the north edge (m)'
                       : 'Base height (m)',
                   item.north_height,
