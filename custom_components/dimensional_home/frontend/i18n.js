@@ -1207,6 +1207,40 @@ const rules = [
   [/^(.+) sensor$/, (all, kind) => 'Sensor (' + (DE.get(kind) || kind) + ')'],
   [/^([A-Z][^·]*) · ([a-z_]+\.[a-z0-9_]+)$/, (all, kind, id) => (DE.get(kind) || kind) + ' · ' + id],
 ];
+// Covers: looks, stages, slat angle and the summary.
+for (const row of `Cover look|Aussehen der Abdeckung
+Automatic (from Home Assistant)|Automatisch (aus Home Assistant)
+Roller shutter|Rollladen
+Venetian blind|Jalousie
+Roller shade|Rollo
+Curtains|Vorhänge
+Automatic follows the device class in Home Assistant.|Automatisch richtet sich nach der Geräteklasse in Home Assistant.
+Choose a cover look.|Wähle ein Aussehen für die Abdeckung.
+Invalid cover look.|Ungültiges Aussehen der Abdeckung.
+Slat angle|Lamellenwinkel
+Open slats|Lamellen öffnen
+Close slats|Lamellen schließen
+Stop slats|Lamellen anhalten
+Stages|Stufen
+All covers open|Alle Abdeckungen offen
+Cover state unknown|Zustand der Abdeckungen unbekannt`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
+const COVER_COUNTS = { moving: 'in Bewegung', closed: 'geschlossen', 'partly open': 'teilweise offen', open: 'offen' };
+rules.unshift(
+  [
+    /^\d+ (?:moving|closed|partly open|open)(?: · \d+ (?:moving|closed|partly open|open))*$/,
+    (all) =>
+      all
+        .split(' · ')
+        .map((part) => part.replace(/^(\d+) (.+)$/, (whole, count, word) => count + ' ' + COVER_COUNTS[word]))
+        .join(' · '),
+  ],
+  [/^Set to (\d+) %$/, 'Auf $1 % stellen'],
+  [/^Slat angle (\d+) %$/, 'Lamellenwinkel $1 %'],
+  [/^Invalid cover look: (.+)$/, 'Ungültiges Aussehen der Abdeckung: $1'],
+);
 // Device states whose English word means something else as a button or label.
 const STATES = new Map([
   ['Open', 'Offen'],

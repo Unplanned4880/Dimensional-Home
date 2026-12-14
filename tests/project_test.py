@@ -366,6 +366,20 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             ):
                 validate({**self.model, "north_angle": angle})
 
+    def test_cover_style_validation(self):
+        opening = self.model["floors"][0]["openings"][0]
+        validate(self.model)
+        for style in ("auto", "shutter", "blind", "shade", "curtain", "awning"):
+            with self.subTest(style=style):
+                opening["cover_style"] = style
+                validate(self.model)
+        for style in ("roller", "", None, 3, "Shutter"):
+            with self.subTest(style=style), self.assertRaisesRegex(
+                InvalidProject, "Invalid cover look"
+            ):
+                opening["cover_style"] = style
+                validate(self.model)
+
     def test_existing_model_and_reject_invalid(self):
         self.model["floors"][0]["walls"][0]["from_"] = ["bad", 0]
         with self.assertRaises(InvalidProject):

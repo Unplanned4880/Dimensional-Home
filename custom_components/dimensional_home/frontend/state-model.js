@@ -87,19 +87,29 @@ export function contactState(state) {
   };
 }
 export function coverState(state) {
-  const value = state?.state;
+  const value = state?.state,
+    attributes = state?.attributes || {},
+    deviceClass = typeof attributes.device_class === 'string' ? attributes.device_class : null;
+  const rawTilt = numeric(attributes.current_tilt_position),
+    tilt = rawTilt === null ? null : clamp(rawTilt, 0, 100);
   if (!state || !['open', 'closed', 'opening', 'closing'].includes(value))
     return {
       known: false,
+      state: value ?? null,
       position: null,
+      measuredPosition: false,
+      moving: null,
+      tilt,
+      deviceClass,
       label: value === 'unavailable' ? 'Unavailable' : 'Unknown',
       color: COLORS.amber,
     };
-  const position = numeric(state.attributes?.current_position);
+  const position = numeric(attributes.current_position);
   const measured = position !== null;
   const labels = { open: 'Open', closed: 'Closed', opening: 'Opening', closing: 'Closing' };
   return {
     known: true,
+    state: value,
     position: measured
       ? clamp(position, 0, 100)
       : value === 'closed'
@@ -108,9 +118,123 @@ export function coverState(state) {
           ? 100
           : null,
     measuredPosition: measured,
+    moving: value === 'opening' || value === 'closing' ? value : null,
+    tilt,
+    deviceClass,
     label: measured ? `${labels[value]} · ${Math.round(clamp(position, 0, 100))} %` : labels[value],
     color: COLORS.blue,
   };
+}
+
+// --- Covers: looks, features, motion and the summary (pure, no three.js) ---
+
+// The looks a door or window cover can have. 'auto' follows the device class.
+export const COVER_STYLES = ['auto', 'shutter', 'blind', 'shade', 'curtain', 'awning'];
+export const validCoverStyle = (value) => value === undefined || COVER_STYLES.includes(value);
+// The look of one cover on an opening: the opening's own choice, else the
+// Home Assistant device class. A garage door cover on a garage opening drives
+// the sectional door that is already there. Shutter, no class or any other
+// class keeps the exterior roller shutter.
+export function coverStyle(opening, state) {
+  const chosen = opening?.cover_style;
+  if (chosen && chosen !== 'auto' && COVER_STYLES.includes(chosen)) return chosen;
+  const deviceClass = state?.attributes?.device_class;
+  if (['blind', 'shade', 'curtain', 'awning'].includes(deviceClass)) return deviceClass;
+  if (['garage', 'gate'].includes(deviceClass) && opening?.kind === 'garage') return 'garage';
+  return 'shutter';
+}
+// Home Assistant CoverEntityFeature bits.
+export function coverFeatures(state) {
+  const bits = Number(state?.attributes?.supported_features) || 0;
+  return {
+    open: !!(bits & 1),
+    close: !!(bits & 2),
+    setPosition: !!(bits & 4),
+    stop: !!(bits & 8),
+    openTilt: !!(bits & 16),
+    closeTilt: !!(bits & 32),
+    stopTilt: !!(bits & 64),
+    setTilt: !!(bits & 128),
+  };
+}
+// Full travel of a cover that reports no position, in seconds.
+export const COVER_TRAVEL_SECONDS = 20;
+const COVER_SETTLE_SECONDS = 0.7,
+  COVER_FOLLOW_SECONDS = 1.2;
+// A track moves the shown opening (0 closed … 1 open) from `from` toward `to`
+// at `rate` per second, starting at `start` (milliseconds). Being a function
+// of time, it stays right when frames were skipped or the view was hidden.
+export function coverTrackValue(track, now) {
+  if (!track) return null;
+  const distance = track.to - track.from,
+    travelled = (Math.max(0, now - track.start) / 1000) * track.rate;
+  if (Math.abs(distance) <= travelled) return track.to;
+  return track.from + Math.sign(distance) * travelled;
+}
+export const coverTrackDone = (track, now) => !track || coverTrackValue(track, now) === track.to;
+const track = (from, to, now, seconds) => ({
+  from,
+  to,
+  start: now,
+  rate: Math.max(1 / COVER_TRAVEL_SECONDS, Math.abs(to - from) / seconds),
+});
+// The next track after a state change. `previous` and `next` are coverState()
+// results. With a reported position the cover follows it smoothly. Without
+// one, opening and closing travel at an estimated speed toward the end and
+// stop where they are when the state changes: closed means 0, open after
+// opening means fully open, and open after closing is a stop part way (a
+// finished closing reports closed), so the cover holds its place.
+export function nextCoverTrack(current, previous, next, now) {
+  const value = coverTrackValue(current, now);
+  const hold = (v) => ({ from: v, to: v, start: now, rate: 1 });
+  if (
+    current &&
+    previous &&
+    previous.state === next.state &&
+    previous.position === next.position &&
+    previous.measuredPosition === next.measuredPosition
+  )
+    return current;
+  if (!next.known) return value === null ? null : hold(value);
+  if (next.measuredPosition) {
+    const target = next.position / 100;
+    if (value === null) return hold(target);
+    return track(value, target, now, next.moving ? COVER_FOLLOW_SECONDS : COVER_SETTLE_SECONDS);
+  }
+  if (next.moving) {
+    const to = next.moving === 'opening' ? 1 : 0,
+      from = value ?? 1 - to;
+    return { from, to, start: now, rate: 1 / COVER_TRAVEL_SECONDS };
+  }
+  const end = next.state === 'closed' ? 0 : 1;
+  if (value === null) return hold(end);
+  if (next.state === 'open' && previous?.moving === 'closing' && !previous.measuredPosition)
+    return hold(value);
+  return track(value, end, now, COVER_SETTLE_SECONDS);
+}
+// Counts for the summary: moving, closed, partly open, open and unknown.
+export function coverCounts(states, ids) {
+  const counts = { total: ids.length, moving: 0, closed: 0, partly: 0, open: 0, unknown: 0 };
+  for (const id of ids) {
+    const s = coverState(states?.[id]);
+    if (!s.known) counts.unknown++;
+    else if (s.moving) counts.moving++;
+    else if (s.position === 0) counts.closed++;
+    else if (s.position !== null && s.position < 100) counts.partly++;
+    else counts.open++;
+  }
+  return counts;
+}
+// The summary title, e.g. "1 moving · 2 closed · 1 partly open".
+export function coverSummaryTitle(counts) {
+  const parts = [
+    counts.moving && counts.moving + ' moving',
+    counts.closed && counts.closed + ' closed',
+    counts.partly && counts.partly + ' partly open',
+  ].filter(Boolean);
+  if (parts.length) return parts.join(' · ');
+  if (counts.open) return counts.open === counts.total ? 'All covers open' : counts.open + ' open';
+  return 'Cover state unknown';
 }
 export const FURNITURE = {
   sofa: ['Sofa', 2.1, 0.9],
@@ -469,6 +593,8 @@ export function validateModel(model) {
           segment.offset + segment.width > opening.width + 0.001
         )
           throw Error('Invalid cover: ' + opening.id);
+      if (!validCoverStyle(opening.cover_style))
+        throw Error('Invalid cover look: ' + opening.id);
     }
     for (const collection of [floor.furniture, floor.markers]) {
       const keys = new Set();

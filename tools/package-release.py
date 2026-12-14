@@ -36,6 +36,7 @@ ROOT_FILES = {
     "tests/privacy_test.py",
     "tests/catalog_setup_test.mjs",
     "tests/room_move_test.mjs",
+    "tests/cover_test.mjs",
 }
 COMPONENT_FILES = {
     "__init__.py",
@@ -52,6 +53,7 @@ FRONTEND_FILES = {
     "area-data.js",
     "card-config.js",
     "catalog-models.js",
+    "cover-visuals.js",
     "demo-model.json",
     "device-review.js",
     "display-card.js",
