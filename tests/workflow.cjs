@@ -2301,7 +2301,7 @@ async function workflow() {
       false,
     );
     console.log('PASS: update notice when the server runs a newer version.');
-    // A small extra roof north of the house shapes only the walls under it, and a
+    // A small extra roof beside the house shapes only the walls under it, and a
     // wall can have its own height, capped by the roof over it.
     {
       await action('new-project');
@@ -2342,14 +2342,41 @@ async function workflow() {
         ['u-north', 'u-east', 'u-south'].map((id) => window.wallTopOf(id)),
       );
       assert.ok(houseTops.every((top) => top > 2), JSON.stringify(houseTops));
+      // A free spot beside the house (0..11 x 0..8.5, roof overhang 0.5 m) that the plan shows.
+      await action('fit');
+      const [left, top, right, bottom] = await editor.locator('svg.plan').evaluate((svg) => {
+        const r = svg.getBoundingClientRect(),
+          m = svg.getScreenCTM().inverse(),
+          a = new DOMPoint(r.left, r.top).matrixTransform(m),
+          b = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+        return [a.x, a.y, b.x, b.y];
+      });
+      const spot = [
+        [1, -2.5, 3, -1],
+        [1, 10, 3, 11.5],
+        [12.5, 1, 14, 3],
+        [-3, 1, -1.5, 3],
+      ].find(([x0, z0, x1, z1]) => x0 > left + 0.6 && z0 > top + 1 && x1 < right - 0.6 && z1 < bottom - 0.6);
+      assert.ok(spot, 'The plan shows room beside the house: ' + [left, top, right, bottom]);
+      const [x0, z0, x1, z1] = spot,
+        middle = (z0 + z1) / 2;
       await action('roof-settings');
       await action('add-another-roof');
-      await planClick(1, -3);
-      await planClick(3, -1);
-      await page.waitForFunction(() => window.testEditor.floor.roofs?.length === 1);
+      await planClick(x0, z0);
+      await planClick(x1, z1);
+      await page
+        .waitForFunction(() => window.testEditor.floor.roofs?.length === 1, null, { timeout: 10000 })
+        .catch(async () => {
+          throw Error(
+            'No extra roof: ' +
+              (await page.evaluate(() =>
+                JSON.stringify([window.testEditor.tool, window.testEditor.$('.status')?.textContent]),
+              )),
+          );
+        });
       const shed = (await floor()).roofs[0];
       assert.equal(shed.edge_height, true);
-      assert.deepEqual([shed.width, shed.depth], [2, 2]);
+      assert.deepEqual([shed.width, shed.depth], [x1 - x0, z1 - z0]);
       assert.equal(await page.evaluate(() => window.testEditor.selection.id), shed.id);
       assert.ok((await floor()).roof, 'the main roof stays');
       assert.equal(await editor.locator('.roof-plan').count(), 2);
@@ -2369,15 +2396,15 @@ async function workflow() {
       await editor.locator('[data-field=north_height]').press('Tab');
       await page.waitForFunction(() => window.testEditor.floor.roofs[0].north_height === 2.3);
       await action('tool-wall');
-      await planClick(1.5, -2);
-      await planClick(2.5, -2);
+      await planClick(x0 + 0.25, middle);
+      await planClick(x1 - 0.25, middle);
       await page.waitForFunction(() => window.testEditor.floor.walls.length === 12);
       const shedWall = (await floor()).walls.at(-1).id;
       await action('tool-select');
       // The wall under the small roof follows it; the house walls keep their tops.
       await topNear(shedWall, 2.16);
       for (const [i, id] of ['u-north', 'u-east', 'u-south'].entries()) await topNear(id, houseTops[i]);
-      await planClick(2, -2);
+      await planClick((x0 + x1) / 2, middle);
       await page.waitForFunction((id) => window.testEditor.selection?.id === id, shedWall);
       const wallHeight = editor.locator('[data-field=full_height]');
       assert.equal(await wallHeight.inputValue(), '');
