@@ -1,4 +1,10 @@
-import { areaContains, surfaceLevel, validateAreaPolygon } from './area-data.js';
+import {
+  areaContains,
+  groundHeight,
+  ROOM_ELEVATION,
+  surfaceLevel,
+  validateAreaPolygon,
+} from './area-data.js';
 import { validateReference } from './floor-reference.js';
 import { FURNITURE, validateModel } from './state-model.js';
 import { VERSION } from './version.js';
@@ -907,7 +913,7 @@ export function footprintContains(item, point, margin = 0.0005) {
 // furniture under its position, or null when there is none. Pieces that stand on
 // top of the selected piece itself do not count, so two never stack on each other.
 export function stackElevation(floor, item) {
-  const ground = (object) => (Number.isFinite(object.base_height) ? object.base_height : 0),
+  const ground = (object) => groundHeight(floor, object),
     furniture = Array.isArray(item.size),
     top = furniture ? ground(item) + furnitureTop(item) : null;
   let best = null;
@@ -954,16 +960,19 @@ export function moveItem(floor, collection, item, point) {
 
 // Objects resting on furniture. An object rests on a piece when it stands at
 // the height of the piece's top (within 5 mm) and inside its footprint.
-const groundOf = (object) => (Number.isFinite(object.base_height) ? object.base_height : 0);
-export function restsOn(object, piece) {
+// What an object stands on: an outdoor surface, a raised or sunken room floor,
+// or the storey floor. Without a floor only outdoor surfaces count.
+const groundOf = (object, floor) =>
+  floor ? groundHeight(floor, object) : Number.isFinite(object.base_height) ? object.base_height : 0;
+export function restsOn(object, piece, floor) {
   if (object === piece || (object.id && object.id === piece.id)) return false;
   if (!Number.isFinite(object.elevation) || !Array.isArray(object.position)) return false;
-  const bottom = groundOf(object) + object.elevation,
-    top = groundOf(piece) + furnitureTop(piece);
+  const bottom = groundOf(object, floor) + object.elevation,
+    top = groundOf(piece, floor) + furnitureTop(piece);
   return Math.abs(bottom - top) <= 0.005 && footprintContains(piece, object.position);
 }
 export const restingOn = (floor, piece) =>
-  [...floor.furniture, ...floor.markers].filter((object) => restsOn(object, piece));
+  [...floor.furniture, ...floor.markers].filter((object) => restsOn(object, piece, floor));
 
 const setHeight = (object, elevation) => {
   const value = round(elevation);
@@ -1009,7 +1018,7 @@ export function keepResting(floor, piece, seen = new Set([piece])) {
         object.rotation = round(rotation === -180 ? 180 : rotation);
       }
       if (footprintContains(piece, object.position))
-        setHeight(object, groundOf(piece) + furnitureTop(piece) - groundOf(object));
+        setHeight(object, groundOf(piece, floor) + furnitureTop(piece) - groundOf(object, floor));
       else settle(floor, object);
       follow();
     }
@@ -1021,7 +1030,7 @@ export function keepResting(floor, piece, seen = new Set([piece])) {
 // or on the floor. An object raised by hand keeps its height.
 export function moveResting(floor, collection, item, point) {
   if (!['furniture', 'markers'].includes(collection)) return moveItem(floor, collection, item, point);
-  const resting = floor.furniture.some((piece) => restsOn(item, piece)),
+  const resting = floor.furniture.some((piece) => restsOn(item, piece, floor)),
     follow = collection === 'furniture' ? keepResting(floor, item) : () => {};
   moveItem(floor, collection, item, point);
   if (resting) settle(floor, item);
@@ -1037,6 +1046,24 @@ export function removeFurniture(floor, piece) {
     settle(floor, object);
     follow();
   }
+}
+
+// Raises or lowers a room's floor. Everything in the room stands on the new
+// floor, since heights above the floor are relative to it; what rests on a
+// piece of furniture stays on it, even when the piece stands in another room.
+export function setRoomElevation(floor, room, value) {
+  const [low, high] = ROOM_ELEVATION;
+  if (!Number.isFinite(value) || value < low || value > high)
+    throw Error('Choose a floor height from -1.5 to 3 m.');
+  const seen = new Set(),
+    pieces = floor.furniture.filter(
+      (piece) => !floor.furniture.some((other) => restsOn(piece, other, floor)),
+    ),
+    follow = pieces.map((piece) => (seen.add(piece), keepResting(floor, piece, seen)));
+  const elevation = round(value);
+  if (elevation) room.elevation = elevation;
+  else delete room.elevation;
+  for (const done of follow) done();
 }
 
 export class EditorSession {

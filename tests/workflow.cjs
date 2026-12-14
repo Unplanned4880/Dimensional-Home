@@ -2301,6 +2301,92 @@ async function workflow() {
       false,
     );
     console.log('PASS: update notice when the server runs a newer version.');
+    {
+      // A raised room floor: the room's floor and the furniture in it rise in
+      // 3D, the plan tags the room with its height, and undo lowers it again.
+      const setup = await page.evaluate(() => {
+        const ed = window.testEditor,
+          room = ed.floor.rooms.find((r) => r.material !== 'stairs' && !r.elevation);
+        if (!room) return null;
+        const [x, z, w, d] = room.rect;
+        const center = room.polygon
+          ? room.polygon.reduce((s, p) => [s[0] + p[0] / room.polygon.length, s[1] + p[1] / room.polygon.length], [0, 0])
+          : [x + w / 2, z + d / 2];
+        ed.edit((floor) =>
+          floor.furniture.push({ id: 'height-test-table', kind: 'table', position: center, size: [0.6, 0.6], rotation: 0 }),
+        );
+        ed.pickItem('rooms', ed.floor.rooms.find((r) => r.id === room.id));
+        return { floorId: ed.floor.id, roomId: room.id };
+      });
+      assert.ok(setup, 'a room to raise');
+      const heights = () =>
+        page.evaluate(({ floorId, roomId }) => {
+          const scene = window.testEditor.viewer?.scene,
+            floor = scene?.getObjectByName('room_' + floorId + '_' + roomId),
+            table = scene?.getObjectByName('furniture_' + floorId + '_height-test-table');
+          if (!floor || !table) return null;
+          floor.updateMatrixWorld(true);
+          floor.geometry.computeBoundingBox();
+          const top = floor.geometry.boundingBox.clone().applyMatrix4(floor.matrixWorld).max.y;
+          return [top, table.getWorldPosition(table.position.clone()).y];
+        }, setup);
+      await page.waitForFunction(() => !window.testEditor.busy && window.testEditor.viewer);
+      await page.waitForFunction(
+        (args) => !!window.testEditor.viewer?.scene.getObjectByName('furniture_' + args.floorId + '_height-test-table'),
+        setup,
+      );
+      const before = await heights();
+      assert.ok(before, 'the room floor and the table are in the 3D view');
+      const input = editor.locator('.inspector [data-field="elevation"]');
+      assert.equal(await input.isEnabled(), true, 'the floor height field can be edited');
+      await input.fill('0.45');
+      await input.press('Tab');
+      await page.waitForFunction(
+        ({ floorId, roomId }) =>
+          window.testEditor.session.model.floors
+            .find((f) => f.id === floorId)
+            .rooms.find((r) => r.id === roomId).elevation === 0.45,
+        setup,
+      );
+      await page.waitForFunction(
+        ({ floorId, roomId, top }) => {
+          const floor = window.testEditor.viewer?.scene.getObjectByName('room_' + floorId + '_' + roomId);
+          if (!floor) return false;
+          floor.updateMatrixWorld(true);
+          floor.geometry.computeBoundingBox();
+          return floor.geometry.boundingBox.clone().applyMatrix4(floor.matrixWorld).max.y > top + 0.4;
+        },
+        { ...setup, top: before[0] },
+      );
+      const raised = await heights();
+      assert.ok(Math.abs(raised[0] - before[0] - 0.45) < 0.002, 'the floor rose by 0.45 m: ' + raised + ' / ' + before);
+      assert.ok(Math.abs(raised[1] - before[1] - 0.45) < 0.002, 'the table rose with it: ' + raised + ' / ' + before);
+      await editor.locator('svg.plan .room-height').first().waitFor();
+      assert.deepEqual(await editor.locator('svg.plan .room-height').allTextContents(), ['+0.45 m']);
+      await action('undo');
+      await page.waitForFunction(
+        ({ floorId, roomId }) =>
+          !('elevation' in
+            window.testEditor.session.model.floors.find((f) => f.id === floorId).rooms.find((r) => r.id === roomId)),
+        setup,
+      );
+      assert.equal(await editor.locator('svg.plan .room-height').count(), 0, 'undo removes the height tag');
+      await page.waitForFunction(
+        ({ floorId, roomId, top }) => {
+          const floor = window.testEditor.viewer?.scene.getObjectByName('room_' + floorId + '_' + roomId);
+          if (!floor) return false;
+          floor.updateMatrixWorld(true);
+          floor.geometry.computeBoundingBox();
+          return Math.abs(floor.geometry.boundingBox.clone().applyMatrix4(floor.matrixWorld).max.y - top) < 0.002;
+        },
+        { ...setup, top: before[0] },
+      );
+      await action('undo');
+      await page.waitForFunction(
+        () => !window.testEditor.session.model.floors.some((f) => f.furniture.some((i) => i.id === 'height-test-table')),
+      );
+      console.log('PASS: raised room floor in the editor, the 3D view and the plan, and undo.');
+    }
     assert.deepEqual(errors, []);
     console.log(
       'PASS: freeform room drawing, shared wall measurements, wall elevation, opening-preserving wall splits, undo and redo, guided HA setup, two-floor draft recovery in a fresh editor, explicit publication, linked light control, duplicate import review, neutral editor and dashboard workflow, storage and project switching, 2D and 3D placement, roof editing, entity search, outdoor objects, weather, area focus, device gestures, phone layout, idle frame suspension, ruler snapping, furniture duplication, object heights and stacking on furniture, split-view drag and all-floor device search, bilingual controls, example card, explicit house selection, outside and inside floors, full exterior stair sizing, and overcast lighting.',

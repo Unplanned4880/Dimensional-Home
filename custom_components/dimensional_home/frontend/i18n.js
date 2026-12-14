@@ -1138,6 +1138,17 @@ Mounting height (m)|Montagehöhe (m)`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
+
+// Raised and sunken room floors, and the floor height of a storey.
+for (const row of `Floor height (m)|Bodenhöhe (m)
+Raise or lower this room's floor for a step or a sunken area.|Hebe oder senke den Boden dieses Raums für eine Stufe oder einen abgesenkten Bereich.
+Floor height above ground (m)|Höhe der Etage über dem Gelände (m)
+Choose a floor height from -1.5 to 3 m.|Wähle eine Bodenhöhe zwischen -1,5 und 3 m.
+Invalid room floor height.|Ungültige Bodenhöhe eines Raums.
+Invalid built-in height.|Ungültige Höhe eines Einbaus.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 const rules = [
   [/^Saved to dashboard · revision /, 'Im Dashboard gespeichert · Revision '],
   [/^Saved (.+) to dashboard · revision (\d+) · (.+)$/, '$1 im Dashboard gespeichert · Revision $2 · $3'],

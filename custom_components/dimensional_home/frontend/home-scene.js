@@ -28,7 +28,11 @@ import { compactStaticMeshes } from './static-batches.js';
 import {
   areaBounds,
   areaContains,
+  floorHeightAt,
+  groundHeight,
   outdoorSurfaces,
+  roomElevation,
+  roomOutlinePoints,
   surfaceHeight,
   surfaceShaped,
   surfaceLevel,
@@ -159,6 +163,20 @@ function roomFloorShapes(outline, stairwells) {
   let pieces = [outline];
   for (const hole of cutting) pieces = pieces.flatMap((piece) => subtractConvex(piece, hole));
   return pieces.map(toShape);
+}
+// Convex pieces that together cover a polygon: the polygon itself when it is
+// convex, otherwise its triangles.
+function convexPieces(points) {
+  const turns = points.map((p, i) => {
+    const a = points[(i + points.length - 1) % points.length],
+      b = points[(i + 1) % points.length];
+    return Math.sign((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]));
+  });
+  if (!turns.some((t) => t > 0) || !turns.some((t) => t < 0)) return [points];
+  return THREE.ShapeUtils.triangulateShape(
+    points.map(([x, z]) => new THREE.Vector2(x, z)),
+    [],
+  ).map((corners) => corners.map((i) => points[i]));
 }
 function deckUV(mesh) {
   mesh.updateMatrix();
@@ -534,8 +552,22 @@ export class HomeScene {
       hole.closePath();
       shape.holes.push(hole);
     }
+    // A sunken room floor lies below the slab top, so the slab leaves it open.
+    const sunken = floor.rooms.filter((room) => roomElevation(room) < 0);
+    let slabShapes = shape;
+    if (sunken.length) {
+      let pieces = [floor.footprint];
+      for (const hole of [
+        ...stairwells,
+        ...sunken.flatMap((room) => convexPieces(roomOutlinePoints(room))),
+      ])
+        pieces = pieces.flatMap((piece) => subtractConvex(piece, hole));
+      slabShapes = pieces.map(
+        (points) => new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z))),
+      );
+    }
     const slab = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false }),
+      new THREE.ExtrudeGeometry(slabShapes, { depth: 0.18, bevelEnabled: false }),
       this.materials.facade,
     );
     slab.name = 'structural_slab_' + floor.id;
@@ -552,8 +584,12 @@ export class HomeScene {
         new THREE.LineBasicMaterial({ color: '#a9bfff', transparent: true, opacity: 0.45 }),
       ),
     );
+    let pitSide = null;
     for (const room of floor.rooms) {
       if (room.material === 'stairs') continue;
+      // A raised room is a solid step up to its floor height; a sunken one has
+      // its floor below the storey floor, with the pit sides under the slab.
+      const lift = roomElevation(room);
       const [x, z, w, d] = room.rect,
         outline = room.polygon || [
           [x, z],
@@ -568,11 +604,14 @@ export class HomeScene {
       const material = room.color ? baseMaterial.clone() : baseMaterial;
       if (room.color) material.color.set(room.color);
       let mesh;
-      if (room.polygon || cut) {
+      if (room.polygon || cut || lift) {
         const shapes = cut || [
           new THREE.Shape(outline.map(([xx, zz]) => new THREE.Vector2(xx, -zz))),
         ];
-        const geometry = new THREE.ExtrudeGeometry(shapes, { depth: 0.035, bevelEnabled: false });
+        const geometry = new THREE.ExtrudeGeometry(shapes, {
+          depth: 0.035 + Math.max(0, lift),
+          bevelEnabled: false,
+        });
         if (!room.polygon) {
           // Same texture placement as the plain box floor of a rectangular room.
           const position = geometry.attributes.position,
@@ -580,12 +619,33 @@ export class HomeScene {
           for (let i = 0; i < position.count; i++)
             uv.setXY(i, (position.getX(i) - x) / w, (z + d + position.getY(i)) / d);
         }
-        mesh = new THREE.Mesh(geometry, material);
+        // The caps carry the flooring; the sides of a step are plain.
+        mesh = new THREE.Mesh(geometry, lift > 0 ? [material, this.materials.facade] : material);
         mesh.rotation.x = -Math.PI / 2;
-        mesh.position.y = -0.0025;
+        mesh.position.y = -0.0025 + Math.min(0, lift);
         mesh.receiveShadow = true;
       } else mesh = box(w, 0.035, d, material, x + w / 2, 0.015, z + d / 2);
-      mesh.castShadow = false;
+      mesh.castShadow = lift > 0;
+      // The slab's open edge shows the pit down to -0.18; deeper pits get sides
+      // from there to the floor.
+      const pitDepth = -0.18 - (lift + 0.0325);
+      if (pitDepth > 0.005) {
+        if (!pitSide) {
+          pitSide = this.materials.facade.clone();
+          pitSide.side = THREE.DoubleSide;
+        }
+        const geometry = new THREE.ExtrudeGeometry(
+          new THREE.Shape(outline.map(([xx, zz]) => new THREE.Vector2(xx, -zz))),
+          { depth: pitDepth, bevelEnabled: false },
+        );
+        geometry.groups = geometry.groups.filter((part) => part.materialIndex === 1);
+        const pit = new THREE.Mesh(geometry, [pitSide, pitSide]);
+        pit.rotation.x = -Math.PI / 2;
+        pit.position.y = lift + 0.0325;
+        pit.receiveShadow = true;
+        pit.name = `room_pit_${floor.id}_${room.id}`;
+        contents.add(pit);
+      }
       mesh.name = `room_${floor.id}_${room.id}`;
       mesh.userData = { floorId: floor.id, roomId: room.id, selectKind: 'room' };
       contents.add(mesh);
@@ -625,7 +685,7 @@ export class HomeScene {
       this.buildOpenGarage(garage, floorGroup, floor.id);
     for (const stair of floor.stairs)
       this.buildStairs(stair, stair.exterior ? floorGroup : contents, floor.id);
-    for (const item of floor.builtins || []) this.buildBuiltin(item, contents);
+    for (const item of floor.builtins || []) this.buildBuiltin(item, contents, floor);
     for (const item of floor.furniture) this.buildFurniture(floor, item, contents);
     for (const marker of floor.markers) {
       if (marker.kind === 'weather') this.buildWeatherStation(marker, floorGroup, floor.id);
@@ -640,10 +700,12 @@ export class HomeScene {
   buildMarker(floor, marker, parent) {
     const root = new THREE.Group();
     root.name = 'entity_' + marker.id;
-    const elevation = itemElevation(marker);
+    const elevation = itemElevation(marker),
+      // The floor of a raised or sunken room; outdoor devices use base_height.
+      lift = Number.isFinite(marker.base_height) ? 0 : floorHeightAt(floor, marker.position);
     root.position.set(
       marker.position[0],
-      (marker.base_height ?? 0) + elevation,
+      (marker.base_height ?? 0) + lift + elevation,
       marker.position[1],
     );
     root.userData = {
@@ -678,7 +740,7 @@ export class HomeScene {
       // A floor lamp stands on what the device is placed on, such as a table.
       // Every other fixture stays on the ceiling; only its marker is raised.
       standing = marker.fixture === 'floor',
-      headroom = standing ? ceiling - elevation : ceiling,
+      headroom = standing ? ceiling - elevation - lift : ceiling,
       height = clamp(
         marker.height ??
           (marker.fixture === 'floor'
@@ -692,7 +754,7 @@ export class HomeScene {
       material = basic('#6e6e65', { emissive: '#ffc56c', emissiveIntensity: 0 }),
       mount = new THREE.Group();
     mount.name = 'light_mount';
-    mount.position.y = standing ? 0 : -elevation;
+    mount.position.y = standing ? 0 : -elevation - lift;
     root.add(mount);
     const proxy = new THREE.Mesh(
       new THREE.RingGeometry(0.09, 0.125, 24),
@@ -2223,12 +2285,17 @@ export class HomeScene {
     root.rotation.y = ((stair.rotation || 0) * Math.PI) / 180;
   }
 
-  buildBuiltin(item, group) {
+  buildBuiltin(item, group, floor) {
     if (item.kind !== 'fireplace') return;
     const [x, z, w, d] = item.rect,
       root = new THREE.Group();
     root.name = 'builtin_' + item.id;
-    root.position.set(x, 0, z);
+    root.position.set(
+      x,
+      floorHeightAt(floor, [x + w / 2, z + d / 2]) +
+        (Number.isFinite(item.elevation) ? item.elevation : 0),
+      z,
+    );
     group.add(root);
     const stone = basic('#c5b08a'),
       dark = basic('#232827', { roughness: 0.3 }),
@@ -2251,7 +2318,7 @@ export class HomeScene {
     const group = new THREE.Group();
     group.position.set(
       item.position[0],
-      0.045 + (item.base_height ?? 0) + itemElevation(item),
+      0.045 + groundHeight(floor, item) + itemElevation(item),
       item.position[1],
     );
     group.rotation.y = ((item.rotation || 0) * Math.PI) / 180;
@@ -2595,7 +2662,10 @@ export class HomeScene {
   focusArea(area, floor) {
     this.cancelTransition();
     const [x, z, right, back] = areaBounds(area),
-      y = (this.floorId === 'house' ? floor.elevation : 0) + surfaceMiddle(area);
+      y =
+        (this.floorId === 'house' ? floor.elevation : 0) +
+        surfaceMiddle(area) +
+        (area.roomId ? roomElevation(area) : 0);
     const center = new THREE.Vector3((x + right) / 2, y, (z + back) / 2);
     const direction = new THREE.Vector3(0.54, 1.18, 0.82).normalize();
     const span = Math.max(back - z, (right - x) / Math.max(0.5, this.camera.aspect));
@@ -3145,7 +3215,10 @@ export class HomeScene {
   }
   showAreaOutline(area, floor) {
     this.showSelection(null);
-    const y = (this.floorId === 'house' ? floor?.elevation || 0 : 0) + 0.065;
+    const y =
+      (this.floorId === 'house' ? floor?.elevation || 0 : 0) +
+      0.065 +
+      (area.roomId ? roomElevation(area) : 0);
     // Over hills the outline follows the ground between the corners too.
     const steps = (a, b) =>
       area.hills?.length ? Math.min(40, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25)) : 1;
@@ -3189,7 +3262,7 @@ export class HomeScene {
     floor.furniture[previous] = structuredClone(item);
     group.position.set(
       item.position[0],
-      0.045 + (item.base_height ?? 0) + itemElevation(item),
+      0.045 + groundHeight(floor, item) + itemElevation(item),
       item.position[1],
     );
     group.userData.overviewOnly = Number.isFinite(item.base_height);

@@ -312,6 +312,39 @@ export function roomOutlinePoints(room) {
   );
 }
 
+// Room floor height: a raised platform or a sunken floor, in metres above the
+// storey floor. Absent means 0.
+export const ROOM_ELEVATION = [-1.5, 3];
+export const roomElevation = (room) =>
+  room && room.material !== 'stairs' && Number.isFinite(room.elevation) ? room.elevation : 0;
+
+// Height of the floor at a plan point, in metres above the storey floor: the
+// floor height of the room the point lies in, or 0 outside every room. A point
+// well inside a room wins over one on its side; on the sides of several rooms
+// the highest floor wins, so a piece on the edge of a step stands on it.
+export function floorHeightAt(floor, point) {
+  let inner = null,
+    edge = null;
+  for (const room of floor?.rooms || []) {
+    const lift = roomElevation(room);
+    if (!lift) continue;
+    const area = { polygon: roomOutlinePoints(room) };
+    if (!areaContains(area, point)) continue;
+    const onSide = area.polygon.some((a, i, all) => onEdge(point, a, all[(i + 1) % all.length], 0.02));
+    if (onSide) edge = edge === null ? lift : Math.max(edge, lift);
+    else inner = inner === null ? lift : Math.max(inner, lift);
+  }
+  return inner ?? edge ?? 0;
+}
+
+// What an object stands on: an outdoor surface (base_height) or the room floor.
+export const groundHeight = (floor, item) =>
+  Number.isFinite(item?.base_height)
+    ? item.base_height
+    : Array.isArray(item?.position)
+      ? floorHeightAt(floor, item.position)
+      : 0;
+
 export function roomNamePoint(room, automatic = false) {
   const point = areaLabelPoint({ polygon: roomOutlinePoints(room) });
   return automatic ? point : shifted(point, room.label_offset);
