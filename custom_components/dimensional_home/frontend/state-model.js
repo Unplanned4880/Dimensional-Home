@@ -407,6 +407,10 @@ export function validateModel(model) {
         (item.hide_label !== undefined && typeof item.hide_label !== 'boolean')
       )
         throw Error('Invalid name position.');
+    // Optional: left out of this floor's inside view on the dashboard.
+    for (const item of [...floor.rooms, ...(floor.areas || []), ...(floor.site?.surfaces || [])])
+      if (item.hide_in_floor_view !== undefined && typeof item.hide_in_floor_view !== 'boolean')
+        throw Error('Invalid floor view setting.');
     if (walls.size !== floor.walls.length) throw Error('Duplicate wall ID.');
     for (const wall of floor.walls) {
       const a = wall.from_ || wall.from;

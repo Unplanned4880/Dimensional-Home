@@ -122,6 +122,20 @@ class Projects(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidProject):
             validate(broken)
 
+    async def test_floor_view_choice(self):
+        floor = self.model["floors"][0]
+        validate(self.model)
+        floor["rooms"][0]["hide_in_floor_view"] = True
+        floor["rooms"][1]["hide_in_floor_view"] = False
+        floor["areas"][0]["hide_in_floor_view"] = True
+        validate(self.model)
+        for path in (("rooms", 0), ("areas", 0)):
+            for value in ("yes", 1, None, [True]):
+                broken = deepcopy(self.model)
+                broken["floors"][0][path[0]][path[1]]["hide_in_floor_view"] = value
+                with self.assertRaisesRegex(InvalidProject, "Invalid floor view setting."):
+                    validate(broken)
+
     async def test_fixture_solar_and_weather_round_trip(self):
         floor = self.model["floors"][0]
         floor["markers"].extend(
