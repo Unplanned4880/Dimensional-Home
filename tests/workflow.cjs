@@ -2393,7 +2393,12 @@ async function workflow() {
       assert.equal(await fvCard.locator('.room-label[data-room="kitchen"]').count(), 0);
       assert.equal(await fvCard.locator('.area-bar button').filter({ hasText: 'Kitchen' }).count(), 0);
       const roomsButton = fvCard.locator('.floor-rooms-button');
-      assert.equal(await roomsButton.locator('.floor-rooms-count').textContent(), '8/9');
+      const listed = await page.evaluate(() => {
+        const ground = window.floorViewModel.floors.find((f) => f.id === 'ground'),
+          areas = new Set([...(ground.areas || []), ...(ground.site?.surfaces || [])].map((a) => a.id));
+        return ground.rooms.filter((room) => room.material !== 'stairs').length + areas.size;
+      });
+      assert.equal(await roomsButton.locator('.floor-rooms-count').textContent(), listed - 1 + '/' + listed);
       // The whole house view still shows the house, Kitchen included.
       await fvCard.locator('.floor-button[data-floor="house"]').click();
       await floorViewReady('house');

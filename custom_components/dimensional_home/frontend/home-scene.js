@@ -2572,16 +2572,16 @@ export class HomeScene {
     };
     const contents = group.getObjectByName('contents_' + id),
       interior = group.getObjectByName('interior_' + id);
-    for (const object of contents?.children || [])
-      if (object.userData.roomId) {
-        if (state.isHidden('room:' + object.userData.roomId)) hide(object);
-      } else if (object.name.startsWith('builtin_')) {
-        const item = (floor.builtins || []).find((b) => 'builtin_' + b.id === object.name);
-        if (item) {
-          const [x, z, w, d] = item.rect;
-          if (state.hiddenAt([x + w / 2, z + d / 2])) hide(object);
-        }
-      }
+    // Room floors by their room, wherever they sit below the contents.
+    contents?.traverse((object) => {
+      const { roomId, selectKind } = object.userData;
+      if (roomId && selectKind === 'room' && state.isHidden('room:' + roomId)) hide(object);
+    });
+    for (const item of floor.builtins || []) {
+      const [x, z, w, d] = item.rect;
+      if (state.hiddenAt([x + w / 2, z + d / 2]))
+        hide(contents?.getObjectByName('builtin_' + item.id));
+    }
     for (const item of floor.furniture)
       if (state.hiddenAt(item.position)) hide(this.furnitureGroups.get(id + ':' + item.id));
     for (const marker of floor.markers)

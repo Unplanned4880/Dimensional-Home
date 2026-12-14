@@ -2037,7 +2037,7 @@ ha-card {
   background: #21323d;
   cursor: pointer;
 }
-.floor-rooms-row:focus-within {
+.floor-rooms-row:has(input:focus-visible) {
   outline: 2px solid var(--dh-mint);
   outline-offset: 1px;
 }
@@ -2073,7 +2073,7 @@ ha-card {
   min-height: 44px;
 }
 @media (max-width: 650px) {
-  .sidebar:has(.floor-rooms-button:not([hidden])) .floor-mode {
+  .sidebar.with-floor-rooms .floor-mode {
     grid-column: 1;
   }
   .floor-rooms-button {
@@ -2577,6 +2577,8 @@ export class DimensionalHomeView extends HTMLElement {
     if (!button) return;
     const state = this._floorViewState();
     button.hidden = !state?.items.length;
+    // On phones Inside/Outside and Rooms share a row.
+    button.closest('.sidebar')?.classList.toggle('with-floor-rooms', !button.hidden);
     const open = this.selected?.kind === 'floor-rooms';
     button.setAttribute('aria-expanded', String(open));
     button.classList.toggle('active', open);
