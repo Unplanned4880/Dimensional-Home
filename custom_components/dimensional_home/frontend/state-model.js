@@ -134,11 +134,13 @@ export const validCoverStyle = (value) => value === undefined || COVER_STYLES.in
 // The look of one cover on an opening: the opening's own choice, else the
 // Home Assistant device class. A garage door cover on a garage opening drives
 // the sectional door that is already there. Shutter, no class or any other
-// class keeps the exterior roller shutter.
-export function coverStyle(opening, state) {
+// class keeps the exterior roller shutter. A state without a device class
+// (unavailable, still loading) keeps the look shown before, `previous`.
+export function coverStyle(opening, state, previous = null) {
   const chosen = opening?.cover_style;
   if (chosen && chosen !== 'auto' && COVER_STYLES.includes(chosen)) return chosen;
   const deviceClass = state?.attributes?.device_class;
+  if (!deviceClass && previous) return previous;
   if (['blind', 'shade', 'curtain', 'awning'].includes(deviceClass)) return deviceClass;
   if (['garage', 'gate'].includes(deviceClass) && opening?.kind === 'garage') return 'garage';
   return 'shutter';

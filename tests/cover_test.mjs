@@ -60,6 +60,10 @@ assert.equal(coverStyle(window, cover('open', { device_class: 'damper' })), 'shu
 assert.equal(coverStyle(window, cover('open', { device_class: 'garage' })), 'shutter');
 assert.equal(coverStyle({ kind: 'garage' }, cover('open', { device_class: 'garage' })), 'garage');
 assert.equal(coverStyle({ kind: 'garage' }, cover('open')), 'shutter');
+// Unavailable states often lose their device class: the look stays.
+assert.equal(coverStyle(window, cover('unavailable'), 'curtain'), 'curtain');
+assert.equal(coverStyle(window, cover('open', { device_class: 'blind' }), 'curtain'), 'blind');
+assert.equal(coverStyle({ kind: 'window', cover_style: 'awning' }, cover('unavailable'), 'curtain'), 'awning');
 assert.equal(
   coverStyle({ kind: 'window', cover_style: 'curtain' }, cover('open', { device_class: 'blind' })),
   'curtain',

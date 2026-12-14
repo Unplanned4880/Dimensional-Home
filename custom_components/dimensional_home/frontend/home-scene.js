@@ -2789,7 +2789,7 @@ export class HomeScene {
     for (const actor of this.coverActors) {
       const state = this.states[actor.entity],
         s = coverState(state);
-      if (restyleCover(this.coverKit, actor, coverStyle(actor.opening, state)))
+      if (restyleCover(this.coverKit, actor, coverStyle(actor.opening, state, actor.style)))
         this.sunlight.shadow.needsUpdate = true;
       setCoverKnown(actor, s.known);
       actor.coverKnown = s.known;
