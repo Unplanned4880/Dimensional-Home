@@ -326,6 +326,21 @@ def validate(model):
         for item in floor["rooms"]:
             if "polygon" in item:
                 _require(_polygon(item["polygon"]), "Invalid room polygon.")
+            _require(
+                "elevation" not in item or _number(item["elevation"], -1.5, 3),
+                "Invalid room floor height.",
+            )
+        builtins = floor.get("builtins") or []
+        _require(
+            isinstance(builtins, list)
+            and len(builtins) <= 500
+            and all(
+                isinstance(item, dict)
+                and ("elevation" not in item or _number(item["elevation"], -3, 10))
+                for item in builtins
+            ),
+            "Invalid built-in height.",
+        )
         for item in floor["markers"] + floor["furniture"]:
             _require(_point(item.get("position")), "Invalid object position.")
             _require(

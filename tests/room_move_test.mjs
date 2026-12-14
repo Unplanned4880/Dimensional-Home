@@ -422,3 +422,72 @@ console.log('PASS: objects resting on furniture move, turn, rise and drop with i
   assert.ok(em.restsOn(lamp, table), 'the lamp is still on the table: ' + JSON.stringify({ lamp, table }));
 }
 console.log('PASS: objects on outdoor furniture follow the ground');
+
+// Raised and sunken room floors: everything in the room stands on its floor,
+// heights above the floor stay relative to it, and moving the room carries it.
+{
+  const em = await import('../custom_components/dimensional_home/frontend/editor-model.js');
+  const { floorHeightAt, groundHeight } = await import('../custom_components/dimensional_home/frontend/area-data.js');
+  const house = new em.EditorSession(em.blankModel());
+  house.change(({ floors: [level] }) => {
+    em.addRoom(level, [0, 0], [4, 4]); // Office
+    em.addRoom(level, [4, 0], [8, 4]); // Kitchen
+    em.addPolygonRoom(level, [[0, 4], [8, 4], [8, 8], [0, 8]]); // Garage
+    level.furniture.push(
+      { id: 'desk', kind: 'desk', position: [2, 2], size: [1.2, 0.6], rotation: 0 },
+      // The bench stands in the kitchen and reaches over the office side.
+      { id: 'bench', kind: 'table', position: [4.3, 2], size: [1.4, 0.6], rotation: 0 },
+    );
+    const [, lamp] = em.placeItem(level, [2.2, 2], 'device', 'light.office_lamp');
+    em.setElevation(lamp, em.stackElevation(level, lamp));
+    const [, radio] = em.placeItem(level, [3.8, 2], 'device', 'switch.bench_radio');
+    em.setElevation(radio, em.stackElevation(level, radio));
+  });
+  const level = () => house.model.floors[0],
+    [office, kitchen, garage] = level().rooms.map(({ id }) => id),
+    room = (id) => level().rooms.find((r) => r.id === id),
+    get = (id) => [...level().furniture, ...level().markers].find((item) => item.id === id || item.entity === id);
+  assert.equal(floorHeightAt(level(), [2, 2]), 0, 'no room is raised yet');
+  house.change(({ floors: [floor] }) =>
+    em.setRoomElevation(floor, floor.rooms.find((r) => r.id === office), 0.45));
+  assert.equal(room(office).elevation, 0.45);
+  assert.equal(floorHeightAt(level(), [2, 2]), 0.45, 'inside the raised office');
+  assert.equal(floorHeightAt(level(), [6, 2]), 0, 'inside the plain kitchen');
+  assert.equal(floorHeightAt(level(), [20, 20]), 0, 'outside every room');
+  assert.equal(floorHeightAt(level(), [4, 2]), 0.45, 'on the step edge the higher floor wins');
+  assert.equal(groundHeight(level(), { position: [2, 2], base_height: 0.2 }), 0.2, 'an outdoor surface wins');
+  // The lamp stays on the desk, both raised with the office floor.
+  assert.equal(get('light.office_lamp').elevation, 0.765);
+  assert.ok(em.restsOn(get('light.office_lamp'), get('desk'), level()));
+  // The radio stands in the raised office but rests on the kitchen bench, so
+  // its height above its own floor drops by the step.
+  assert.equal(get('switch.bench_radio').elevation, 0.315);
+  assert.ok(em.restsOn(get('switch.bench_radio'), get('bench'), level()));
+  // "Put on the furniture below" agrees with the raised floor.
+  assert.equal(em.stackElevation(level(), get('light.office_lamp')), 0.765);
+
+  // A sunken garage.
+  house.change(({ floors: [floor] }) =>
+    em.setRoomElevation(floor, floor.rooms.find((r) => r.id === garage), -0.3));
+  assert.equal(floorHeightAt(level(), [6, 6]), -0.3, 'inside the sunken garage');
+  assert.equal(floorHeightAt(level(), [2, 4]), 0.45, 'office and garage share a side');
+  assert.throws(() => em.setRoomElevation(level(), room(kitchen), 3.5), /from -1.5 to 3 m/);
+  assert.throws(() => house.change(({ floors: [floor] }) => { floor.rooms[1].elevation = -2; }),
+    /Invalid room floor height/);
+  // Floor height 0 leaves no field behind.
+  house.change(({ floors: [floor] }) =>
+    em.setRoomElevation(floor, floor.rooms.find((r) => r.id === garage), 0));
+  assert.ok(!('elevation' in room(garage)));
+
+  // Moving the raised office carries the desk and the lamp; they stay on its floor.
+  house.change(({ floors: [floor] }) => em.moveRoom(floor, floor.rooms.find((r) => r.id === office), [0, 10]));
+  assert.deepEqual(get('desk').position, [2, 12]);
+  assert.deepEqual(get('light.office_lamp').position, [2.2, 12]);
+  assert.equal(get('light.office_lamp').elevation, 0.765);
+  assert.equal(floorHeightAt(level(), get('desk').position), 0.45);
+  assert.equal(room(office).elevation, 0.45);
+  for (let i = 0; i < 4; i++) house.undo();
+  assert.ok(!('elevation' in room(office)), 'undo lowers the office again');
+  assert.equal(get('switch.bench_radio').elevation, 0.765);
+}
+console.log('PASS: raised and sunken room floors carry what stands in them');
