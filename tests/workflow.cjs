@@ -2588,26 +2588,39 @@ async function workflow() {
         ['u-north', 'u-east', 'u-south'].map((id) => window.wallTopOf(id)),
       );
       assert.ok(houseTops.every((top) => top > 2), JSON.stringify(houseTops));
-      // A free spot beside the house (0..11 x 0..8.5, roof overhang 0.5 m) that the plan shows.
-      await action('fit');
-      const [left, top, right, bottom] = await editor.locator('svg.plan').evaluate((svg) => {
-        const r = svg.getBoundingClientRect(),
-          m = svg.getScreenCTM().inverse(),
-          a = new DOMPoint(r.left, r.top).matrixTransform(m),
-          b = new DOMPoint(r.right, r.bottom).matrixTransform(m);
-        return [a.x, a.y, b.x, b.y];
-      });
-      const spot = [
-        [1, -2.5, 3, -1],
-        [1, 10, 3, 11.5],
-        [12.5, 1, 14, 3],
-        [-3, 1, -1.5, 3],
-      ].find(([x0, z0, x1, z1]) => x0 > left + 0.6 && z0 > top + 1 && x1 < right - 0.6 && z1 < bottom - 0.6);
-      assert.ok(spot, 'The plan shows room beside the house: ' + [left, top, right, bottom]);
-      const [x0, z0, x1, z1] = spot,
-        middle = (z0 + z1) / 2;
       await action('roof-settings');
       await action('add-another-roof');
+      await page.waitForFunction(() => window.testEditor.tool === 'roof-draw');
+      // A free spot north of the house (0..11 x 0..8.5, roof overhang 0.5 m):
+      // zoom the plan out until it shows the spot with a margin.
+      await action('fit');
+      const spot = [1, -2.5, 3, -1];
+      const visible = () =>
+        editor.locator('svg.plan').evaluate((svg) => {
+          const r = svg.getBoundingClientRect(),
+            m = svg.getScreenCTM().inverse(),
+            a = new DOMPoint(r.left, r.top).matrixTransform(m),
+            b = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+          return [a.x, a.y, b.x, b.y];
+        });
+      const shows = ([left, top, right, bottom]) =>
+        spot[0] > left + 0.6 && spot[1] > top + 1 && spot[2] < right - 0.6 && spot[3] < bottom - 0.6;
+      let view = await visible();
+      for (let i = 0; i < 10 && !shows(view); i++) {
+        const box = await editor.locator('svg.plan').boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.wheel(0, 100);
+        await page.waitForFunction((before) => {
+          const svg = window.testEditor.$('svg.plan'),
+            r = svg.getBoundingClientRect(),
+            a = new DOMPoint(r.left, r.top).matrixTransform(svg.getScreenCTM().inverse());
+          return Math.abs(a.y - before) > 0.001;
+        }, view[1]);
+        view = await visible();
+      }
+      assert.ok(shows(view), 'The plan shows the ground north of the house: ' + view);
+      const [x0, z0, x1, z1] = spot,
+        middle = (z0 + z1) / 2;
       await planClick(x0, z0);
       await planClick(x1, z1);
       await page
