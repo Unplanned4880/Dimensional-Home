@@ -1265,7 +1265,9 @@ async function workflow() {
         ) < 0.05,
     );
     await terrace.click();
-    assert.equal(await preview.evaluate((c) => !!c.viewer.areaMotion && !c.focusedArea), true);
+    // The return is a timed camera motion. On a busy machine it can finish before
+    // this check runs, so check the cleared focus here and the camera position below.
+    assert.equal(await preview.evaluate((c) => c.focusedArea), null);
     await page.waitForFunction((expected) => {
       const viewer = window.testEditor.$('dialog dimensional-home-card-core').viewer;
       return viewer.controls.target.toArray().every((n, i) => Math.abs(n - expected[i]) < 0.05);
