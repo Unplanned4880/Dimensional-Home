@@ -4290,14 +4290,18 @@ class DimensionalHomeEditor extends HTMLElement {
         name: item.name,
         home: wide(field('name', 'Name', item.name)) + areaLink(),
         // Size & position ends with the floor height, like the height above
-        // the floor of furniture.
+        // the floor of furniture. A stairwell room has no floor of its own.
         size: [
           (item.polygon
             ? ''
             : number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3])) +
-            number('elevation', 'Floor height (m)', item.elevation || 0),
-          (item.polygon ? '' : 'Or drag the corners and sides on the plan.<br>') +
-            "Raise or lower this room's floor for a step or a sunken area.",
+            (item.material === 'stairs' ? '' : number('elevation', 'Floor height (m)', item.elevation || 0)),
+          [
+            item.polygon ? '' : 'Or drag the corners and sides on the plan.',
+            item.material === 'stairs' ? '' : "Raise or lower this room's floor for a step or a sunken area.",
+          ]
+            .filter(Boolean)
+            .join('<br>'),
         ],
         look:
           select(
