@@ -1,4 +1,4 @@
-import { areaBounds, areaContains, outdoorSurfaces } from './area-data.js';
+import { areaBounds, areaContains, outdoorSurfaces, roomElevation } from './area-data.js';
 import { roofHeight, roofExtensions } from './roof-data.js';
 
 export function rectanglePolygon([x, z, width, depth]) {
@@ -33,7 +33,13 @@ export function floorCeiling(floor) {
 // Terrain is measured in the owning floor's local coordinates.
 export function terrainBottom(model, floor) {
   if (Number.isFinite(floor.site?.base_level)) return floor.site.base_level;
-  const lowestFloor = Math.min(...model.floors.map((item) => item.elevation)) - floor.elevation;
+  // A sunken room floor counts as the bottom of its storey.
+  const lowestFloor =
+    Math.min(
+      ...model.floors.map(
+        (item) => item.elevation + Math.min(0, ...item.rooms.map(roomElevation)),
+      ),
+    ) - floor.elevation;
   const surfaceLevels = outdoorSurfaces(floor).map((area) => area.level || 0);
   const wallBases = (floor.site?.retaining_walls || [])
     .map((wall) => wall.bottom)

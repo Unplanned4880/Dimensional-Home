@@ -16,6 +16,8 @@ import {
   areaNamePoint,
   roomNamePoint,
   floorBadgePoint,
+  floorHeightAt,
+  roomElevation,
   surfaceHeight,
 } from './area-data.js';
 import { entityPresentation } from './entity-types.js';
@@ -2806,12 +2808,21 @@ export class DimensionalHomeView extends HTMLElement {
     }
     if (!this._floor()) return;
     const floor = this._floor();
+    // Devices and furniture stand on a raised or sunken room floor; doors and
+    // windows stay in their walls.
+    const lift = (item) =>
+      String(item.id).startsWith('opening:') ? 0 : floorHeightAt(floor, item.position);
     const markerPoints = (this.overlayItems || [])
       .filter((item) => this.filters.has(item.kind))
-      .map((item) => this.viewer.project(...item.position, 0.38 + (item.elevation || 0)));
+      .map((item) =>
+        this.viewer.project(
+          ...item.position,
+          0.38 + (item.elevation || 0) + lift(item),
+        ),
+      );
     for (const el of this.shadowRoot.querySelectorAll('.room-label[data-room]')) {
       const room = floor.rooms.find((r) => r.id === el.dataset.room);
-      const p = this.viewer.project(...roomNamePoint(room), 0.1);
+      const p = this.viewer.project(...roomNamePoint(room), 0.1 + roomElevation(room));
       // A name placed in the editor stays where it was put.
       if (
         !room.label_offset &&
@@ -2825,7 +2836,10 @@ export class DimensionalHomeView extends HTMLElement {
     for (const el of this.shadowRoot.querySelectorAll('.hotspot')) {
       const item = this.overlayItems[Number(el.dataset.hotspot)];
       if (!item) continue;
-      const p = this.viewer.project(...item.position, 0.38 + (item.elevation || 0));
+      const p = this.viewer.project(
+        ...item.position,
+        0.38 + (item.elevation || 0) + lift(item),
+      );
       el.style.left = p.x + 'px';
       el.style.top = p.y - (item.overlayLift || 0) + 'px';
       const jump =
