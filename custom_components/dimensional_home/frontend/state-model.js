@@ -1,6 +1,6 @@
 import { areaContains, MAX_HILLS, surfaceLevel, validHill } from './area-data.js';
 import { binarySensorLabel } from './entity-types.js';
-import { roofHeight } from './roof-data.js';
+import { MAX_EXTRA_ROOFS, mountRoof, roofHeight } from './roof-data.js';
 const rectangleFor = ([x, z, w, d]) => [
   [x, z],
   [x + w, z],
@@ -420,6 +420,42 @@ export function validateModel(model) {
         Math.hypot(wall.to[0] - a[0], wall.to[1] - a[1]) < 0.05
       )
         throw Error('Invalid wall.');
+      if (
+        wall.full_height !== undefined &&
+        (!Number.isFinite(wall.full_height) || wall.full_height < 0.2 || wall.full_height > 12)
+      )
+        throw Error('Invalid wall height.');
+    }
+    // The main roof and the additional roofs share one shape check.
+    const roofOk = (roof) =>
+      roof &&
+      typeof roof === 'object' &&
+      point(roof.center) &&
+      [
+        ['width', 0.25, 200],
+        ['depth', 0.25, 200],
+        ['north_height', 0.6, 12],
+        ['slope', -0.75, 0.75],
+      ].every(([key, min, max]) => Number.isFinite(roof[key]) && roof[key] >= min && roof[key] <= max) &&
+      ['flat', 'slope', 'gable'].includes(roof.type ?? 'slope') &&
+      (roof.type !== 'gable' || roof.slope > 0) &&
+      (roof.edge_height === undefined || typeof roof.edge_height === 'boolean');
+    if (floor.roof != null && !roofOk(floor.roof)) throw Error('Invalid roof geometry.');
+    if (floor.roofs !== undefined) {
+      if (!Array.isArray(floor.roofs) || floor.roofs.length > MAX_EXTRA_ROOFS)
+        throw Error('Invalid roof list.');
+      const roofIds = new Set();
+      for (const roof of floor.roofs) {
+        if (!roofOk(roof)) throw Error('Invalid roof geometry.');
+        if (
+          typeof roof.id !== 'string' ||
+          !/^[a-zA-Z0-9_-]{1,120}$/.test(roof.id) ||
+          roof.id === 'roof' ||
+          roofIds.has(roof.id)
+        )
+          throw Error('Invalid or duplicate roof ID.');
+        roofIds.add(roof.id);
+      }
     }
     const ids = new Set();
     for (const opening of floor.openings) {
@@ -588,8 +624,8 @@ export function locateModelEntity(model, entity, floorId) {
       marker?.kind === 'weather'
         ? (item.base_height || 0) + (item.mount_height || 0) + (item.height || 2.7)
         : panel
-          ? (panel.mount === 'roof' && floor.roof
-              ? roofHeight(floor.roof, position[1])
+          ? (panel.mount === 'roof' && mountRoof(floor, position)
+              ? roofHeight(mountRoof(floor, position), position[1])
               : Number.isFinite(ground)
                 ? ground
                 : 0) +

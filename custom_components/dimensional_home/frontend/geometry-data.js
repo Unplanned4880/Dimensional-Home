@@ -1,5 +1,5 @@
 import { areaBounds, areaContains, outdoorSurfaces } from './area-data.js';
-import { roofHeight, roofExtensions } from './roof-data.js';
+import { floorRoofs, roofHeight, roofExtensions, roofRects } from './roof-data.js';
 
 export function rectanglePolygon([x, z, width, depth]) {
   return [
@@ -15,7 +15,15 @@ export function floorBounds(floor) {
 }
 
 export function floorCeiling(floor) {
-  if (!floor.roof) return floor.elevation + (floor.ceiling_height ?? 3.1);
+  // Additional roofs count with their own edges and ridge.
+  const others = floorRoofs(floor)
+    .filter((item) => item !== floor.roof)
+    .flatMap((item) =>
+      [item.center[1], item.center[1] - item.depth / 2, item.center[1] + item.depth / 2].map((z) =>
+        roofHeight(item, z),
+      ),
+    );
+  if (!floor.roof) return floor.elevation + Math.max(floor.ceiling_height ?? 3.1, ...others);
   const roof = floor.roof;
   const positions = [
     roof.center[1],
@@ -27,7 +35,7 @@ export function floorCeiling(floor) {
       extension.rect[1] + extension.rect[3],
     ]),
   ];
-  return floor.elevation + Math.max(...positions.map((z) => roofHeight(roof, z)));
+  return floor.elevation + Math.max(...positions.map((z) => roofHeight(roof, z)), ...others);
 }
 
 // Terrain is measured in the owning floor's local coordinates.
@@ -59,19 +67,8 @@ export function modelBounds(model) {
       ...(floor.glass_porch ? [floor.glass_porch] : []),
     ])
       points.push(...rectanglePolygon(item.rect));
-    if (floor.roof) {
-      const roof = floor.roof;
-      points.push(
-        ...rectanglePolygon([
-          roof.center[0] - roof.width / 2,
-          roof.center[1] - roof.depth / 2,
-          roof.width,
-          roof.depth,
-        ]),
-      );
-      for (const extension of roofExtensions(roof))
-        points.push(...rectanglePolygon(extension.rect));
-    }
+    for (const roof of floorRoofs(floor))
+      for (const rect of roofRects(roof)) points.push(...rectanglePolygon(rect));
   }
   const [minX, minZ, maxX, maxZ] = areaBounds({ polygon: points });
   return { minX, minZ, maxX, maxZ, bottom, top };

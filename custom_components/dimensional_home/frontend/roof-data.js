@@ -78,16 +78,16 @@ export function mountRoof(floor, point) {
 }
 
 // Gives an older shed roof the north edge anchor without changing its shape.
-// Returns false when the converted height would leave the valid range.
+// Only a roof whose north edge was outside the valid heights (0.6 to 12 m)
+// is brought back into that range.
 export function anchorRoofEdge(roof) {
-  if (!roof || roof.edge_height) return true;
+  if (!roof || roof.edge_height) return roof;
   if (roof.type !== 'gable') {
     const height = roof.north_height + (roof.center[1] - roof.depth / 2) * roof.slope;
-    if (!(height >= 0.6 && height <= 12)) return false;
-    roof.north_height = Math.round(height * 1000) / 1000;
+    roof.north_height = Math.round(Math.min(12, Math.max(0.6, height)) * 1000) / 1000;
   }
   roof.edge_height = true;
-  return true;
+  return roof;
 }
 
 export function floorAbove(model, floor) {

@@ -1,5 +1,6 @@
 import { areaContains, surfaceLevel, validateAreaPolygon } from './area-data.js';
 import { validateReference } from './floor-reference.js';
+import { MAX_EXTRA_ROOFS, floorRoofs } from './roof-data.js';
 import { FURNITURE, validateModel } from './state-model.js';
 import { VERSION } from './version.js';
 
@@ -103,15 +104,33 @@ export function readModel(value) {
   for (const f of model.floors) {
     validateReference(f.reference_image);
     if (
-      f.roof &&
-      (!Array.isArray(f.roof.center) ||
-        f.roof.center.length !== 2 ||
-        !f.roof.center.every(Number.isFinite) ||
-        !['width', 'depth', 'north_height', 'slope'].every((key) => Number.isFinite(f.roof[key])) ||
-        f.roof.width < 0.25 ||
-        f.roof.depth < 0.25)
+      floorRoofs(f).some(
+        (roof) =>
+          !Array.isArray(roof.center) ||
+          roof.center.length !== 2 ||
+          !roof.center.every(Number.isFinite) ||
+          !['width', 'depth', 'north_height', 'slope'].every((key) => Number.isFinite(roof[key])) ||
+          roof.width < 0.25 ||
+          roof.depth < 0.25,
+      )
     )
       throw Error('Invalid roof geometry.');
+    if (
+      f.roofs !== undefined &&
+      (!Array.isArray(f.roofs) ||
+        f.roofs.length > MAX_EXTRA_ROOFS ||
+        new Set(f.roofs.map((roof) => roof.id)).size !== f.roofs.length ||
+        f.roofs.some((roof) => typeof roof.id !== 'string' || !roof.id || roof.id === 'roof'))
+    )
+      throw Error('Invalid or duplicate roof ID.');
+    if (
+      f.walls.some(
+        (wall) =>
+          wall.full_height !== undefined &&
+          !(Number.isFinite(wall.full_height) && wall.full_height >= 0.2 && wall.full_height <= 12),
+      )
+    )
+      throw Error('Invalid wall height.');
     if (
       f.id === 'house' ||
       typeof f.name !== 'string' ||
@@ -141,6 +160,40 @@ function updateFootprint(floor) {
     polygon && points.every((point) => areaContains({ polygon }, point))
       ? polygon.map((point) => [...point])
       : rectangle([x, z, floor.width, floor.depth]);
+}
+
+// Roofs of a floor: 'roof' is the main roof, other ids name additional roofs.
+export function roofById(floor, roofId) {
+  return roofId === 'roof' || roofId == null
+    ? floor.roof
+    : floor.roofs?.find((roof) => roof.id === roofId);
+}
+
+export function addExtraRoof(floor, center, width, depth) {
+  if ((floor.roofs?.length || 0) >= MAX_EXTRA_ROOFS)
+    throw Error('A floor can have up to 12 more roofs.');
+  if (Math.min(width, depth) < 0.25 || Math.max(width, depth) > 200)
+    throw Error('Invalid roof size.');
+  const roof = {
+    id: id('roof'),
+    center: center.map(round),
+    width: round(width),
+    depth: round(depth),
+    north_height: 2.6,
+    slope: 0,
+    type: 'flat',
+    edge_height: true,
+  };
+  (floor.roofs ??= []).push(roof);
+  return roof;
+}
+
+export function removeRoof(floor, roofId) {
+  if (roofId === 'roof' || roofId == null) delete floor.roof;
+  else if (floor.roofs) {
+    floor.roofs = floor.roofs.filter((roof) => roof.id !== roofId);
+    if (!floor.roofs.length) delete floor.roofs;
+  }
 }
 
 export function addFloor(model) {
