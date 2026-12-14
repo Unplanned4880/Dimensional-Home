@@ -5,6 +5,7 @@ import {
   daylightState,
   entityIds,
   normalizeBearing,
+  openingCovers,
   planSunBearing,
 } from './state-model.js';
 import {
@@ -29,6 +30,7 @@ import {
   restingOn,
   reshapeRoom,
   saveWallOpening,
+  setCoverStyle,
   setElevation,
   setSurface,
   setWallDimensions,
@@ -230,6 +232,15 @@ const PLACED = {
 const OPENING_TITLE = { door: 'Door', window: 'Window', sliding: 'Sliding door', garage: 'Garage door' };
 const MATERIALS = { wood: 'Wood', tile: 'Tile', stone: 'Stone', concrete: 'Concrete' };
 const option = (v, name = v) => '<option value="' + esc(v) + '">' + esc(name) + '</option>';
+// The "Cover look" choices of a door or window (the keys of COVER_STYLES).
+const COVER_LOOKS = {
+  auto: 'Automatic (from Home Assistant)',
+  shutter: 'Roller shutter',
+  blind: 'Venetian blind',
+  shade: 'Roller shade',
+  curtain: 'Curtains',
+  awning: 'Awning',
+};
 const button = (action, label, attributes = '') =>
   '<button type="button" data-action="' + action + '" ' + attributes + '>' + label + '</button>';
 const field = (key, label, value, type = 'text', attrs = '') =>
@@ -2482,6 +2493,7 @@ class DimensionalHomeEditor extends HTMLElement {
           point[Number(axis)] = value;
           this.updateOutline(floor, item, moveAreaOutline(item, point, null, index));
         } else if (key === 'glass_partition') item.glass_partition = value === 'glass';
+        else if (kind === 'openings' && key === 'cover_style') setCoverStyle(item, value);
         else if (kind === 'walls' && ['length', 'angle'].includes(key)) {
           const dimensions = { ...wallDimensions(item), [key]: value };
           setWallDimensions(floor, item, dimensions.length, dimensions.angle);
@@ -4319,6 +4331,19 @@ class DimensionalHomeEditor extends HTMLElement {
             number('sill', 'Sill height (m)', item.sill ?? 0),
           'Or drag it along the wall on the plan.',
         ],
+        // How its covers look in 3D; only for an opening with a cover.
+        look: openingCovers(item).length
+          ? [
+              select(
+                'cover_style',
+                'Cover look',
+                Object.entries(COVER_LOOKS)
+                  .map(([key, label]) => option(key, label))
+                  .join(''),
+              ),
+              'Automatic follows the device class in Home Assistant.',
+            ]
+          : '',
       }),
       stairs: () => ({
         size: [
@@ -4427,6 +4452,8 @@ class DimensionalHomeEditor extends HTMLElement {
           ? String(item.incline_toward || 0)
           : input.dataset.field === 'fixture'
           ? item.fixture || 'none'
+          : input.dataset.field === 'cover_style'
+          ? item.cover_style || 'auto'
           : input.dataset.field === 'glass_partition'
             ? item.glass_partition
               ? 'glass'
