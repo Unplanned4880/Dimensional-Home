@@ -20,7 +20,7 @@ import {
   wallDimensions,
 } from './editor-model.js';
 
-import { roofHeight } from './roof-data.js';
+import { floorRoofs, profileMin, wallTopProfile } from './roof-data.js';
 import { itemElevation } from './state-model.js';
 import { geometrySnap, referenceCorners } from './floor-reference.js';
 
@@ -520,32 +520,43 @@ export class FloorPlan {
             .join('')
         : '';
     let roof = '';
-    if (selection?.kind === 'roof' && floor.roof && !layers.walls.hidden) {
-      const {
-          center: [x, z],
-          width,
-          depth,
-          type,
-        } = floor.roof,
-        corners = rectangle([x - width / 2, z - depth / 2, width, depth]);
-      const target = attrs('roof', 'roof');
-      roof =
-        polygon(corners, 'class="roof-plan" ' + target) +
-        (type === 'gable'
-          ? line([x - width / 2, z], [x + width / 2, z], 'class="roof-ridge"')
-          : '') +
-        text([x, z - 0.23], meters(width) + ' × ' + meters(depth) + ' m', 'class="measure"') +
-        (layers.walls.locked
-          ? ''
-          : corners
-              .map((p, i) =>
-                titled(circle(
-                  p,
-                  Math.max(0.11, 8 / scale),
-                  'class="handle roof-handle" data-vertex="' + i + '" ' + target,
-                ), extras.cornerTitle),
-              )
-              .join(''));
+    if (selection?.kind === 'roof' && !layers.walls.hidden) {
+      // Every roof of the floor is outlined; the selected one is drawn last, with handles.
+      const roofs = floorRoofs(floor).map((item) => ({
+        item,
+        id: item === floor.roof ? 'roof' : item.id,
+      }));
+      roofs.sort((a, b) => (a.id === selection.id) - (b.id === selection.id));
+      for (const { item, id } of roofs) {
+        const {
+            center: [x, z],
+            width,
+            depth,
+            type,
+          } = item,
+          selected = id === selection.id,
+          corners = rectangle([x - width / 2, z - depth / 2, width, depth]);
+        const target = attrs('roof', id);
+        roof +=
+          polygon(corners, 'class="roof-plan' + (selected ? '' : ' other-roof') + '" ' + target) +
+          (type === 'gable'
+            ? line([x - width / 2, z], [x + width / 2, z], 'class="roof-ridge"')
+            : '') +
+          (selected
+            ? text([x, z - 0.23], meters(width) + ' × ' + meters(depth) + ' m', 'class="measure"') +
+              (layers.walls.locked
+                ? ''
+                : corners
+                    .map((p, i) =>
+                      titled(circle(
+                        p,
+                        Math.max(0.11, 8 / scale),
+                        'class="handle roof-handle" data-vertex="' + i + '" ' + target,
+                      ), extras.cornerTitle),
+                    )
+                    .join(''))
+            : '');
+      }
     }
     this.content.innerHTML =
       defs +
@@ -632,20 +643,10 @@ export class FloorPlan {
 
 export function wallProfile(model, floor, wall) {
   const { length } = wallDimensions(wall);
-  const z = startOf(wall)[1],
-    dz = wall.to[1] - z;
-  const higherFloor = model.floors
-    .filter((item) => item.elevation > floor.elevation)
-    .sort((a, b) => a.elevation - b.elevation)[0];
-  const height = higherFloor ? higherFloor.elevation - floor.elevation - 0.18 : 3.1;
-  const topAt = (offset) =>
-    Math.max(0.1, floor.roof ? roofHeight(floor.roof, z + (dz * offset) / length) - 0.14 : height);
-  const ridge =
-    floor.roof?.type === 'gable' && dz ? ((floor.roof.center[1] - z) * length) / dz : -1;
-  const top = [0, ...(ridge > 0 && ridge < length ? [ridge] : []), length].map((offset) => [
-    offset,
-    -topAt(offset),
-  ]);
+  // The same top as the 3D house view: each part follows the roof over it.
+  const points = wallTopProfile(model, floor, wall);
+  const top = points.map(([offset, y]) => [offset, -y]);
+  const topAt = (offset) => profileMin(points, offset, offset);
   return { length, top, topAt, height: -Math.min(...top.map((point) => point[1])) };
 }
 

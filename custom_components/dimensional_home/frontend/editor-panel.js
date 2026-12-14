@@ -10,6 +10,7 @@ import {
 } from './state-model.js';
 import {
   EditorSession,
+  addExtraRoof,
   addFloor,
   addPolygonRoom,
   addRoom,
@@ -27,8 +28,10 @@ import {
   rectangle,
   removeFloor,
   removeFurniture,
+  removeRoof,
   restingOn,
   reshapeRoom,
+  roofById,
   saveWallOpening,
   setCoverStyle,
   setElevation,
@@ -89,6 +92,7 @@ import {
   LANGUAGE_EVENT,
 } from './i18n.js';
 import { loadCardCore } from './display-card.js';
+import { MAX_EXTRA_ROOFS, anchorRoofEdge } from './roof-data.js';
 import { floorViewItems } from './floor-view.js';
 
 const BASE = 'dimensional_home/';
@@ -974,7 +978,7 @@ class DimensionalHomeEditor extends HTMLElement {
     return kind === 'outdoor'
       ? outdoorItems(floor).find((item) => item.id === id)
       : kind === 'roof'
-        ? floor.roof
+        ? roofById(floor, id)
         : kind === 'areas'
           ? [...(floor.areas || []), ...(floor.site?.surfaces || [])].find((a) => a.id === id)
           : floor[kind]?.find((a) => a.id === id);
@@ -1248,12 +1252,15 @@ class DimensionalHomeEditor extends HTMLElement {
     return result;
   }
   pickItem(kind, item) {
-    this.selection = item ? { kind, id: kind === 'roof' ? 'roof' : item.id } : null;
+    this.selection = item
+      ? { kind, id: kind === 'roof' ? (item === this.floor.roof ? 'roof' : item.id) : item.id }
+      : null;
     this.refresh();
   }
   setTool(tool) {
     this.tool = tool;
     this.calibrationPoints = null;
+    if (tool !== 'roof-draw') this.roofTarget = null;
     if (tool === 'light' && !this.device?.startsWith('light.')) this.device = '';
     if (tool === 'weather' && !/^(weather|sensor)\./.test(this.device || '')) this.device = '';
     if (['outdoor', 'path', 'weather'].includes(tool) || Object.hasOwn(OUTDOOR_TOOLS, tool)) {
@@ -1965,7 +1972,17 @@ class DimensionalHomeEditor extends HTMLElement {
         this.refresh();
         break;
       case 'draw-roof':
+        // Redraws the selected roof.
+        this.roofTarget = this.selection?.kind === 'roof' ? this.selection.id : 'roof';
         this.setTool('roof-draw');
+        break;
+      case 'add-another-roof':
+        if (!this.canEdit('roof')) return;
+        if ((this.floor.roofs?.length || 0) >= MAX_EXTRA_ROOFS)
+          throw Error('A floor can have up to 12 more roofs.');
+        this.roofTarget = 'new';
+        this.setTool('roof-draw');
+        this.status('Click two opposite corners of the new roof on the floor plan.');
         break;
       case 'add-roof':
         if (!this.canEdit('roof') || this.floor.roof) return;
@@ -1977,17 +1994,20 @@ class DimensionalHomeEditor extends HTMLElement {
             depth: d + 0.5,
             north_height: 3.1,
             slope: 0,
+            edge_height: true,
             overhang: 0.25,
             material: 'timber-metal',
           };
         });
         break;
-      case 'remove-roof':
+      case 'remove-roof': {
         if (!this.canEdit('roof')) return;
-        this.edit((floor) => {
-          delete floor.roof;
-        });
+        const roofId = this.selection?.kind === 'roof' ? this.selection.id : 'roof';
+        this.edit((floor) => removeRoof(floor, roofId));
+        this.selection = { kind: 'roof', id: 'roof' };
+        this.refresh();
         break;
+      }
       case 'unlink-ha-area': {
         const { kind, id } = this.selection || {};
         if (!['areas', 'rooms'].includes(kind) || !this.item?.ha_area || !this.canEdit(kind))
@@ -2147,7 +2167,8 @@ class DimensionalHomeEditor extends HTMLElement {
     this.edit((floor) => {
       if (kind === 'walls' && floor.openings.some((o) => o.wall === id))
         throw Error('Remove the openings on this wall first.');
-      if (kind === 'outdoor') removeOutdoor(floor, this.object(floor, kind, id));
+      if (kind === 'roof') removeRoof(floor, id);
+      else if (kind === 'outdoor') removeOutdoor(floor, this.object(floor, kind, id));
       else if (kind === 'furniture') removeFurniture(floor, this.object(floor, kind, id));
       else if (kind === 'areas') {
         if (floor.areas) floor.areas = floor.areas.filter((item) => item.id !== id);
@@ -2422,8 +2443,11 @@ class DimensionalHomeEditor extends HTMLElement {
             kind === 'furniture' && /^(rotation|height|elevation|size[01])$/.test(key)
               ? keepResting(floor, item)
               : null;
+        // An empty wall height means automatic.
+        const automatic = kind === 'walls' && key === 'full_height' && target.value.trim() === '';
         if (
           target.type === 'number' &&
+          !automatic &&
           (!Number.isFinite(value) || Math.abs(value) > (key === 'angle' ? 360 : 200))
         )
           throw Error('Invalid dimension.');
@@ -2462,6 +2486,9 @@ class DimensionalHomeEditor extends HTMLElement {
           if (value) (item.weather_entities ??= {})[field] = value;
           else if (item.weather_entities) delete item.weather_entities[field];
         } else if (kind === 'roof') {
+          // An older shed roof first takes the north edge anchor, keeping its shape;
+          // a typed base height is read the old way, then anchored the same way.
+          if (key !== 'north_height') anchorRoofEdge(item);
           if (key === 'roof_type') {
             item.type = value;
             item.slope =
@@ -2498,6 +2525,7 @@ class DimensionalHomeEditor extends HTMLElement {
               throw Error('Invalid roof dimensions.');
             if (key === 'center0' || key === 'center1') item.center[Number(key.at(-1))] = value;
             else item[key] = value;
+            if (key === 'north_height') anchorRoofEdge(item);
           }
         } else if (kind === 'areas' && (key === 'incline' || key === 'incline_toward')) {
           const amount = Number(value);
@@ -2528,6 +2556,11 @@ class DimensionalHomeEditor extends HTMLElement {
           this.updateOutline(floor, item, moveAreaOutline(item, point, null, index));
         } else if (key === 'glass_partition') item.glass_partition = value === 'glass';
         else if (kind === 'openings' && key === 'cover_style') setCoverStyle(item, value);
+        else if (kind === 'walls' && key === 'full_height') {
+          if (automatic) delete item.full_height;
+          else if (value < 0.2 || value > 12) throw Error('Choose a wall height from 0.2 to 12 m.');
+          else item.full_height = Math.round(value * 1000) / 1000;
+        }
         else if (kind === 'walls' && ['length', 'angle'].includes(key)) {
           const dimensions = { ...wallDimensions(item), [key]: value };
           setWallDimensions(floor, item, dimensions.length, dimensions.angle);
@@ -2882,6 +2915,8 @@ class DimensionalHomeEditor extends HTMLElement {
       return;
     }
     if (kind === 'roof') {
+      // Moving an older shed roof no longer changes its height.
+      anchorRoofEdge(item);
       if (vertex === undefined) item.center = translated(item.center);
       else {
         const [x, z] = item.center,
@@ -3096,12 +3131,32 @@ class DimensionalHomeEditor extends HTMLElement {
             depth = Math.abs(point[1] - a[1]);
           if (Math.min(width, depth) < 0.25 || Math.max(width, depth) > 200)
             throw Error('Invalid roof size.');
-          const center = point.map((n, i) => (n + a[i]) / 2);
+          const center = point.map((n, i) => (n + a[i]) / 2),
+            target = this.roofTarget || 'roof';
+          let roofId = 'roof';
           this.edit((floor) => {
-            floor.roof = { north_height: 3.1, slope: 0, ...floor.roof, center, width, depth };
+            const existing = target === 'new' ? null : roofById(floor, target);
+            if (target === 'new') roofId = addExtraRoof(floor, center, width, depth).id;
+            else if (existing && target !== 'roof') {
+              anchorRoofEdge(existing);
+              Object.assign(existing, { center, width, depth });
+              roofId = target;
+            } else {
+              if (floor.roof) anchorRoofEdge(floor.roof);
+              floor.roof = {
+                north_height: 3.1,
+                slope: 0,
+                ...(floor.roof ? {} : { edge_height: true }),
+                ...floor.roof,
+                center,
+                width,
+                depth,
+              };
+            }
           });
+          this.roofTarget = null;
           this.setTool('select');
-          this.selection = { kind: 'roof', id: 'roof' };
+          this.selection = { kind: 'roof', id: roofId };
           this.refresh();
           this.status('Roof drawn. Drag it or its corners to adjust it.');
           return;
@@ -3244,6 +3299,9 @@ class DimensionalHomeEditor extends HTMLElement {
     if (!this.session || !this.isConnected) return;
     this.scheduleDraft();
     if (this.selection && this.selection.kind !== 'roof' && !this.item) this.selection = null;
+    // A removed additional roof hands the selection back to the main roof.
+    if (this.selection?.kind === 'roof' && this.selection.id !== 'roof' && !this.item)
+      this.selection = { kind: 'roof', id: 'roof' };
     this.floorId = this.floor.id;
     this.$('.views').dataset.view = this.view;
     this.$('.plan-view').hidden = this.view === 'scene';
@@ -3292,7 +3350,8 @@ class DimensionalHomeEditor extends HTMLElement {
         viewer.editorExterior = this.exterior;
         if (viewer.floorId) viewer.applyView(viewer.floorId);
       }
-      const roofPreview = this.selection?.kind === 'roof';
+      // The 3D editor shows the selected roof only.
+      const roofPreview = this.selection?.kind === 'roof' ? this.selection.id : false;
       const roofChanged = viewer.editorRoof !== roofPreview;
       viewer.editorRoof = roofPreview;
       if (roofChanged && viewer.floorId) viewer.applyView(viewer.floorId);
@@ -3309,6 +3368,7 @@ class DimensionalHomeEditor extends HTMLElement {
           if (this.layerState.walls.hidden) {
             floor.builtins = [];
             delete floor.roof;
+            delete floor.roofs;
           }
           if (this.layerState.areas.hidden && floor.site) delete floor.site;
         }
@@ -4099,15 +4159,19 @@ class DimensionalHomeEditor extends HTMLElement {
             ? 'slope'
             : 'flat'
         : '';
+      const extraRoof = !!item && item !== this.floor.roof;
       host.innerHTML = panel({
-        type: 'Roof',
+        type: extraRoof ? 'Additional roof' : 'Roof',
         notes:
           lockNote('roof') +
           (item
             ? ''
             : '<p class="note">' +
               drawNote +
-              '</p><p class="note">This floor has no roof yet. Add roof covers the whole floor. Draw footprint lets you click two corners.</p>'),
+              '</p><p class="note">This floor has no roof yet. Add roof covers the whole floor. Draw footprint lets you click two corners.</p>' +
+              (this.floor.roofs?.length
+                ? '<p class="note">The other roofs of this floor are outlined on the plan. Click one to edit it.</p>'
+                : '')),
         size: item && [
           number('width', 'Width (m)', item.width) +
             number('depth', 'Depth (m)', item.depth) +
@@ -4134,7 +4198,11 @@ class DimensionalHomeEditor extends HTMLElement {
               ) +
                 number(
                   'north_height',
-                  item.type === 'gable' ? 'Eave height (m)' : 'Base height (m)',
+                  item.type === 'gable'
+                    ? 'Eave height (m)'
+                    : item.edge_height && roofType === 'slope'
+                      ? 'Height at the north edge (m)'
+                      : 'Base height (m)',
                   item.north_height,
                 ) +
                 (item.type === 'gable' || item.type === 'slope' || item.slope
@@ -4145,7 +4213,14 @@ class DimensionalHomeEditor extends HTMLElement {
         ],
         actions:
           button('draw-roof', item ? 'Redraw footprint' : 'Draw footprint') +
-          (item ? '' : button('add-roof', 'Add roof', 'class="primary"')),
+          (item ? '' : button('add-roof', 'Add roof', 'class="primary"')) +
+          (item
+            ? button(
+                'add-another-roof',
+                'Add another roof',
+                'title="Draw a separate roof, for example over a shed beside the house"',
+              )
+            : ''),
         remove: item ? button('remove-roof', 'Remove roof', 'class="danger"') : '',
       });
       // By its field, not its place: the layout may change.
@@ -4178,7 +4253,8 @@ class DimensionalHomeEditor extends HTMLElement {
             select(
               'mount',
               'Mount',
-              option('surface', 'Surface') + (this.floor.roof ? option('roof', 'Roof') : ''),
+              option('surface', 'Surface') +
+                (this.floor.roof || this.floor.roofs?.length ? option('roof', 'Roof') : ''),
             )
           : '') +
         (item.kind === 'fence'
@@ -4360,12 +4436,19 @@ class DimensionalHomeEditor extends HTMLElement {
           number('length', 'Length (m)', Number(wallDimensions(item).length.toFixed(3))) +
             number('thickness', 'Thickness (m)', item.thickness || 0.14) +
             number('height', 'Cutaway height (m)', item.height || 1.15) +
+            field(
+              'full_height',
+              'Wall height (m)',
+              item.full_height ?? '',
+              'number',
+              'step="0.05" min="0.2" max="12" placeholder="Auto"',
+            ) +
             number('start0', 'Start X (m)', startOf(item)[0]) +
             number('start1', 'Start Z (m)', startOf(item)[1]) +
             number('to0', 'End X (m)', item.to[0]) +
             number('to1', 'End Z (m)', item.to[1]) +
             number('angle', 'Angle (°)', Number(wallDimensions(item).angle.toFixed(3))),
-          'Or drag the wall ends on the plan.',
+          'Or drag the wall ends on the plan. An empty wall height follows the storey or the roof.',
         ],
         look:
           field('color', 'Wall color', item.color || '#e4e0d6', 'color') +

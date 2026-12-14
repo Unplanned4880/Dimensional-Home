@@ -2698,6 +2698,146 @@ async function workflow() {
       await page.evaluate(() => document.getElementById('cover-card').remove());
       console.log('PASS: cover stages in 3D, travel without a position, overlay stage and direction, summary and stage buttons.');
     }
+
+    // A small extra roof beside the house shapes only the walls under it, and a
+    // wall can have its own height, capped by the roof over it.
+    {
+      await action('new-project');
+      await action('start-demo');
+      await page.waitForFunction(
+        () =>
+          !window.testEditor.busy &&
+          window.testEditor.session.model.floors.some((f) => f.id === 'upper') &&
+          window.testEditor.floor.rooms.length > 0,
+      );
+      await editor.locator('.floor-tab').nth(1).click();
+      await page.waitForFunction(() => window.testEditor.floor.id === 'upper');
+      if ((await editor.locator('.plan-view').isHidden())) await action('view-split');
+      await page.evaluate(async (route) => {
+        const THREE = await import(`${route}vendor/three.module.js`);
+        // The top of a wall's own pieces, measured from its floor.
+        window.wallTopOf = (wallId) => {
+          const viewer = window.testEditor.viewer,
+            floorId = window.testEditor.floor.id,
+            root =
+              viewer?.scene.getObjectByName('exterior_wall_' + floorId + '_' + wallId) ||
+              viewer?.scene.getObjectByName('overview_wall_' + floorId + '_' + wallId);
+          if (!root) return null;
+          root.updateWorldMatrix(true, true);
+          let top = -Infinity;
+          for (const mesh of root.children)
+            if (mesh.isMesh && mesh.name !== 'continuous_facade_finish')
+              top = Math.max(top, new THREE.Box3().setFromObject(mesh).max.y);
+          return top - viewer.floorGroups.get(floorId).getWorldPosition(new THREE.Vector3()).y;
+        };
+      }, route);
+      const topNear = (wallId, expected) =>
+        page.waitForFunction(
+          ([wallId, expected]) => Math.abs((window.wallTopOf(wallId) ?? -9) - expected) < 0.005,
+          [wallId, expected],
+        );
+      const houseTops = await page.evaluate(() =>
+        ['u-north', 'u-east', 'u-south'].map((id) => window.wallTopOf(id)),
+      );
+      assert.ok(houseTops.every((top) => top > 2), JSON.stringify(houseTops));
+      await action('roof-settings');
+      await action('add-another-roof');
+      await page.waitForFunction(() => window.testEditor.tool === 'roof-draw');
+      // A free spot north of the house (0..11 x 0..8.5, roof overhang 0.5 m):
+      // zoom the plan out until it shows the spot with a margin.
+      await action('fit');
+      const spot = [1, -2.5, 3, -1];
+      const visible = () =>
+        editor.locator('svg.plan').evaluate((svg) => {
+          const r = svg.getBoundingClientRect(),
+            m = svg.getScreenCTM().inverse(),
+            a = new DOMPoint(r.left, r.top).matrixTransform(m),
+            b = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+          return [a.x, a.y, b.x, b.y];
+        });
+      const shows = ([left, top, right, bottom]) =>
+        spot[0] > left + 0.6 && spot[1] > top + 1 && spot[2] < right - 0.6 && spot[3] < bottom - 0.6;
+      let view = await visible();
+      for (let i = 0; i < 10 && !shows(view); i++) {
+        const box = await editor.locator('svg.plan').boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.wheel(0, 100);
+        await page.waitForFunction((before) => {
+          const svg = window.testEditor.$('svg.plan'),
+            r = svg.getBoundingClientRect(),
+            a = new DOMPoint(r.left, r.top).matrixTransform(svg.getScreenCTM().inverse());
+          return Math.abs(a.y - before) > 0.001;
+        }, view[1]);
+        view = await visible();
+      }
+      assert.ok(shows(view), 'The plan shows the ground north of the house: ' + view);
+      const [x0, z0, x1, z1] = spot,
+        middle = (z0 + z1) / 2;
+      await planClick(x0, z0);
+      await planClick(x1, z1);
+      await page
+        .waitForFunction(() => window.testEditor.floor.roofs?.length === 1, null, { timeout: 10000 })
+        .catch(async () => {
+          throw Error(
+            'No extra roof: ' +
+              (await page.evaluate(() =>
+                JSON.stringify([window.testEditor.tool, window.testEditor.$('.status')?.textContent]),
+              )),
+          );
+        });
+      const shed = (await floor()).roofs[0];
+      assert.equal(shed.edge_height, true);
+      assert.deepEqual([shed.width, shed.depth], [x1 - x0, z1 - z0]);
+      assert.equal(await page.evaluate(() => window.testEditor.selection.id), shed.id);
+      assert.ok((await floor()).roof, 'the main roof stays');
+      assert.equal(await editor.locator('.roof-plan').count(), 2);
+      assert.equal(await editor.locator('.roof-plan.other-roof').count(), 1);
+      // The 3D editor shows the selected roof only.
+      await page.waitForFunction(
+        (id) => {
+          const scene = window.testEditor.viewer.scene;
+          return (
+            scene.getObjectByName('timber_overhanging_roof_' + id)?.visible === true &&
+            scene.getObjectByName('timber_overhanging_roof')?.visible === false
+          );
+        },
+        shed.id,
+      );
+      await editor.locator('[data-field=north_height]').fill('2.3');
+      await editor.locator('[data-field=north_height]').press('Tab');
+      await page.waitForFunction(() => window.testEditor.floor.roofs[0].north_height === 2.3);
+      await action('tool-wall');
+      await planClick(x0 + 0.25, middle);
+      await planClick(x1 - 0.25, middle);
+      await page.waitForFunction(() => window.testEditor.floor.walls.length === 12);
+      const shedWall = (await floor()).walls.at(-1).id;
+      await action('tool-select');
+      // The wall under the small roof follows it; the house walls keep their tops.
+      await topNear(shedWall, 2.16);
+      for (const [i, id] of ['u-north', 'u-east', 'u-south'].entries()) await topNear(id, houseTops[i]);
+      await planClick((x0 + x1) / 2, middle);
+      await page.waitForFunction((id) => window.testEditor.selection?.id === id, shedWall);
+      const wallHeight = editor.locator('[data-field=full_height]');
+      assert.equal(await wallHeight.inputValue(), '');
+      await wallHeight.fill('1.5');
+      await wallHeight.press('Tab');
+      await page.waitForFunction(() => window.testEditor.floor.walls.at(-1).full_height === 1.5);
+      await topNear(shedWall, 1.5);
+      // Never above the roof over it.
+      await editor.locator('[data-field=full_height]').fill('3');
+      await editor.locator('[data-field=full_height]').press('Tab');
+      await page.waitForFunction(() => window.testEditor.floor.walls.at(-1).full_height === 3);
+      await topNear(shedWall, 2.16);
+      await editor.locator('[data-field=full_height]').fill('');
+      await editor.locator('[data-field=full_height]').press('Tab');
+      await page.waitForFunction(() => !('full_height' in window.testEditor.floor.walls.at(-1)));
+      for (let i = 0; i < 10 && ((await floor()).roofs || (await floor()).walls.length > 11); i++)
+        await action('undo');
+      assert.equal((await floor()).roofs, undefined);
+      assert.equal((await floor()).walls.length, 11);
+      for (const [i, id] of ['u-north', 'u-east', 'u-south'].entries()) await topNear(id, houseTops[i]);
+      console.log('PASS: an extra roof beside the house leaves the house walls whole, and wall heights.');
+    }
     assert.deepEqual(errors, []);
     console.log(
       'PASS: freeform room drawing, shared wall measurements, wall elevation, opening-preserving wall splits, undo and redo, guided HA setup, two-floor draft recovery in a fresh editor, explicit publication, linked light control, duplicate import review, neutral editor and dashboard workflow, storage and project switching, 2D and 3D placement, roof editing, entity search, outdoor objects, weather, area focus, device gestures, phone layout, idle frame suspension, ruler snapping, furniture duplication, object heights and stacking on furniture, split-view drag and all-floor device search, bilingual controls, example card, explicit house selection, outside and inside floors, full exterior stair sizing, and overcast lighting.',

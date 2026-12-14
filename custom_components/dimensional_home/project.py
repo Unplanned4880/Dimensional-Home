@@ -61,6 +61,36 @@ def _offset(value):
     return value is None or _point(value)
 
 
+MAX_EXTRA_ROOFS = 12
+
+
+def _check_roof(roof):
+    """One roof: the main roof of a floor or one of its additional roofs."""
+    _require(
+        isinstance(roof, dict)
+        and _point(roof.get("center"))
+        and _number(roof.get("width"), 0.25, 200)
+        and _number(roof.get("depth"), 0.25, 200)
+        and _number(roof.get("north_height"), 0.6, 12)
+        and _number(roof.get("slope"), -0.75, 0.75)
+        and roof.get("type", "slope") in ("flat", "slope", "gable")
+        and (roof.get("type") != "gable" or roof["slope"] > 0)
+        and isinstance(roof.get("edge_height", False), bool),
+        "Invalid roof geometry.",
+    )
+    supports = roof.get("supports")
+    if supports is not None:
+        _require(
+            isinstance(supports, dict)
+            and isinstance(supports.get("x"), list)
+            and len(supports["x"]) <= 40
+            and all(map(_number, supports["x"]))
+            and all(_number(supports.get(k)) for k in ("lower_y", "lower_z", "upper_z"))
+            and _number(supports.get("width"), 0.01, 1),
+            "Invalid roof supports.",
+        )
+
+
 def _require(condition, message):
     if not condition:
         raise InvalidProject(message)
@@ -163,31 +193,25 @@ def validate(model):
             )
         roof = floor.get("roof")
         if roof is not None:
+            _check_roof(roof)
+        roofs = floor.get("roofs")
+        if roofs is not None:
             _require(
-                isinstance(roof, dict)
-                and _point(roof.get("center"))
-                and _number(roof.get("width"), 0.25, 200)
-                and _number(roof.get("depth"), 0.25, 200)
-                and _number(roof.get("north_height"), 0.6, 12)
-                and _number(roof.get("slope"), -0.75, 0.75)
-                and roof.get("type", "slope") in ("flat", "slope", "gable")
-                and (roof.get("type") != "gable" or roof["slope"] > 0),
-                "Invalid roof geometry.",
+                isinstance(roofs, list) and len(roofs) <= MAX_EXTRA_ROOFS,
+                "Invalid roof list.",
             )
-            supports = roof.get("supports")
-            if supports is not None:
+            roof_ids = set()
+            for extra in roofs:
+                _check_roof(extra)
+                key = extra.get("id")
                 _require(
-                    isinstance(supports, dict)
-                    and isinstance(supports.get("x"), list)
-                    and len(supports["x"]) <= 40
-                    and all(map(_number, supports["x"]))
-                    and all(
-                        _number(supports.get(k))
-                        for k in ("lower_y", "lower_z", "upper_z")
-                    )
-                    and _number(supports.get("width"), 0.01, 1),
-                    "Invalid roof supports.",
+                    isinstance(key, str)
+                    and SAFE_ID.fullmatch(key)
+                    and key != "roof"
+                    and key not in roof_ids,
+                    "Invalid or duplicate roof ID.",
                 )
+                roof_ids.add(key)
         for kind in COLLECTIONS:
             items = floor.get(kind)
             _require(isinstance(items, list) and len(items) <= 500, f"Invalid {kind}.")
@@ -304,6 +328,10 @@ def validate(model):
             _require(
                 _point(start) and _point(end) and math.dist(start, end) >= 0.05,
                 "Invalid wall.",
+            )
+            _require(
+                "full_height" not in wall or _number(wall["full_height"], 0.2, 12),
+                "Invalid wall height.",
             )
             lengths[wall["id"]] = math.dist(start, end)
         intervals = {}

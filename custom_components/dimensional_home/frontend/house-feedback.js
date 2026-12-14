@@ -215,7 +215,7 @@ export class HouseFeedback {
     }
     // Snow can drift under a roof edge; shelter follows enclosed rooms and glazed porches, not the roof overhang.
     const shelterFootprints = model.floors
-      .filter((f) => f.roof)
+      .filter((f) => f.roof || f.roofs?.length)
       .map((f) => f.footprint)
       .concat(
         model.floors.filter((f) => f.glass_porch).map((f) => rectanglePolygon(f.glass_porch.rect)),

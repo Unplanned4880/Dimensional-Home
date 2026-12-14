@@ -1153,6 +1153,25 @@ Mounting height (m)|Montagehöhe (m)`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
+// Several roofs per floor, shed roofs measured at their north edge, and wall heights.
+for (const row of `Additional roof|Weiteres Dach
+Add another roof|Weiteres Dach hinzufügen
+Draw a separate roof, for example over a shed beside the house|Ein eigenes Dach zeichnen, zum Beispiel über einem Schuppen neben dem Haus
+Click two opposite corners of the new roof on the floor plan.|Klicke im Grundriss zwei gegenüberliegende Ecken des neuen Dachs an.
+The other roofs of this floor are outlined on the plan. Click one to edit it.|Die anderen Dächer dieser Etage sind im Grundriss umrandet. Klicke eines an, um es zu bearbeiten.
+Height at the north edge (m)|Höhe an der Nordkante (m)
+A floor can have up to 12 more roofs.|Eine Etage kann bis zu 12 weitere Dächer haben.
+Invalid roof list.|Ungültige Dachliste.
+Invalid or duplicate roof ID.|Ungültige oder doppelte Dach-ID.
+Invalid roof geometry.|Ungültige Dachgeometrie.
+Wall height (m)|Wandhöhe (m)
+Auto|Automatisch
+Or drag the wall ends on the plan. An empty wall height follows the storey or the roof.|Oder ziehe im Grundriss an den Wandenden. Ohne Wandhöhe folgt die Wand dem Geschoss oder dem Dach.
+Choose a wall height from 0.2 to 12 m.|Wähle eine Wandhöhe von 0,2 bis 12 m.
+Invalid wall height.|Ungültige Wandhöhe.`.split('\n')) {
+  const [en, de] = row.split('|');
+  DE.set(en, de);
+}
 
 // Raised and sunken room floors, and the floor height of a storey.
 for (const row of `Floor height (m)|Bodenhöhe (m)

@@ -101,7 +101,8 @@ function ensureFloor(model, { floorId, floorName, level }) {
       !floor.areas?.length &&
       !floor.reference_image &&
       !floor.site &&
-      !floor.roof,
+      !floor.roof &&
+      !floor.roofs?.length,
   );
   const floor = placeholder || addFloor(model);
   floor.ha_floor = key;

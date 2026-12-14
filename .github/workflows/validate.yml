@@ -24,6 +24,7 @@ jobs:
       - run: node tests/geometry_test.mjs
       - run: node tests/catalog_setup_test.mjs
       - run: node tests/room_move_test.mjs
+      - run: node tests/roof_test.mjs
       - run: node tests/floor_view_test.mjs
       - run: node tests/cover_test.mjs
       - run: python -B tools/package-release.py --audit-only

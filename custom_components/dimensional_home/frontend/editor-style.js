@@ -1505,6 +1505,10 @@ label.toggle input {
   stroke-width: 0.06;
   cursor: move;
 }
+.roof-plan.other-roof {
+  fill: #9dafff14;
+  stroke-dasharray: 0.2 0.14;
+}
 .roof-ridge {
   stroke: #d6deff;
   stroke-width: 0.04;
