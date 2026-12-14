@@ -8,6 +8,8 @@ import math
 import re
 
 COLLECTIONS = ("walls", "rooms", "openings", "stairs", "furniture", "markers")
+# The looks a door or window cover can have; "auto" follows the device class.
+COVER_STYLES = ("auto", "shutter", "blind", "shade", "curtain", "awning")
 SAFE_ID = re.compile(r"[a-zA-Z0-9_-]{1,120}")
 ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
 REFERENCE_JPEG = re.compile(r"data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}")
@@ -317,6 +319,10 @@ def validate(model):
                 and offset + width / 2 <= lengths[wall] + 0.03
                 and opening.get("kind") in ("door", "window", "sliding", "garage"),
                 "Invalid door or window.",
+            )
+            _require(
+                opening.get("cover_style", "auto") in COVER_STYLES,
+                "Invalid cover look.",
             )
             low, high = offset - width / 2, offset + width / 2
             existing = intervals.setdefault(wall, [])

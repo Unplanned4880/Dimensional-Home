@@ -2547,6 +2547,157 @@ async function workflow() {
       assert.equal(await editor.locator('svg.plan .room.floor-view-hidden').count(), 0);
       console.log('PASS: floor view choice in the editor, hidden room in the inside view only, Rooms list per device, reload, Escape, German and Reset.');
     }
+
+    // Covers: a stage in 3D, travel without a position, the overlay icon and
+    // the stage buttons of the popup.
+    {
+      const coverId = 'cover.dh_test_living_shutter';
+      await page.evaluate(
+        async ({ route, coverId }) => {
+          const { loadDemo } = await import(`${route}display-card.js`);
+          const model = structuredClone(await loadDemo());
+          model.floors[0].openings.find((o) => o.id === 'g-living-window').cover = coverId;
+          window.coverCalls = [];
+          const connection = { subscribeMessage: async () => () => {} };
+          window.coverHass = (state, attributes = {}) => ({
+            ...window.hass,
+            user: { is_admin: true },
+            states: {
+              ...window.hass.states,
+              [coverId]: {
+                entity_id: coverId,
+                state,
+                attributes: {
+                  friendly_name: 'Test shutter',
+                  device_class: 'shutter',
+                  supported_features: 15,
+                  ...attributes,
+                },
+              },
+            },
+            connection,
+            callWS: async (msg) =>
+              msg.type === 'dimensional_home/get'
+                ? structuredClone({ model, revision: 1, project_id: 'cover-check', project_revision: 1 })
+                : window.hass.callWS(msg),
+            callService: async (domain, service, data) =>
+              window.coverCalls.push({ domain, service, data }),
+          });
+          const card = document.createElement('dimensional-home-card');
+          card.id = 'cover-card';
+          card.style.cssText = 'position:fixed;inset:0;z-index:20;height:100vh';
+          card.setConfig({
+            project_id: 'cover-check',
+            default_view: 'floor',
+            default_floor: 'ground',
+            height: 800,
+            effects: { transition: 'none', quality: 'low' },
+          });
+          card.hass = window.coverHass('open', { current_position: 25 });
+          document.body.append(card);
+        },
+        { route, coverId },
+      );
+      await page.waitForFunction(() => {
+        const c = document.getElementById('cover-card')?.core;
+        return c?.viewer && c.$('.loading').hidden;
+      });
+      const coverPose = () =>
+        page.evaluate((coverId) => {
+          const core = document.getElementById('cover-card').core,
+            actors = core.viewer.coverActors.filter((a) => a.entity === coverId),
+            actor = actors[0],
+            rail = actor.visual.group.getObjectByName('roller_bottom_rail_' + coverId);
+          return {
+            copies: actors.length,
+            style: actor.style,
+            value: actor.poseValue,
+            values: actors.map((a) => a.poseValue),
+            rail: rail.position.y,
+            h: actor.h,
+            slats: actor.visual.main.count,
+          };
+        }, coverId);
+      await page.waitForFunction(
+        (coverId) =>
+          document
+            .getElementById('cover-card')
+            .core.viewer.coverActors.some((a) => a.entity === coverId && a.poseValue === 0.25),
+        coverId,
+      );
+      const quarter = await coverPose();
+      assert.equal(quarter.style, 'shutter');
+      assert.ok(quarter.copies >= 2, 'The cutaway and the shell both draw the cover.');
+      assert.deepEqual(new Set(quarter.values), new Set([0.25]), 'Every copy shows the same stage.');
+      assert.ok(
+        quarter.rail > quarter.h * 0.15 && quarter.rail < quarter.h * 0.3,
+        'The bottom rail sits at a quarter open: ' + JSON.stringify(quarter),
+      );
+      assert.ok(quarter.slats > 3, 'The closed three quarters show their slats.');
+      // The overlay icon shows the stage; the popup offers the stage buttons.
+      const overlay = () =>
+        page.evaluate(() => {
+          const core = document.getElementById('cover-card').core,
+            spot = [...core.shadowRoot.querySelectorAll('.hotspot')].find((el) =>
+              el.title.startsWith('Test shutter'),
+            );
+          const motion = spot?.querySelector('.cover-motion');
+          return {
+            found: !!spot,
+            path: spot?.querySelector('path').getAttribute('d'),
+            motion: motion && !motion.hidden ? motion.dataset.direction : null,
+            summary: core.$('[data-summary="covers"]')?.textContent,
+          };
+        });
+      const quarterIcon = await overlay();
+      assert.ok(quarterIcon.found, 'The cover has a hotspot on the ground floor.');
+      assert.equal((quarterIcon.path.match(/h10/g) || []).length, 4, 'Slats down to three quarters: ' + quarterIcon.path);
+      assert.equal(quarterIcon.motion, null);
+      assert.match(quarterIcon.summary, /1 partly open/);
+      // Closing without a position: the cover travels down at the estimated speed.
+      await page.evaluate(() => {
+        document.getElementById('cover-card').hass = window.coverHass('closing');
+      });
+      await page.waitForFunction(
+        (coverId) =>
+          document
+            .getElementById('cover-card')
+            .core.viewer.coverActors.some(
+              (a) => a.entity === coverId && a.poseValue < 0.235 && a.poseValue > 0,
+            ),
+        coverId,
+        { timeout: 20000 },
+      );
+      const closing = await coverPose();
+      assert.ok(closing.rail < quarter.rail, 'The bottom rail moves down while closing.');
+      await page.waitForFunction(() => {
+        const core = document.getElementById('cover-card').core;
+        return [...core.shadowRoot.querySelectorAll('.hotspot .cover-motion')].some(
+          (el) => !el.hidden && el.dataset.direction === 'closing',
+        );
+      });
+      assert.match((await overlay()).summary, /1 moving/);
+      // Stage buttons set the position.
+      await page.evaluate((coverId) => {
+        const core = document.getElementById('cover-card').core;
+        core._selectEntity(coverId, {});
+      }, coverId);
+      const stages = page.locator('#cover-card [data-cover-position]');
+      assert.equal(await stages.count(), 5);
+      assert.match(
+        await page.locator('#cover-card .drawer [data-status]').textContent(),
+        /Closing/,
+      );
+      await page.locator('#cover-card [data-cover-position="75"]').click();
+      await page.waitForFunction(() => window.coverCalls.length > 0);
+      assert.deepEqual(await page.evaluate(() => window.coverCalls.at(-1)), {
+        domain: 'cover',
+        service: 'set_cover_position',
+        data: { entity_id: coverId, position: 75 },
+      });
+      await page.evaluate(() => document.getElementById('cover-card').remove());
+      console.log('PASS: cover stages in 3D, travel without a position, overlay stage and direction, summary and stage buttons.');
+    }
     assert.deepEqual(errors, []);
     console.log(
       'PASS: freeform room drawing, shared wall measurements, wall elevation, opening-preserving wall splits, undo and redo, guided HA setup, two-floor draft recovery in a fresh editor, explicit publication, linked light control, duplicate import review, neutral editor and dashboard workflow, storage and project switching, 2D and 3D placement, roof editing, entity search, outdoor objects, weather, area focus, device gestures, phone layout, idle frame suspension, ruler snapping, furniture duplication, object heights and stacking on furniture, split-view drag and all-floor device search, bilingual controls, example card, explicit house selection, outside and inside floors, full exterior stair sizing, and overcast lighting.',

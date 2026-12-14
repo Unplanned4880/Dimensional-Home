@@ -3,6 +3,10 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import {
   contactState,
   coverState,
+  coverStyle,
+  coverTrackDone,
+  coverTrackValue,
+  nextCoverTrack,
   lightState,
   daylightState,
   planSunBearing,
@@ -17,11 +21,17 @@ import {
   studioEnvironment,
   softBox,
   surfaceGeometry,
-  shutterTexture,
   lightHaloTexture,
   createGrassTufts,
 } from './visuals.js';
 import { LiveEffects } from './live-effects.js';
+import {
+  buildOpeningCovers,
+  createCoverKit,
+  poseCover,
+  restyleCover,
+  setCoverKnown,
+} from './cover-visuals.js';
 import { plantingBed, sculptedPlant } from './landscape.js';
 import { MotionBudget } from './motion-budget.js';
 import { compactStaticMeshes } from './static-batches.js';
@@ -458,7 +468,7 @@ export class HomeScene {
         map: surfaceTexture(kind),
         roughness: kind === 'tile' ? 0.55 : 0.8,
       });
-    this.shutterMap = shutterTexture();
+    this.coverKit = createCoverKit();
     this.lightHaloMap = lightHaloTexture();
     const floors = this.editor
       ? model.floors.filter((floor) => floor.id === model.default_floor)
@@ -509,7 +519,8 @@ export class HomeScene {
       ...Object.values(this.floorMaterials || {}),
     ])
       materials.add(m);
-    if (this.shutterMap) textures.add(this.shutterMap);
+    this.coverKit?.dispose();
+    this.coverKit = null;
     if (this.lightHaloMap) textures.add(this.lightHaloMap);
     for (const g of geometries) g.dispose();
     for (const m of materials) {
@@ -1909,68 +1920,24 @@ export class HomeScene {
           );
       }
       const outsideSign = wallOutsideSign(floor, wall, opening.offset);
-      const segments = openingCovers(opening),
-        guides = new Set();
-      for (const segment of segments) {
-        const H = h + 0.07,
-          topEdge = h + 0.035,
-          map = this.shutterMap.clone();
-        map.repeat.y = H / 0.075;
-        const shutterMaterial = basic('#c5cfca', { metalness: 0.26, roughness: 0.46, map }),
-          shutter = box(
-            segments.length > 1 ? segment.width - 0.018 : segment.width + 0.025,
-            H,
-            0.05,
-            shutterMaterial,
-            segment.offset + segment.width / 2,
-            topEdge - H / 2,
-            outsideSign * (t / 2 + 0.105),
-          );
-        shutter.name = 'cover_' + segment.entity;
-        actorRoot.add(shutter);
-        const headbox = softBox(
-          segments.length > 1 ? segment.width - 0.008 : segment.width + 0.09,
-          0.1,
-          0.17,
-          this.materials.frame,
-          segment.offset + segment.width / 2,
-          h + 0.065,
-          outsideSign * (t / 2 + 0.09),
-          0.014,
-        );
-        headbox.name = 'roller_headbox_' + segment.entity;
-        actorRoot.add(headbox);
-        for (const boundary of [segment.offset, segment.offset + segment.width]) {
-          const key = Math.round(boundary * 1000);
-          if (guides.has(key)) continue;
-          guides.add(key);
-          const xx = boundary;
-          const guide = box(
-            0.025,
-            H + 0.035,
-            0.075,
-            this.materials.frame,
-            xx,
-            topEdge - H / 2,
-            outsideSign * (t / 2 + 0.105),
-          );
-          guide.name = 'roller_guide_' + segment.entity;
-          actorRoot.add(guide);
-        }
-        const coverActor = {
-          floor: floor.id,
-          opening,
-          entity: segment.entity,
-          segment,
-          exterior,
-          shutter,
-          coverTarget: 1,
-          coverValue: 1,
-          shutterHeight: H,
-          shutterTop: topEdge,
-        };
-        this.coverActors.push(coverActor);
-        if (opening.cover) Object.assign(actor, { shutter, coverActor });
+      for (const cover of buildOpeningCovers(this.coverKit, {
+        states: this.states,
+        floorId: floor.id,
+        opening,
+        root: actorRoot,
+        openingActor: actor,
+        frame: this.materials.frame,
+        exterior,
+        outsideSign,
+        sill,
+        h,
+        t,
+        // A cutaway wall ends below the opening's top: nothing above the cut.
+        cut: !fullHeight && top < wantedTop - 0.001,
+      })) {
+        this.coverActors.push(cover);
+        if (cover.entity === opening.cover)
+          Object.assign(actor, { shutter: cover.shutter, coverActor: cover });
       }
       this.actors.push(actor);
       this.pickables.push(actorRoot);
@@ -2980,13 +2947,30 @@ export class HomeScene {
         actor.material.emissiveIntensity = lit?.brightness ? lit.brightness * 0.4 : 0;
       }
     }
+    // Covers: one motion record per entity, shared by every copy of the cover
+    // (cutaway, shell). A record only changes when the cover's state does.
+    const coverNow = performance.now(),
+      coverStamp = (this.coverStamp = (this.coverStamp || 0) + 1);
+    this.coverTracks ??= new Map();
     for (const actor of this.coverActors) {
-      const s = coverState(this.states[actor.entity]);
+      const state = this.states[actor.entity],
+        s = coverState(state);
+      if (restyleCover(this.coverKit, actor, coverStyle(actor.opening, state, actor.style)))
+        this.sunlight.shadow.needsUpdate = true;
+      setCoverKnown(actor, s.known);
       actor.coverKnown = s.known;
-      if (s.known && Number.isFinite(s.position)) actor.coverTarget = s.position / 100;
-      actor.shutter.material.color.set(s.known ? '#c5cfca' : '#b99968');
-      actor.shutter.material.transparent = !s.known;
-      actor.shutter.material.opacity = s.known ? 1 : 0.25;
+      const record = this.coverTracks.get(actor.entity);
+      if (record?.stamp === coverStamp) continue;
+      const tiltTarget =
+        s.tilt !== null ? s.tilt / 100 : s.known ? (s.position === 0 ? 0 : 0.6) : record?.tiltTarget ?? 0.6;
+      this.coverTracks.set(actor.entity, {
+        stamp: coverStamp,
+        state: s,
+        track: nextCoverTrack(record?.track || null, record?.state || null, s, coverNow),
+        tiltTarget,
+        tilt: record ? record.tilt : tiltTarget,
+        value: record?.value ?? null,
+      });
     }
     for (const actor of this.lightActors) {
       const s = lightState(this.states[actor.entity]);
@@ -3496,18 +3480,26 @@ export class HomeScene {
         actor.hinge.rotation.x = -actor.value * Math.PI * 0.48;
       } else actor.hinge.rotation.y = actor.value * Math.PI * 0.42 * (actor.sign || 1);
     }
+    // Covers move along time-based tracks; a long travel refreshes shadows at
+    // the throttled rate instead of every frame.
+    let coverMotion = false;
+    for (const record of this.coverTracks?.values() || []) {
+      record.value = coverTrackValue(record.track, now);
+      if (!coverTrackDone(record.track, now)) coverMotion = true;
+      const tiltDelta = record.tiltTarget - record.tilt;
+      if (Math.abs(tiltDelta) > 0.002) {
+        record.tilt += tiltDelta * blend;
+        coverMotion = true;
+      } else record.tilt = record.tiltTarget;
+    }
     for (const actor of this.coverActors) {
-      const delta = actor.coverTarget - actor.coverValue;
-      if (!delta && actor.coverPose) continue;
-      actor.coverPose = true;
-      actor.coverValue =
-        Math.abs(delta) > 0.0001 ? actor.coverValue + delta * blend : actor.coverTarget;
-      animated ||= !!delta;
-      const fraction = Math.max(0.018, 1 - actor.coverValue);
-      actor.shutter.scale.y = fraction;
-      actor.shutter.position.y = actor.shutterTop - (actor.shutterHeight * fraction) / 2;
-      if (actor.shutter.material.map)
-        actor.shutter.material.map.repeat.y = (actor.shutterHeight * fraction) / 0.075;
+      const record = this.coverTracks?.get(actor.entity);
+      if (record?.value === null || record?.value === undefined) continue;
+      if (poseCover(actor, record.value, record.tilt)) coverMotion = true;
+    }
+    if (coverMotion) {
+      this.sunShadowPending = true;
+      this.invalidateLightShadows(false, now);
     }
     const floorMotion = this.advanceTransition(now),
       areaMotion = this.advanceAreaMotion(now),
@@ -3525,7 +3517,8 @@ export class HomeScene {
       this.sunlight.shadow.needsUpdate = true;
       this._needsRender = true;
     }
-    animated = this.liveEffects?.tick(dt, now) || geometryAnimated || floorMotion || areaMotion;
+    animated =
+      this.liveEffects?.tick(dt, now) || geometryAnimated || floorMotion || areaMotion || coverMotion;
     const moved = this.controls.update();
     if (this.needsRender || moved || animated) {
       this._needsRender = false;

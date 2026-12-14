@@ -6,7 +6,7 @@ import {
   validateAreaPolygon,
 } from './area-data.js';
 import { validateReference } from './floor-reference.js';
-import { FURNITURE, validateModel } from './state-model.js';
+import { COVER_STYLES, FURNITURE, validateModel } from './state-model.js';
 import { VERSION } from './version.js';
 
 export const layers = {
@@ -788,6 +788,14 @@ export function saveWallOpening(floor, wall, values, openingId) {
   Object.assign(item, { offset, width, height, sill });
   if (!existing) floor.openings.push(item);
   return item;
+}
+
+// The look of an opening's covers. 'auto' (or nothing) removes the field, so
+// projects that never chose a look stay unchanged.
+export function setCoverStyle(opening, value) {
+  if (!COVER_STYLES.includes(value || 'auto')) throw Error('Choose a cover look.');
+  if (!value || value === 'auto') delete opening.cover_style;
+  else opening.cover_style = value;
 }
 
 export function placeOpening(floor, point, kind, opening) {

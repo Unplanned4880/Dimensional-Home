@@ -26,7 +26,10 @@ import { HomeScene } from './home-scene.js';
 import { pickWeatherEntity } from './live-effects.js';
 import {
   contactState,
+  coverCounts,
+  coverFeatures,
   coverState,
+  coverSummaryTitle,
   lightState,
   entityLabel,
   entityIds,
@@ -107,6 +110,15 @@ const paths = {
 };
 const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.home}"/></svg>`;
+// A cover icon drawn at its position: head box, guide rails, the slats down to
+// the current level and the bottom rail. Without a position: the plain icon.
+const coverIconPath = (s) => {
+  if (!s.known || s.position === null) return paths.cover;
+  const level = 4 + (1 - s.position / 100) * 17;
+  let d = 'M3 4h18 M5 4v17 M19 4v17';
+  for (let y = 6.5; y <= level - 1; y += 2.5) d += ` M7 ${y}h10`;
+  return d + ` M6 ${Math.min(level, 20.2).toFixed(1)}h12`;
+};
 paths.search = 'M16 16l5 5 M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z';
 paths.entity = paths.info;
 paths.temperature = paths.climate;
@@ -540,6 +552,80 @@ ha-card {
 }
 .hotspot.unknown {
   border-style: dashed;
+}
+/* Covers: direction badge, stage buttons and the position meter. */
+.hotspot .cover-motion {
+  position: absolute;
+  left: -4px;
+  top: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #10202b;
+  box-shadow: 0 1px 6px #0006;
+}
+.hotspot .cover-motion svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.2;
+}
+.hotspot .cover-motion[data-direction='closing'] svg {
+  transform: rotate(180deg);
+}
+.hotspot .cover-motion[hidden] {
+  display: none;
+}
+.cover-stages {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin: 10px 0 4px;
+}
+.cover-stages .action {
+  min-height: 34px;
+  padding: 6px 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.cover-stages .action.active {
+  background: color-mix(in srgb, var(--dh-mint) 26%, #253540);
+  color: var(--dh-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh-mint) 60%, transparent);
+}
+.tilt-actions .action {
+  position: relative;
+}
+.tilt-actions .tilt-mark {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  width: 9px;
+  height: 7px;
+  background: repeating-linear-gradient(to bottom, currentColor 0 1.5px, transparent 1.5px 3px);
+  opacity: 0.55;
+}
+.cover-tilt {
+  margin: 10px 0 0;
+}
+.cover-meter {
+  flex: none;
+  margin-left: auto;
+  width: 12px;
+  height: 24px;
+  border-radius: 3px;
+  border: 1px solid #ffffff2e;
+  background: #7fb7d433;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+}
+.cover-meter b {
+  display: block;
+  width: 100%;
+  background: repeating-linear-gradient(to bottom, #c9d3df 0 2px, #93a1b0 2px 3px);
 }
 .hotspot .question {
   position: absolute;
@@ -3539,8 +3625,8 @@ export class DimensionalHomeView extends HTMLElement {
       open = contacts.filter((id) => contactState(states[id]).open === true).length,
       active = lights.filter((id) => lightState(states[id]).on === true).length,
       unknownLights = lights.filter((id) => !lightState(states[id]).known).length,
-      coverUnknown = covers.filter((id) => !coverState(states[id]).known).length,
-      coverClosed = covers.filter((id) => coverState(states[id]).position === 0).length,
+      coverTally = coverCounts(states, covers),
+      coverUnknown = coverTally.unknown,
       heatActive = heating.filter(
         (id) => known(id) && states[id].attributes?.hvac_action === 'heating',
       ).length,
@@ -3596,15 +3682,13 @@ export class DimensionalHomeView extends HTMLElement {
         stat(
           'cover-stat',
           'cover',
-          coverClosed + ' ' + (coverClosed === 1 ? 'Cover' : 'Covers') + ' closed',
+          coverSummaryTitle(coverTally),
           covers.length +
             ' ' +
             (covers.length === 1 ? 'Cover' : 'Covers') +
             (coverUnknown ? ' · ' + coverUnknown + ' unknown' : ''),
           'data-summary="covers"',
-          coverClosed > 0 || covers.some((id) => ['opening', 'closing'].includes(states[id]?.state))
-            ? '#b9a3f5'
-            : '',
+          coverTally.closed || coverTally.partly || coverTally.moving ? '#b9a3f5' : '',
         ),
       );
     if (heating.length)
@@ -3768,7 +3852,9 @@ export class DimensionalHomeView extends HTMLElement {
         state = states[item.entity];
       let known = !!state && !['unavailable', 'unknown'].includes(state.state),
         tone = COLORS.mint,
-        on = false;
+        on = false,
+        coverPath = null,
+        coverMoving = null;
       if (item.kind === 'contact') {
         const s = contactState(state);
         known = s.known;
@@ -3783,6 +3869,9 @@ export class DimensionalHomeView extends HTMLElement {
         const s = coverState(state);
         known = s.known;
         tone = s.color;
+        coverPath = coverIconPath(s);
+        coverMoving = s.moving;
+        on = s.known && s.position !== null && s.position < 100;
       } else
         tone = known
           ? item.marker?.kind === 'climate'
@@ -3794,7 +3883,23 @@ export class DimensionalHomeView extends HTMLElement {
       el.classList.toggle('on', on);
       el.dataset.state = known ? (on ? 'on' : 'off') : 'unknown';
       el.querySelector('.question').hidden = known;
-      el.querySelector('path')?.setAttribute('d', paths[item.icon || item.kind] || paths.home);
+      el.querySelector('path')?.setAttribute(
+        'd',
+        coverPath || paths[item.icon || item.kind] || paths.home,
+      );
+      // Opening or closing: a small arrow badge shows the direction.
+      let motion = el.querySelector('.cover-motion');
+      if (coverMoving && !motion) {
+        motion = document.createElement('span');
+        motion.className = 'cover-motion';
+        motion.setAttribute('aria-hidden', 'true');
+        motion.innerHTML = '<svg viewBox="0 0 12 12"><path d="M6 2v8 M2.5 5.5 6 2l3.5 3.5"/></svg>';
+        el.append(motion);
+      }
+      if (motion) {
+        motion.hidden = !coverMoving;
+        motion.dataset.direction = coverMoving || '';
+      }
       const deviceClass = item.opening && item.kind === 'contact' ? 'opening' : item.deviceClass;
       el.title = `${this._name(item.entity)} · ${entries.length > 1 ? entries.length + ' linked controls' : this._stateLabel(item.entity, state, deviceClass)}`;
       el.setAttribute('aria-label', el.title);
@@ -4030,7 +4135,12 @@ export class DimensionalHomeView extends HTMLElement {
           const jump = target
             ? `<button class="check-locate" data-jump-entity="${esc(id)}" data-jump-floor="${esc(target.floorId)}" aria-label="${esc(name + ' locate in the house')}">↗</button>`
             : '';
-          return `<div class="check-pair"><button class="entity-row" data-entity="${esc(id)}">${icon({ contacts: 'window', lights: 'light', covers: 'cover', heating: 'climate' }[list])}<span><strong>${esc(name)}</strong><small>${esc(detail)}</small></span></button>${jump}</div>`;
+          const cover = list === 'covers' ? coverState(data.states[id]) : null,
+            meter =
+              cover?.position != null
+                ? `<i class="cover-meter" aria-hidden="true"><b style="height:${(100 - cover.position).toFixed(0)}%"></b></i>`
+                : '';
+          return `<div class="check-pair"><button class="entity-row" data-entity="${esc(id)}">${icon({ contacts: 'window', lights: 'light', covers: 'cover', heating: 'climate' }[list])}<span><strong>${esc(name)}</strong><small>${esc(detail)}</small></span>${meter}</button>${jump}</div>`;
         })
         .join('');
       this._writeCheckPanel(
@@ -4118,10 +4228,35 @@ export class DimensionalHomeView extends HTMLElement {
             `<button class="action secondary" data-service="${service}" aria-label="${label}" title="${label}" ${!known || this.busy || !(supported & bit) ? 'disabled' : ''}>${icon(svg)}</button>`,
         )
         .join('')}</div>`;
+      const cover = coverState(state),
+        features = coverFeatures(state);
       if (supported & 4) {
-        const position = coverState(state).position;
+        const position = cover.position;
         controls += `<label class="range-label">Opening <span>${position === null ? 'Unknown' : Math.round(position) + ' %'}</span></label><input type="range" min="0" max="100" value="${position ?? 50}" data-control="position" aria-label="Cover position" ${!known ? 'disabled' : ''}>`;
+        // Quick stages: closed, quarter, half, three quarters and open.
+        controls += `<div class="cover-stages" role="group" aria-label="Stages">${[0, 25, 50, 75, 100]
+          .map(
+            (stage) =>
+              `<button class="action secondary${position !== null && Math.round(position) === stage ? ' active' : ''}" data-cover-position="${stage}" aria-label="Set to ${stage} %" title="Set to ${stage} %" ${!known || this.busy ? 'disabled' : ''}>${stage} %</button>`,
+          )
+          .join('')}</div>`;
       }
+      // Slats of a venetian blind: open, stop and close them, and their angle.
+      if (features.openTilt || features.closeTilt || features.stopTilt)
+        controls += `<div class="actions tilt-actions">${[
+          ['open_cover_tilt', 'up', features.openTilt, 'Open slats'],
+          ['stop_cover_tilt', 'stop', features.stopTilt, 'Stop slats'],
+          ['close_cover_tilt', 'down', features.closeTilt, 'Close slats'],
+        ]
+          .map(
+            ([service, svg, ok, label]) =>
+              `<button class="action secondary" data-service="${service}" aria-label="${label}" title="${label}" ${!known || this.busy || !ok ? 'disabled' : ''}>${icon(svg)}<span class="tilt-mark" aria-hidden="true"></span></button>`,
+          )
+          .join('')}</div>`;
+      if (features.setTilt)
+        controls += `<label class="range-label">Slat angle <span>${cover.tilt === null ? 'Unknown' : Math.round(cover.tilt) + ' %'}</span></label><input type="range" min="0" max="100" value="${cover.tilt ?? 50}" data-control="tilt" aria-label="Slat angle" ${!known ? 'disabled' : ''}>`;
+      else if (cover.tilt !== null)
+        controls += `<p class="cover-tilt">Slat angle ${Math.round(cover.tilt)} %</p>`;
     } else if (domain === 'climate') {
       const temp = attrs.temperature;
       if (Number.isFinite(temp))
@@ -4317,6 +4452,15 @@ export class DimensionalHomeView extends HTMLElement {
       this._positionOverlay();
       return;
     }
+    if (button.dataset.coverPosition !== undefined) {
+      const entity = this.selected?.entity;
+      if (!entity) return;
+      this._call('cover', 'set_cover_position', {
+        entity_id: entity,
+        position: Number(button.dataset.coverPosition),
+      });
+      return;
+    }
     if (button.dataset.service) {
       const entity = this.selected?.entity;
       if (!entity) return;
@@ -4412,6 +4556,11 @@ export class DimensionalHomeView extends HTMLElement {
       this._call('cover', 'set_cover_position', {
         entity_id: entity,
         position: Number(input.value),
+      });
+    else if (control === 'tilt')
+      this._call('cover', 'set_cover_tilt_position', {
+        entity_id: entity,
+        tilt_position: Number(input.value),
       });
     else if (control === 'temperature')
       this._call('climate', 'set_temperature', {
