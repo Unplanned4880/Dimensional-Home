@@ -7,6 +7,7 @@ import {
   areaSize,
   floorBadgePoint,
   hillsOf,
+  roomElevation,
   roomNamePoint,
   surfaceIncline,
 } from './area-data.js';
@@ -253,6 +254,16 @@ export class FloorPlan {
               ),
               editable ? namePin('rooms', room, [x, z]) : '',
               text([x, z + 0.16], meters(areaSize(points)) + ' m²', 'class="measure"'),
+              // A raised or sunken floor shows its height, like a hill.
+              roomElevation(room)
+                ? text(
+                    [x, z + 0.35],
+                    (roomElevation(room) < 0 ? '−' : '+') +
+                      meters(Math.abs(roomElevation(room))) +
+                      ' m',
+                    'class="measure hill-label room-height"',
+                  )
+                : '',
             );
             if (editable) {
               // Corners resize the room; on a rectangle the sides resize one direction.

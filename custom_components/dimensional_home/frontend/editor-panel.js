@@ -30,6 +30,7 @@ import {
   reshapeRoom,
   saveWallOpening,
   setElevation,
+  setRoomElevation,
   setSurface,
   setWallDimensions,
   setWallPoint,
@@ -2501,6 +2502,7 @@ class DimensionalHomeEditor extends HTMLElement {
           moveResting(floor, kind, item, point);
         } else if (key === 'elevation' && ['furniture', 'markers'].includes(kind))
           setElevation(item, value);
+        else if (key === 'elevation' && kind === 'rooms') setRoomElevation(floor, item, value);
         else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
         else if (/^rect[0-3]$/.test(key)) {
           if (Number(key.at(-1)) >= 2 && value < 0.5)
@@ -3528,7 +3530,7 @@ class DimensionalHomeEditor extends HTMLElement {
       '<label>Floor name<input class="floor-name" value="' +
       esc(this.floor.name) +
       '"></label>' +
-      '<label title="Height of the floor base in metres. The ground floor is usually 0.">Elevation (m)<input type="number" step="0.1" class="floor-height" value="' +
+      '<label title="Height of the floor base in metres. The ground floor is usually 0.">Floor height above ground (m)<input type="number" step="0.1" class="floor-height" value="' +
       this.floor.elevation +
       '"></label>' +
       '<label>Short name on the dashboard<input class="floor-short-name" maxlength="12" placeholder="' +
@@ -4287,12 +4289,16 @@ class DimensionalHomeEditor extends HTMLElement {
       rooms: () => ({
         name: item.name,
         home: wide(field('name', 'Name', item.name)) + areaLink(),
-        size: item.polygon
-          ? ''
-          : [
-              number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3]),
-              'Or drag the corners and sides on the plan.',
-            ],
+        // Size & position ends with the floor height, like the height above
+        // the floor of furniture.
+        size: [
+          (item.polygon
+            ? ''
+            : number('w', 'Width (m)', item.rect[2]) + number('d', 'Depth (m)', item.rect[3])) +
+            number('elevation', 'Floor height (m)', item.elevation || 0),
+          (item.polygon ? '' : 'Or drag the corners and sides on the plan.<br>') +
+            "Raise or lower this room's floor for a step or a sunken area.",
+        ],
         look:
           select(
             'material',
