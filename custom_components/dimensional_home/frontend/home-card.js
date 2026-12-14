@@ -1393,7 +1393,7 @@ ha-card {
   display: none;
 }
 .side-caption {
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 1.5px;
   margin-top: 32px;
 }
@@ -1434,7 +1434,7 @@ ha-card {
   padding: 8px;
   min-height: 36px;
   min-width: 36px;
-  border-radius: 9px;
+  border-radius: var(--dh-radius-sm);
 }
 .tool span {
   display: none;
