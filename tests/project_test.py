@@ -129,10 +129,19 @@ class Projects(unittest.IsolatedAsyncioTestCase):
         floor["rooms"][1]["hide_in_floor_view"] = False
         floor["areas"][0]["hide_in_floor_view"] = True
         validate(self.model)
-        for path in (("rooms", 0), ("areas", 0)):
+        floor["walls"][0]["elevation"] = -1
+        for kind in ("walls", "stairs", "furniture"):
+            floor[kind][0]["hide_in_floor_view"] = True
+        validate(self.model)
+        for value in ("-1", True, None, -1.51, 3.01):
+            broken = deepcopy(self.model)
+            broken["floors"][0]["walls"][0]["elevation"] = value
+            with self.assertRaisesRegex(InvalidProject, "Invalid wall elevation"):
+                validate(broken)
+        for kind in ("rooms", "areas", "walls", "stairs", "furniture"):
             for value in ("yes", 1, None, [True]):
                 broken = deepcopy(self.model)
-                broken["floors"][0][path[0]][path[1]]["hide_in_floor_view"] = value
+                broken["floors"][0][kind][0]["hide_in_floor_view"] = value
                 with self.assertRaisesRegex(InvalidProject, "Invalid floor view setting."):
                     validate(broken)
 

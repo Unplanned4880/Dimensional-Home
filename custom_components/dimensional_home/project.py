@@ -319,6 +319,9 @@ def validate(model):
                 and isinstance(item.get("hide_label", False), bool),
                 "Invalid name position.",
             )
+        for item in (
+            floor["rooms"] + areas + surfaces + floor["walls"] + floor["stairs"] + floor["furniture"]
+        ):
             _require(
                 isinstance(item.get("hide_in_floor_view", False), bool),
                 "Invalid floor view setting.",
@@ -329,6 +332,10 @@ def validate(model):
             _require(
                 _point(start) and _point(end) and math.dist(start, end) >= 0.05,
                 "Invalid wall.",
+            )
+            _require(
+                "elevation" not in wall or _number(wall["elevation"], -1.5, 3),
+                "Invalid wall elevation.",
             )
             _require(
                 "full_height" not in wall or _number(wall["full_height"], 0.2, 12),

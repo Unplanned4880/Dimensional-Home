@@ -1900,13 +1900,9 @@ class DimensionalHomeEditor extends HTMLElement {
         if (!hidden.length) return;
         this.edit((floor) => {
           for (const item of hidden)
-            delete (
-              item.kind === 'room'
-                ? floor.rooms.find((room) => room.id === item.id)
-                : this.object(floor, 'areas', item.id)
-            ).hide_in_floor_view;
+            delete this.object(floor, item.collection, item.id).hide_in_floor_view;
         }, undefined, false);
-        this.status('Every room and area shows in the floor view again.');
+        this.status('All items show in the floor view again.');
         break;
       }
       case 'reset-name':
@@ -2421,10 +2417,7 @@ class DimensionalHomeEditor extends HTMLElement {
       const item = floorViewItems(this.floor).find((entry) => entry.key === target.dataset.floorView);
       if (!item || this.floorViewLocked(item)) return this.refresh();
       this.edit((floor) => {
-        const source =
-          item.kind === 'room'
-            ? floor.rooms.find((room) => room.id === item.id)
-            : this.object(floor, 'areas', item.id);
+        const source = this.object(floor, item.collection, item.id);
         if (target.checked) delete source.hide_in_floor_view;
         else source.hide_in_floor_view = true;
       }, undefined, false);
@@ -2583,7 +2576,10 @@ class DimensionalHomeEditor extends HTMLElement {
           moveResting(floor, kind, item, point);
         } else if (key === 'elevation' && ['furniture', 'markers'].includes(kind))
           setElevation(item, value);
-        else if (key === 'elevation' && kind === 'rooms') setRoomElevation(floor, item, value);
+        else if (key === 'elevation' && kind === 'walls') {
+          if (value < -1.5 || value > 3) throw Error('Invalid wall elevation.');
+          setElevation(item, value);
+        } else if (key === 'elevation' && kind === 'rooms') setRoomElevation(floor, item, value);
         else if (/^size[01]$/.test(key)) item.size[Number(key.at(-1))] = value;
         else if (/^rect[0-3]$/.test(key)) {
           if (Number(key.at(-1)) >= 2 && value < 0.5)
@@ -3975,20 +3971,18 @@ class DimensionalHomeEditor extends HTMLElement {
     if (next.id) input.setAttribute('aria-activedescendant', next.id);
     next.scrollIntoView({ block: 'nearest' });
   }
-  // A room or area on a locked layer keeps its floor view setting.
+  // An item on a locked layer keeps its floor view setting.
   floorViewLocked(item) {
-    return !!this.layerState[layerFor[item.kind === 'room' ? 'rooms' : 'areas']]?.locked;
+    return !!this.layerState[layerFor[item.collection]]?.locked;
   }
-  // Properties with nothing selected: which rooms and areas the dashboard shows
+  // Properties with nothing selected: which items the dashboard shows
   // in this floor's inside view. The whole house view always shows everything.
   floorViewGroup() {
     const items = floorViewItems(this.floor);
     if (!items.length) return '';
-    const kind = (item) =>
-      item.kind === 'room' ? 'Room' : item.outdoor ? 'Outdoor area' : 'Indoor area';
     return (
       '<div class="inspector-group floor-view-group"><h3>Floor view</h3>' +
-      '<p class="note">Ticked rooms and areas show in the dashboard\'s inside view of this floor. The whole house view always shows everything.</p>' +
+      '<p class="note">Ticked items show in the dashboard\'s inside view of this floor. The whole house view always shows everything.</p>' +
       '<div class="floor-view-list" role="group" aria-label="Shown in the floor view">' +
       items
         .map(
@@ -4003,13 +3997,14 @@ class DimensionalHomeEditor extends HTMLElement {
             '>' +
             esc(item.name) +
             '</span><small>' +
-            kind(item) +
+            item.label +
+            (item.number ? ' <bdi>' + item.number + '</bdi>' : '') +
             '</small></label>',
         )
         .join('') +
       '</div>' +
       (items.some((item) => !item.saved)
-        ? button('floor-view-show-all', 'Show all', 'title="Show every room and area of this floor in the floor view"')
+        ? button('floor-view-show-all', 'Show all', 'title="Show all items on this floor in the floor view"')
         : '') +
       '</div>'
     );
@@ -4331,14 +4326,16 @@ class DimensionalHomeEditor extends HTMLElement {
         '</dl></div>';
       return;
     }
+    const floorViewToggle =
+      '<label class="toggle wide"><input type="checkbox" data-field="show_in_floor_view"' +
+      (item.hide_in_floor_view ? '' : ' checked') +
+      '> Show in the floor view</label>';
     // Where the name appears on the dashboard card.
     const nameControls = () => [
       '<label class="toggle wide"><input type="checkbox" data-field="show_name"' +
         (item.hide_label ? '' : ' checked') +
         '> Show name on the dashboard</label>' +
-        '<label class="toggle wide"><input type="checkbox" data-field="show_in_floor_view"' +
-        (item.hide_in_floor_view ? '' : ' checked') +
-        '> Show in the floor view</label>' +
+        floorViewToggle +
         (item.label_offset ? button('reset-name', 'Reset name position', 'class="wide"') : ''),
       'Drag the yellow dot on the plan to move the name.',
     ];
@@ -4438,9 +4435,11 @@ class DimensionalHomeEditor extends HTMLElement {
         };
       },
       walls: () => ({
+        dashboard: floorViewToggle,
         size: [
           number('length', 'Length (m)', Number(wallDimensions(item).length.toFixed(3))) +
             number('thickness', 'Thickness (m)', item.thickness || 0.14) +
+            field('elevation', 'Wall base elevation (m)', item.elevation ?? 0, 'number', 'step="0.05" min="-1.5" max="3"') +
             number('height', 'Cutaway height (m)', item.height || 1.15) +
             field(
               'full_height',
@@ -4524,6 +4523,7 @@ class DimensionalHomeEditor extends HTMLElement {
           : '',
       }),
       stairs: () => ({
+        dashboard: floorViewToggle,
         size: [
           number('rect2', 'Width (m)', item.rect[2]) +
             number('rect3', 'Depth (m)', item.rect[3]) +
@@ -4535,6 +4535,7 @@ class DimensionalHomeEditor extends HTMLElement {
         ],
       }),
       furniture: () => ({
+        dashboard: floorViewToggle,
         name: item.name,
         home: [
           wide(field('name', 'Name', item.name || FURNITURE[item.kind][0])) +

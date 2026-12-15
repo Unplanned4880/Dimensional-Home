@@ -196,7 +196,9 @@ export function wallTopProfile(model, floor, wall, { extra = 0 } = {}) {
     b = wall.to,
     length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (!(length > 0)) return [];
-  const storey = storeyHeight(model, floor),
+  // The profile is local to the wall. Storeys and roofs stay at their world heights.
+  const base = wall.elevation ?? 0,
+    storey = storeyHeight(model, floor) - base,
     above = floorAbove(model, floor)?.footprint,
     full = Number.isFinite(wall.full_height) ? wall.full_height : null,
     roofs = floorRoofs(floor);
@@ -223,7 +225,7 @@ export function wallTopProfile(model, floor, wall, { extra = 0 } = {}) {
     const middle = at((s0 + s1) / 2),
       roof = roofAt(floor, middle),
       under = !!roof && !!above && underFootprint(above, middle);
-    const roofTop = (s) => roofHeight(roof, at(s)[1]) - 0.14;
+    const roofTop = (s) => roofHeight(roof, at(s)[1]) - 0.14 - base;
     const top = (s) => {
       let y = storey + extra;
       if (roof) y = under ? Math.max(storey + extra, roofTop(s)) : roofTop(s);

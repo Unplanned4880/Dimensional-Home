@@ -8,6 +8,8 @@ import {
   wallSides,
 } from '../custom_components/dimensional_home/frontend/floor-view.js';
 import { validateModel } from '../custom_components/dimensional_home/frontend/state-model.js';
+import { HomeScene } from '../custom_components/dimensional_home/frontend/home-scene.js';
+import { Box3, Group, MeshBasicMaterial } from '../custom_components/dimensional_home/frontend/vendor/three.module.js';
 import { readFileSync } from 'node:fs';
 
 // A made-up floor: Kitchen and Office side by side, a Garage behind the
@@ -80,7 +82,7 @@ const floor = {
 // The list: rooms without stair rooms, then indoor areas, outdoor areas and surfaces.
 const items = floorViewItems(floor);
 assert.deepEqual(
-  items.map((item) => item.key),
+  items.filter((item) => item.polygon).map((item) => item.key),
   ['room:kitchen', 'room:office', 'room:garage', 'area:corner', 'area:terrace', 'area:lawn'],
 );
 assert.deepEqual(
@@ -93,6 +95,12 @@ assert.deepEqual(
 );
 assert.equal(items.find((item) => item.id === 'lawn').name, 'Outdoor area');
 assert.ok(items.every((item) => item.saved));
+
+assert.deepEqual(items.filter((item) => item.kind === 'wall').map((item) => item.id),
+  floor.walls.map((wall) => wall.id));
+const singleWall = floorViewState(floor, { 'wall:free-standing': false });
+assert.deepEqual([...singleWall.walls], ['free-standing']);
+assert.equal(singleWall.hiddenAt([20, 20]), false);
 
 // Point in polygon: inside, on the outline, outside.
 const square = [
@@ -215,6 +223,54 @@ assert.deepEqual(
   ].sort(),
   ['u-bath-east', 'u-north', 'u-office-west', 'u-rail-north', 'u-rail-south', 'u-rail-west'],
 );
+// Individual choices neither hide neighbouring objects nor change room ownership.
+for (const [collection, kind] of [['stairs', 'stair'], ['furniture', 'furniture'], ['walls', 'wall']]) {
+  const item = ground[collection][0], key = kind + ':' + item.id;
+  item.hide_in_floor_view = true;
+  validateModel(structuredClone(demo));
+  const choice = floorViewState(ground);
+  assert.deepEqual([...choice.hidden], [key]);
+  assert.equal(choice.hiddenAt(at('kitchen-fridge')), false);
+  const local = setOverride(ground, {}, key, true);
+  assert.deepEqual(cleanOverrides(ground, local), { [key]: true });
+  assert.equal(floorViewState(ground, local).hidden.size, 0);
+  item.hide_in_floor_view = 1;
+  assert.throws(() => validateModel(structuredClone(demo)), /Invalid floor view setting/);
+  delete item.hide_in_floor_view;
+}
+// Exercise the scene without a renderer. The cutaway and the full wall share a base.
+{
+  const storey = structuredClone(ground);
+  const wall = storey.walls[0], stair = storey.stairs[0], chair = storey.furniture[0];
+  storey.openings = [];
+  wall.elevation = -1;
+  wall.full_height = 1.5;
+  wall.height = 1;
+  const group = new Group(), interior = new Group(), steps = new Group(), piece = new Group();
+  interior.name = 'interior_' + storey.id;
+  steps.name = 'stair_' + storey.id + '_' + stair.id;
+  group.add(interior, steps, piece);
+  const scene = Object.assign(Object.create(HomeScene.prototype), {
+    model: { floors: [storey] },
+    floorId: storey.id,
+    materials: { wall: new MeshBasicMaterial() },
+    floorGroups: new Map([[storey.id, group]]),
+    furnitureGroups: new Map([[storey.id + ':' + chair.id, piece]]),
+  });
+  scene.buildWall(storey, wall, interior);
+  scene.buildWall(storey, wall, group, false, true);
+  const cut = interior.children[0], full = group.children.at(-1);
+  assert.equal(new Box3().setFromObject(cut).min.y, -1);
+  assert.equal(new Box3().setFromObject(cut).max.y, 0);
+  assert.equal(new Box3().setFromObject(full).max.y, 0.5);
+  for (const item of [wall, stair, chair]) item.hide_in_floor_view = true;
+  scene.applyFloorView();
+  assert.deepEqual([cut.visible, steps.visible, piece.visible, full.visible], [false, false, false, true]);
+  scene.floorView = 'outside';
+  scene.applyFloorView();
+  assert.ok(cut.visible && steps.visible && piece.visible);
+}
+
 // Old projects stay valid, and the key must be a boolean.
 ground.rooms[0].hide_in_floor_view = true;
 validateModel(structuredClone(demo));
