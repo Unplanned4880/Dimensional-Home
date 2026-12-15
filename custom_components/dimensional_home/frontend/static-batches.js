@@ -11,7 +11,7 @@ export function compactStaticMeshes(viewer) {
     floor.traverse((group) => {
       if (
         group.isGroup &&
-        /^(exterior_wall_|overview_wall_|wall_|furniture_|builtin_|solar_thermal_collector_|stair_|return_stairs_|exterior_stairs_|glass_entrance_porch$|porch_top_connections$|porch_glass_sliding_door$|timber_overhanging_roof$|property_wood_fence)/.test(
+        /^(exterior_wall_|overview_wall_|wall_|furniture_|builtin_|solar_thermal_collector_|stair_|return_stairs_|exterior_stairs_|glass_entrance_porch$|porch_top_connections$|porch_glass_sliding_door$|timber_overhanging_roof$|timber_overhanging_roof_|property_wood_fence)/.test(
           group.name,
         )
       )

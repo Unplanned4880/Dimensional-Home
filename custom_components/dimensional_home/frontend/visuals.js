@@ -117,6 +117,73 @@ function paintSurface(kind) {
   }
   return c;
 }
+// A standing seam metal roof, one metre square: two pans with raised seams,
+// light and shade painted in, so it needs no bump map. Nearly white, so the
+// material colour (the roof colour of the project) tints it.
+let roofCanvas = null;
+export function roofCoverTexture() {
+  if (!roofCanvas) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    let seed = 4271;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let pan = 0; pan < 2; pan++) {
+      const x0 = pan * 128,
+        g = ctx.createLinearGradient(x0, 0, x0 + 128, 0);
+      // A pan is very slightly dished between its seams.
+      g.addColorStop(0, '#fafafa');
+      g.addColorStop(0.18, '#f0f0f0');
+      g.addColorStop(0.55, '#ebebeb');
+      g.addColorStop(1, '#f4f4f4');
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, 0, 128, 256);
+      // The seam: a lit side, a bright top and a shaded side.
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x0, 0, 3, 256);
+      ctx.fillStyle = '#f4f4f4';
+      ctx.fillRect(x0 + 3, 0, 2, 256);
+      ctx.fillStyle = '#9da0a0';
+      ctx.fillRect(x0 + 5, 0, 2, 256);
+      ctx.fillStyle = '#c8caca';
+      ctx.fillRect(x0 + 7, 0, 3, 256);
+    }
+    // Faint streaks down the slope and a little speckle, never a pattern.
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '40,46,48'},${0.02 + random() * 0.03})`;
+      ctx.fillRect(random() * 256, 0, 1 + random() * 3, 256);
+    }
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = `rgba(${random() > 0.5 ? '255,255,255' : '30,36,38'},.035)`;
+      ctx.fillRect(random() * 256, random() * 256, 1, 1);
+    }
+    roofCanvas = c;
+  }
+  const texture = new THREE.CanvasTexture(roofCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+// Glass that reads as glass: where the pane reflects the sky or the sun, or
+// glows from a lit room, it becomes less transparent, so the reflection shows
+// at full strength instead of being thinned out with the pane. One shader for
+// every pane; each pane keeps its own material for its state colours.
+export function glassReflections(material, strength = 2.2) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `diffuseColor.a = clamp(diffuseColor.a + dot(totalSpecular * ${strength.toFixed(2)} + totalEmissiveRadiance * 0.8, vec3(0.2126, 0.7152, 0.0722)), 0.0, 0.92);
+#include <opaque_fragment>`,
+    );
+  };
+  material.customProgramCacheKey = () => 'dimensional-home-glass-' + strength.toFixed(2);
+  return material;
+}
 export function studioEnvironment(renderer) {
   const c = document.createElement('canvas');
   c.width = 512;
