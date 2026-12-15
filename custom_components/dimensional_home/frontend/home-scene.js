@@ -1889,7 +1889,7 @@ export class HomeScene {
     const start = wall.from_ || wall.from,
       length = Math.hypot(wall.to[0] - start[0], wall.to[1] - start[1]);
     const root = new THREE.Group();
-    root.position.set(start[0], 0, start[1]);
+    root.position.set(start[0], wall.elevation ?? 0, start[1]);
     root.rotation.y = -Math.atan2(wall.to[1] - start[1], wall.to[0] - start[0]);
     root.name = `${exterior ? 'exterior_' : fullInterior ? 'overview_' : ''}wall_${floor.id}_${wall.id}`;
     if (exterior) root.userData = { floorId: floor.id, selectKind: 'floor' };
@@ -2872,7 +2872,11 @@ export class HomeScene {
         hide(contents?.getObjectByName('builtin_' + item.id));
     }
     for (const item of floor.furniture)
-      if (state.hiddenAt(item.position)) hide(this.furnitureGroups.get(id + ':' + item.id));
+      if (state.isHidden('furniture:' + item.id) || state.hiddenAt(item.position))
+        hide(this.furnitureGroups.get(id + ':' + item.id));
+    for (const stair of floor.stairs)
+      if (state.isHidden('stair:' + stair.id))
+        hide(group.getObjectByName('stair_' + id + '_' + stair.id));
     for (const marker of floor.markers)
       if (marker.kind !== 'weather' && state.hiddenAt(marker.position))
         hide(this.markerGroups.get(id + ':' + marker.id));

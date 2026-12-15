@@ -173,6 +173,23 @@ function house() {
   near(floorCeiling(floor), 3.2, 'ceiling of a floor with only an additional roof');
 }
 
+// Profiles are measured from the wall base, while the roof stays in place.
+{
+  const { model, floor } = house();
+  const edge = floor.walls[0];
+  const initial = wallTopProfile(model, floor, edge);
+  edge.elevation = -1;
+  const lowered = wallTopProfile(model, floor, edge);
+  lowered.forEach(([, y], i) => near(y - 1, initial[i][1], 'unchanged roof'));
+  edge.full_height = 1.5;
+  for (const [, y] of wallTopProfile(model, floor, edge)) near(y, 1.5, 'fixed height');
+  assert.equal(readModel(model).floors[0].walls[0].elevation, -1);
+  for (const value of [-1.51, 3.01, '0', null, true]) {
+    edge.elevation = value;
+    assert.throws(() => validateModel(structuredClone(model)), /Invalid wall elevation/);
+  }
+}
+
 // Validation of roofs, edge_height and full_height.
 {
   const { model, floor } = house();

@@ -1,7 +1,6 @@
-// Which rooms and areas a storey's inside view of the dashboard shows.
-// A room or area with hide_in_floor_view: true is left out there; the whole
-// house view always shows everything. A viewer can change the choice on their
-// device: overrides map a key ('room:<id>' or 'area:<id>') to shown (true or false).
+// The dashboard's inside view uses saved choices plus per-device overrides.
+// Each collection has its own key prefix because IDs can overlap.
+import { FURNITURE } from './state-model.js';
 import { areaSize, roomOutlinePoints } from './area-data.js';
 
 export const floorViewKey = (kind, id) => kind + ':' + id;
@@ -14,6 +13,8 @@ export function floorViewItems(floor) {
     .map((room) => ({
       key: floorViewKey('room', room.id),
       kind: 'room',
+      collection: 'rooms',
+      label: 'Room',
       id: room.id,
       name: room.name,
       named: !!room.name,
@@ -29,6 +30,8 @@ export function floorViewItems(floor) {
     areas.push({
       key: floorViewKey('area', area.id),
       kind: 'area',
+      collection: 'areas',
+      label: outdoor ? 'Outdoor area' : 'Indoor area',
       id: area.id,
       name: area.name || (outdoor ? 'Outdoor area' : 'Indoor area'),
       named: !!area.name,
@@ -37,7 +40,28 @@ export function floorViewItems(floor) {
       saved: !area.hide_in_floor_view,
     });
   }
-  return [...rooms, ...areas];
+  const items = [...rooms, ...areas];
+  for (const [collection, kind, label] of [
+    ['furniture', 'furniture', 'Furniture'],
+    ['stairs', 'stair', 'Stairs'],
+    ['walls', 'wall', 'Wall'],
+  ]) {
+    for (const [index, item] of (floor?.[collection] || []).entries()) {
+      const title = kind === 'furniture' ? FURNITURE[item.kind]?.[0] : null;
+      items.push({
+        key: floorViewKey(kind, item.id),
+        kind,
+        collection,
+        id: item.id,
+        label,
+        name: item.name || title || label,
+        named: !!item.name,
+        number: index + 1,
+        saved: !item.hide_in_floor_view,
+      });
+    }
+  }
+  return items;
 }
 
 function distanceToSegment([x, z], [ax, az], [bx, bz]) {
@@ -101,7 +125,7 @@ export function floorViewState(floor, overrides = {}) {
   const items = floorViewItems(floor).map((item) => ({
     ...item,
     shown: typeof overrides?.[item.key] === 'boolean' ? overrides[item.key] : item.saved,
-    size: areaSize(item.polygon),
+    size: item.polygon ? areaSize(item.polygon) : 0,
   }));
   const hidden = new Set(items.filter((item) => !item.shown).map((item) => item.key));
   const state = {
@@ -112,9 +136,13 @@ export function floorViewState(floor, overrides = {}) {
     hiddenAt: () => false,
   };
   if (!hidden.size) return state;
+  const regions = items.filter((item) => item.polygon);
+  for (const wall of floor.walls || [])
+    if (hidden.has(floorViewKey('wall', wall.id))) state.walls.add(wall.id);
+  if (!regions.some((item) => !item.shown)) return state;
   state.hiddenAt = (point) => {
     if (!Array.isArray(point) || !point.every(Number.isFinite)) return false;
-    const entry = owner(items, point);
+    const entry = owner(regions, point);
     return !!entry && !entry.shown;
   };
   const rooms = items.filter((item) => item.kind === 'room');

@@ -2863,8 +2863,6 @@ export class DimensionalHomeView extends HTMLElement {
       drawer.innerHTML = '';
       return;
     }
-    const kind = (item) =>
-      item.kind === 'room' ? 'Room' : item.outdoor ? 'Outdoor area' : 'Indoor area';
     const html =
       close +
       '<h2>Rooms</h2><div class="status">What the inside view of this floor shows. Your choice is kept on this device.</div>' +
@@ -2882,7 +2880,8 @@ export class DimensionalHomeView extends HTMLElement {
             '>' +
             esc(this._nameForDemo(item.name)) +
             '</strong><small>' +
-            kind(item) +
+            item.label +
+            (item.number ? ' <bdi>' + item.number + '</bdi>' : '') +
             '</small></span></label>',
         )
         .join('') +
@@ -3210,13 +3209,16 @@ export class DimensionalHomeView extends HTMLElement {
             from[1] + ((wall.to[1] - from[1]) * entry.offset) / length,
           ],
           opening,
+          elevation: wall.elevation ?? 0,
           overlayLift: entry.kind === 'cover' && opening.entity ? 48 : 0,
         });
     }
     // Rooms and areas left out of this view take their devices along.
     if (shown?.hidden.size)
       this.overlayItems = this.overlayItems.filter((item) =>
-        item.opening ? !shown.walls.has(item.opening.wall) : !shown.hiddenAt(item.position),
+        item.opening
+          ? !shown.walls.has(item.opening.wall)
+          : !shown.isHidden(item.id) && !shown.hiddenAt(item.position),
       );
     if (focus)
       this.overlayItems = this.overlayItems.filter(

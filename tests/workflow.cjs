@@ -2484,7 +2484,8 @@ async function workflow() {
       const listed = await page.evaluate(() => {
         const ground = window.floorViewModel.floors.find((f) => f.id === 'ground'),
           areas = new Set([...(ground.areas || []), ...(ground.site?.surfaces || [])].map((a) => a.id));
-        return ground.rooms.filter((room) => room.material !== 'stairs').length + areas.size;
+        return ground.rooms.filter((room) => room.material !== 'stairs').length + areas.size +
+          ground.furniture.length + ground.stairs.length + ground.walls.length;
       });
       assert.equal(await roomsButton.locator('.floor-rooms-count').textContent(), listed - 1 + '/' + listed);
       // The whole house view still shows the house, Kitchen included.
@@ -2517,6 +2518,11 @@ async function workflow() {
         '{"room:kitchen":true}',
       );
       await fvCard.locator('[data-action="floor-view-reset"]').waitFor();
+      const fridgeBox = fvCard.locator('[data-floor-view-item="furniture:kitchen-fridge"]');
+      await fridgeBox.uncheck();
+      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: false, dining: true });
+      await fridgeBox.check();
+      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: true, dining: true });
       // Escape closes only the list and returns to the button.
       await page.keyboard.press('Escape');
       await page.waitForFunction(() =>
@@ -2824,6 +2830,13 @@ async function workflow() {
       await wallHeight.fill('1.5');
       await wallHeight.press('Tab');
       await page.waitForFunction(() => window.testEditor.floor.walls.at(-1).full_height === 1.5);
+      await topNear(shedWall, 1.5);
+      const base = editor.locator('[data-field=elevation]');
+      await base.fill('-1');
+      await base.press('Tab');
+      await topNear(shedWall, 0.5);
+      await base.fill('0');
+      await base.press('Tab');
       await topNear(shedWall, 1.5);
       // Never above the roof over it.
       await editor.locator('[data-field=full_height]').fill('3');
