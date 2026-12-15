@@ -1190,15 +1190,15 @@ const rules = [
   [/^Published · revision /, 'Veröffentlicht · Revision '],
   [/^Published (.+) · revision (\d+) · (.+)$/, '$1 veröffentlicht · Revision $2 · $3'],
   [/^(\d+) open$/, '$1 offen'],
-  [/^(\d+) contacts\b/, '$1 Kontakte'],
-  [/^(\d+) lights on$/, '$1 Lichter an'],
-  [/^(\d+) lights\b/, '$1 Lichter'],
+  [/^(\d+) contacts?\b/, (all, n) => n + (n === '1' ? ' Kontakt' : ' Kontakte')],
+  [/^(\d+) lights? on$/, (all, n) => n + (n === '1' ? ' Licht an' : ' Lichter an')],
+  [/^(\d+) lights?\b/, (all, n) => n + (n === '1' ? ' Licht' : ' Lichter')],
   [/^(\d+) (?:Blind|Blinds) closed$/, '$1 Rollläden geschlossen'],
   [/^(\d+) (?:Blind|Blinds)\b/, '$1 Rollläden'],
-  [/^(\d+) Covers? closed$/, '$1 Abdeckungen geschlossen'],
-  [/^(\d+) Covers?\b/, '$1 Abdeckungen'],
-  [/^(\d+) heating zones active$/, '$1 Heizbereiche aktiv'],
-  [/^(\d+) Heating zones/, '$1 Heizbereiche'],
+  [/^(\d+) [Cc]overs? closed$/, '$1 Abdeckungen geschlossen'],
+  [/^(\d+) [Cc]overs?\b/, (all, n) => n + (n === '1' ? ' Abdeckung' : ' Abdeckungen')],
+  [/^(\d+) heating zones? active$/, (all, n) => n + (n === '1' ? ' Heizbereich aktiv' : ' Heizbereiche aktiv')],
+  [/^(\d+) [Hh]eating zones?/, (all, n) => n + (n === '1' ? ' Heizbereich' : ' Heizbereiche')],
   [/\bwithout activity feedback\b/, 'ohne Statusmeldung'],
   [/^Outside (.+)$/, 'Außen $1'],
   [/^Wind (.+)$/, 'Wind $1'],
@@ -1273,6 +1273,8 @@ Cover state unknown|Zustand der Abdeckungen unbekannt`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
 }
+// Card popups: the slat controls of a venetian blind.
+DE.set('Slats', 'Lamellen');
 const COVER_COUNTS = { moving: 'in Bewegung', closed: 'geschlossen', 'partly open': 'teilweise offen', open: 'offen' };
 rules.unshift(
   [

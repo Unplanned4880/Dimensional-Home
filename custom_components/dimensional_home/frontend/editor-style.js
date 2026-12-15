@@ -454,6 +454,15 @@ label select {
   font-weight: 400;
   width: 100%;
 }
+/* Long values and placeholders (German ones in narrow fields) end in an ellipsis. */
+input,
+select {
+  text-overflow: ellipsis;
+}
+/* Side-by-side fields keep their inputs on one line when one label wraps. */
+.fields > label:not(.toggle) {
+  grid-template-rows: 1fr auto;
+}
 input[type="color"] {
   padding: 3px;
   height: 34px;
@@ -1914,6 +1923,11 @@ dialog::backdrop {
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
+  /* Rows that scroll sideways fade out at the edge, so more tools read as more. */
+  .tool-quick,
+  .view-bar {
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
   .floor-switch,
   .view-controls,
   .view-controls > * {
@@ -1990,9 +2004,13 @@ dialog::backdrop {
   border-top: 1px solid var(--line);
 }
 .inspector-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 6px;
+}
+.inspector-actions > button {
+  white-space: normal;
+  line-height: 1.25;
 }
 .inspector-danger,
 .floor-danger {
