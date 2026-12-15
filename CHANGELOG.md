@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0
+
+- **Roofs only shape the walls under them.** A roof drawn for a shed or carport beside the house no longer cuts the house walls at its height. A wall under a roof meets the roof; a house wall that a lean-to roof leans against still reaches the floor above.
+- **Several roofs per floor.** **Add another roof** draws an extra roof with its own shape, height, pitch and colour, for a shed, a carport or a porch. Every roof has its own handles on the plan. A floor can have up to 12 extra roofs.
+- **Shed roofs keep their height.** New shed roofs measure their height at the north edge, so moving a shed roof keeps its height and resizing it keeps its slope. Older shed roofs switch over unchanged the first time they are edited.
+- **Your own wall heights.** **Wall height** sets how tall a wall really is, for a garden wall or a half-height wall. Leave it empty to follow the storey or the roof. The cutaway height of the floor view stays separate.
+- **Raised and sunken rooms.** **Floor height** in a room's Properties raises or lowers its floor, from −1.5 to 3 m, for a step, a podium or a sunken living area. Furniture and devices in the room stand on it, and the plan shows the height. The storey field is now called **Floor height above ground**.
+- **Choose what a floor's inside view shows.** In the editor, the **Floor view** list (nothing selected) and **Show in the floor view** on each room and area leave rooms and areas out of a storey's inside view on the dashboard. The whole-house view still shows everything. On the dashboard, **Rooms** lets each screen show or hide rooms for itself, with a reset to the saved setting.
+- **Covers show every stage.**
+  - Roller shutters have real slats, an end rail and light gaps, so a shutter open 3 % no longer looks closed.
+  - Covers move while they open or close, also when Home Assistant reports no position.
+  - Venetian blinds tilt their slats; shades, curtains and awnings each have their own look. The look follows the device class in Home Assistant, or choose it with **Cover look** on the door or window. A garage-door cover opens the garage door.
+  - The dashboard icon shows how far a cover is closed and whether it is moving. The popup has 0 / 25 / 50 / 75 / 100 % buttons and, for blinds, slat controls. The summary counts closed, partly open and moving covers.
+- **Light themes and phones.** The dashboard card follows light Home Assistant themes with readable colours, has larger touch targets on phones, and uses one consistent style for buttons, lists and popups. Editor fields show long German words in full or with an ellipsis.
+
 ## 1.2.0
 
 - **Objects at any height.** Furniture and devices have a **Height above floor** in Properties. **Put on the furniture below** puts a lamp on a table or a vase on a shelf in one click.
