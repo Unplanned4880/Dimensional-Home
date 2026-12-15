@@ -1130,6 +1130,9 @@ Show in the floor view|In der Etagenansicht zeigen
 Show all|Alle zeigen
 Show all items on this floor in the floor view|Alle Einträge dieser Etage in der Etagenansicht zeigen
 All items show in the floor view again.|Alle Einträge erscheinen wieder in der Etagenansicht.
+Objects|Objekte
+Objects shown in the floor view|In der Etagenansicht gezeigte Objekte
+Hidden objects|Ausgeblendete Objekte
 Invalid floor view setting.|Ungültige Einstellung für die Etagenansicht.`.split('\n')) {
   const [en, de] = row.split('|');
   DE.set(en, de);
@@ -1192,6 +1195,7 @@ const rules = [
   [/^Published · revision /, 'Veröffentlicht · Revision '],
   [/^Published (.+) · revision (\d+) · (.+)$/, '$1 veröffentlicht · Revision $2 · $3'],
   [/^(\d+) open$/, '$1 offen'],
+  [/^(\d+) hidden$/, '$1 ausgeblendet'],
   [/^(\d+) contacts?\b/, (all, n) => n + (n === '1' ? ' Kontakt' : ' Kontakte')],
   [/^(\d+) lights? on$/, (all, n) => n + (n === '1' ? ' Licht an' : ' Lichter an')],
   [/^(\d+) lights?\b/, (all, n) => n + (n === '1' ? ' Licht' : ' Lichter')],

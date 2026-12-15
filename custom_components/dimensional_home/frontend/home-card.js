@@ -21,7 +21,7 @@ import {
   surfaceHeight,
 } from './area-data.js';
 import { entityPresentation } from './entity-types.js';
-import { cleanOverrides, floorViewState, setOverride } from './floor-view.js';
+import { cleanOverrides, floorRoomsList, floorViewState, setOverride } from './floor-view.js';
 import { HomeScene } from './home-scene.js';
 import { pickWeatherEntity } from './live-effects.js';
 import {
@@ -2256,6 +2256,14 @@ ha-card {
 .floor-rooms-row:has(input:not(:checked)) strong {
   color: var(--dh-muted);
 }
+.floor-rooms-subhead {
+  margin: 16px 2px 8px;
+  color: var(--dh-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .floor-rooms-reset {
   margin-top: 10px;
   min-height: 44px;
@@ -2830,21 +2838,28 @@ export class DimensionalHomeView extends HTMLElement {
   _renderFloorRoomsButton() {
     const button = this.$?.('.floor-rooms-button');
     if (!button) return;
-    const state = this._floorViewState();
-    button.hidden = !state?.items.length;
+    const state = this._floorViewState(),
+      list = this._floorRoomsList();
+    button.hidden = !list.regions.length && !list.objects.length;
     // On phones Inside/Outside and Rooms share a row.
     button.closest('.sidebar')?.classList.toggle('with-floor-rooms', !button.hidden);
     const open = this.selected?.kind === 'floor-rooms';
     button.setAttribute('aria-expanded', String(open));
     button.classList.toggle('active', open);
     const count = button.querySelector('.floor-rooms-count');
-    count.textContent = state?.hidden.size
-      ? state.items.length - state.hidden.size + '/' + state.items.length
+    // How many of the floor's rooms and areas the inside view shows.
+    const hiddenRegions = list.regions.filter((item) => state.isHidden(item.key)).length;
+    count.textContent = hiddenRegions
+      ? list.regions.length - hiddenRegions + '/' + list.regions.length
       : '';
-    count.hidden = !state?.hidden.size;
+    count.hidden = !hiddenRegions;
+  }
+  _floorRoomsList() {
+    return floorRoomsList(this._floorViewState(), this._floorViewOverrides?.[this._floor()?.id]);
   }
   _openFloorRooms() {
-    if (!this._floorViewState()?.items.length) return;
+    const list = this._floorRoomsList();
+    if (!list.regions.length && !list.objects.length) return;
     this.selected = { kind: 'floor-rooms' };
     this._renderDrawer();
     this._renderFloorRoomsButton();
@@ -2857,17 +2872,15 @@ export class DimensionalHomeView extends HTMLElement {
     this.$('.floor-rooms-button')?.focus({ preventScroll: true });
   }
   _renderFloorRooms(drawer, close) {
-    const state = this._floorViewState();
-    if (!state?.items.length) {
+    const state = this._floorViewState(),
+      list = this._floorRoomsList();
+    if (!list.regions.length && !list.objects.length) {
       this.selected = null;
       drawer.innerHTML = '';
       return;
     }
-    const html =
-      close +
-      '<h2>Rooms</h2><div class="status">What the inside view of this floor shows. Your choice is kept on this device.</div>' +
-      '<div class="floor-rooms-list" id="floor-rooms-list" role="group" aria-label="Shown in the floor view">' +
-      state.items
+    const rows = (items) =>
+      items
         .map(
           (item) =>
             '<label class="floor-rooms-row"><input type="checkbox" data-floor-view-item="' +
@@ -2884,7 +2897,24 @@ export class DimensionalHomeView extends HTMLElement {
             (item.number ? ' <bdi>' + item.number + '</bdi>' : '') +
             '</small></span></label>',
         )
-        .join('') +
+        .join('');
+    // Rooms and areas first. Furniture, stairs and walls only when the editor
+    // leaves them out (or this device changed them), so the list stays short.
+    const html =
+      close +
+      '<h2>Rooms</h2><div class="status">What the inside view of this floor shows. Your choice is kept on this device.</div>' +
+      '<div id="floor-rooms-list">' +
+      (list.regions.length
+        ? '<div class="floor-rooms-list" role="group" aria-label="Shown in the floor view">' +
+          rows(list.regions) +
+          '</div>'
+        : '') +
+      (list.objects.length
+        ? '<h3 class="floor-rooms-subhead">Hidden objects</h3>' +
+          '<div class="floor-rooms-list" role="group" aria-label="Hidden objects">' +
+          rows(list.objects) +
+          '</div>'
+        : '') +
       '</div><button class="link-button floor-rooms-reset" data-action="floor-view-reset"' +
       (Object.keys(this._floorViewOverrides?.[this.floorId] || {}).length ? '' : ' hidden') +
       '>Reset to the saved setting</button>';

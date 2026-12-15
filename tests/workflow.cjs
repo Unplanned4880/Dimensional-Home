@@ -2417,6 +2417,18 @@ async function workflow() {
       await editor.locator('svg.plan .room.floor-view-hidden').waitFor();
       assert.equal(await editor.locator('.inspector [data-floor-view="room:kitchen"]').isChecked(), false);
       await editor.locator('.inspector [data-action="floor-view-show-all"]').waitFor();
+      // Furniture, stairs and walls fold away under Objects, which stays open after an edit.
+      const objectsFold = editor.locator('.inspector .floor-view-objects');
+      assert.equal(await objectsFold.getAttribute('open'), null);
+      assert.equal(await editor.locator('.inspector [data-floor-view="furniture:kitchen-fridge"]').isVisible(), false);
+      await objectsFold.locator('summary').click();
+      const stairId = await page.evaluate(() => window.testEditor.floor.stairs[0].id);
+      await editor.locator(`.inspector [data-floor-view="stair:${stairId}"]`).uncheck();
+      await page.waitForFunction(
+        (id) => window.testEditor.floor.stairs.find((stair) => stair.id === id).hide_in_floor_view === true,
+        stairId,
+      );
+      await editor.locator('.inspector .floor-view-objects[open] .floor-view-hidden').filter({ hasText: '1 hidden' }).waitFor();
       // The editor's own 3D view keeps showing the room.
       assert.notEqual(
         await page.evaluate(() => {
@@ -2484,8 +2496,7 @@ async function workflow() {
       const listed = await page.evaluate(() => {
         const ground = window.floorViewModel.floors.find((f) => f.id === 'ground'),
           areas = new Set([...(ground.areas || []), ...(ground.site?.surfaces || [])].map((a) => a.id));
-        return ground.rooms.filter((room) => room.material !== 'stairs').length + areas.size +
-          ground.furniture.length + ground.stairs.length + ground.walls.length;
+        return ground.rooms.filter((room) => room.material !== 'stairs').length + areas.size;
       });
       assert.equal(await roomsButton.locator('.floor-rooms-count').textContent(), listed - 1 + '/' + listed);
       // The whole house view still shows the house, Kitchen included.
@@ -2518,11 +2529,27 @@ async function workflow() {
         '{"room:kitchen":true}',
       );
       await fvCard.locator('[data-action="floor-view-reset"]').waitFor();
-      const fridgeBox = fvCard.locator('[data-floor-view-item="furniture:kitchen-fridge"]');
-      await fridgeBox.uncheck();
-      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: false, dining: true });
-      await fridgeBox.check();
-      assert.deepEqual(await shownInCard(), { kitchen: true, fridge: true, dining: true });
+      // Chairs and walls stay out of the list; an object the editor hides is listed.
+      assert.equal(await fvCard.locator('[data-floor-view-item="furniture:kitchen-fridge"]').count(), 0);
+      await fvCard.locator('.floor-rooms-subhead').filter({ hasText: 'Hidden objects' }).waitFor();
+      const cardStair = fvCard.locator(`[data-floor-view-item="stair:${stairId}"]`);
+      const stairShown = (shown) =>
+        page.waitForFunction(
+          ([id, shown]) => {
+            let object = document.getElementById('fv-card').core.viewer.scene.getObjectByName('stair_ground_' + id),
+              visible = !!object;
+            for (; object; object = object.parent) if (!object.visible) visible = false;
+            return visible === shown;
+          },
+          [stairId, shown],
+        );
+      assert.equal(await cardStair.isChecked(), false);
+      await stairShown(false);
+      await cardStair.check();
+      await stairShown(true);
+      await cardStair.uncheck();
+      await stairShown(false);
+      assert.equal(await cardStair.count(), 1, 'stays listed after a change');
       // Escape closes only the list and returns to the button.
       await page.keyboard.press('Escape');
       await page.waitForFunction(() =>
@@ -2549,11 +2576,15 @@ async function workflow() {
       assert.equal(await fvCard.locator('[data-floor-view-item="room:kitchen"]').isChecked(), false);
       await page.locator('#fv-card').evaluate((card) => card.remove());
       await action('undo');
+      await action('undo');
       await page.waitForFunction(
-        () => window.testEditor.floor.rooms.find((room) => room.id === 'kitchen').hide_in_floor_view === undefined,
+        (id) =>
+          window.testEditor.floor.rooms.find((room) => room.id === 'kitchen').hide_in_floor_view === undefined &&
+          window.testEditor.floor.stairs.find((stair) => stair.id === id).hide_in_floor_view === undefined,
+        stairId,
       );
       assert.equal(await editor.locator('svg.plan .room.floor-view-hidden').count(), 0);
-      console.log('PASS: floor view choice in the editor, hidden room in the inside view only, Rooms list per device, reload, Escape, German and Reset.');
+      console.log('PASS: floor view choice in the editor, Objects fold, hidden room in the inside view only, short Rooms list per device, reload, Escape, German and Reset.');
     }
 
     // Covers: a stage in 3D, travel without a position, the overlay icon and

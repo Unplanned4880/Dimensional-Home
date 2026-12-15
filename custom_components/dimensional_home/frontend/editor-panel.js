@@ -93,7 +93,7 @@ import {
 } from './i18n.js';
 import { loadCardCore } from './display-card.js';
 import { MAX_EXTRA_ROOFS, anchorRoofEdge, reshapeRoof } from './roof-data.js';
-import { floorViewItems } from './floor-view.js';
+import { floorViewItems, isFloorViewRegion } from './floor-view.js';
 
 const BASE = 'dimensional_home/';
 const TOOLS = {
@@ -528,6 +528,14 @@ class DimensionalHomeEditor extends HTMLElement {
       this.renderSunPreview();
     });
     this.$('.sun-preview').addEventListener('change', () => this.renderSunPreview());
+    // The Objects fold of the Floor view list stays open across redraws.
+    this.$('.inspector').addEventListener(
+      'toggle',
+      (event) => {
+        if (event.target.matches?.('.floor-view-objects')) this.floorViewObjectsOpen = event.target.open;
+      },
+      true,
+    );
     this.$('#sun-time').addEventListener('input', () => this.renderSunPreview());
     this.$('.sun-compass').addEventListener('click', (event) => {
       if (event.detail === 0) {
@@ -3980,11 +3988,8 @@ class DimensionalHomeEditor extends HTMLElement {
   floorViewGroup() {
     const items = floorViewItems(this.floor);
     if (!items.length) return '';
-    return (
-      '<div class="inspector-group floor-view-group"><h3>Floor view</h3>' +
-      '<p class="note">Ticked items show in the dashboard\'s inside view of this floor. The whole house view always shows everything.</p>' +
-      '<div class="floor-view-list" role="group" aria-label="Shown in the floor view">' +
-      items
+    const rows = (list) =>
+      list
         .map(
           (item) =>
             '<label class="toggle floor-view-item"><input type="checkbox" data-floor-view="' +
@@ -4001,8 +4006,28 @@ class DimensionalHomeEditor extends HTMLElement {
             (item.number ? ' <bdi>' + item.number + '</bdi>' : '') +
             '</small></label>',
         )
-        .join('') +
-      '</div>' +
+        .join('');
+    // Rooms and areas stay in view; furniture, stairs and walls fold away.
+    const regions = items.filter(isFloorViewRegion),
+      objects = items.filter((item) => !isFloorViewRegion(item)),
+      hidden = objects.filter((item) => !item.saved).length;
+    return (
+      '<div class="inspector-group floor-view-group"><h3>Floor view</h3>' +
+      '<p class="note">Ticked items show in the dashboard\'s inside view of this floor. The whole house view always shows everything.</p>' +
+      (regions.length
+        ? '<div class="floor-view-list" role="group" aria-label="Shown in the floor view">' + rows(regions) + '</div>'
+        : '') +
+      (objects.length
+        ? '<details class="floor-view-objects"' +
+          (this.floorViewObjectsOpen ? ' open' : '') +
+          '><summary>Objects <small><bdi>' +
+          objects.length +
+          '</bdi></small>' +
+          (hidden ? ' <small class="floor-view-hidden">' + hidden + ' hidden</small>' : '') +
+          '</summary><div class="floor-view-list" role="group" aria-label="Objects shown in the floor view">' +
+          rows(objects) +
+          '</div></details>'
+        : '') +
       (items.some((item) => !item.saved)
         ? button('floor-view-show-all', 'Show all', 'title="Show all items on this floor in the floor view"')
         : '') +

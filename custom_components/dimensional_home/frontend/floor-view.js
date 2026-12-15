@@ -5,6 +5,20 @@ import { areaSize, roomOutlinePoints } from './area-data.js';
 
 export const floorViewKey = (kind, id) => kind + ':' + id;
 
+// Rooms and areas lead the lists; furniture, stairs and walls are objects.
+export const isFloorViewRegion = (item) => item.kind === 'room' || item.kind === 'area';
+
+// The dashboard's Rooms list: every room and area, and only the objects that
+// the editor leaves out or this device changed, so chairs and walls stay out of the way.
+export function floorRoomsList(state, overrides = {}) {
+  const regions = [],
+    objects = [];
+  for (const item of state?.items || [])
+    if (isFloorViewRegion(item)) regions.push(item);
+    else if (!item.saved || typeof overrides?.[item.key] === 'boolean') objects.push(item);
+  return { regions, objects };
+}
+
 // Rooms (without stair rooms, which draw no floor) and the floor's areas,
 // in the order the editor lists them.
 export function floorViewItems(floor) {

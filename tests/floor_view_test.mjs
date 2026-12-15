@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import {
   cleanOverrides,
   containment,
+  floorRoomsList,
   floorViewItems,
   floorViewState,
+  isFloorViewRegion,
   setOverride,
   wallSides,
 } from '../custom_components/dimensional_home/frontend/floor-view.js';
@@ -271,10 +273,44 @@ for (const [collection, kind] of [['stairs', 'stair'], ['furniture', 'furniture'
   assert.ok(cut.visible && steps.visible && piece.visible);
 }
 
+// The dashboard's Rooms list keeps every room and area, but lists furniture,
+// stairs and walls only when the editor leaves them out or this device changed them.
+{
+  const storey = {
+    id: 'upper',
+    rooms: [{ id: 'office', name: 'Office', rect: [0, 0, 4, 4] }],
+    areas: [{ id: 'nook', name: 'Reading corner', polygon: [[0, 0], [1, 0], [1, 1], [0, 1]] }],
+    walls: [
+      { id: 'w1', from: [0, 0], to: [4, 0] },
+      { id: 'w2', from: [4, 0], to: [4, 4], hide_in_floor_view: true },
+    ],
+    stairs: [{ id: 's1', rect: [3, 3, 1, 1] }],
+    furniture: [
+      { id: 'desk', kind: 'desk', position: [1, 1], rotation: 0 },
+      { id: 'chair', kind: 'chair', position: [2, 1], rotation: 0 },
+    ],
+  };
+  const items = floorViewItems(storey);
+  assert.deepEqual(items.filter(isFloorViewRegion).map((item) => item.key), ['room:office', 'area:nook']);
+  const listed = (overrides) => {
+    const list = floorRoomsList(floorViewState(storey, overrides), overrides);
+    return [list.regions.map((item) => item.key), list.objects.map((item) => item.key)];
+  };
+  assert.deepEqual(listed({}), [['room:office', 'area:nook'], ['wall:w2']]);
+  // Shown again on this device: still listed, so it can be hidden again.
+  assert.deepEqual(listed({ 'wall:w2': true }), [['room:office', 'area:nook'], ['wall:w2']]);
+  // Hidden on this device by an earlier version of the list: listed too.
+  assert.deepEqual(listed({ 'furniture:chair': false }), [
+    ['room:office', 'area:nook'],
+    ['furniture:chair', 'wall:w2'],
+  ]);
+  assert.deepEqual(floorRoomsList(null), { regions: [], objects: [] });
+}
+
 // Old projects stay valid, and the key must be a boolean.
 ground.rooms[0].hide_in_floor_view = true;
 validateModel(structuredClone(demo));
 ground.rooms[0].hide_in_floor_view = 'yes';
 assert.throws(() => validateModel(structuredClone(demo)), /Invalid floor view setting/);
 
-console.log('PASS: floor view lists, containment, wall sides, hidden points and walls, overrides.');
+console.log('PASS: floor view lists, the short Rooms list, containment, wall sides, hidden points and walls, overrides.');

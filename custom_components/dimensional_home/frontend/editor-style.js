@@ -1406,6 +1406,26 @@ summary::marker {
 .floor-view-group > button {
   justify-self: start;
 }
+/* Furniture, stairs and walls fold away under Objects. */
+.floor-view-objects > summary {
+  min-height: 32px;
+  padding: 7px 4px;
+  border-radius: 6px;
+  color: #e3eaff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.floor-view-objects > summary:hover {
+  background: #ffffff0d;
+}
+.floor-view-objects > summary small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+.floor-view-objects > summary .floor-view-hidden::before {
+  content: '· ';
+}
 .floor-badge circle {
   fill: #22314df2;
   stroke: #a9bfff;
