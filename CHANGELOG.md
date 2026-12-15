@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- **Walls that start lower or higher.** **Wall base elevation** in a wall's Properties moves the bottom of the wall from −1.5 to 3 m, for example −1 m to match a sunken room. Doors and windows move with the wall, and an automatic wall still reaches the floor above or the roof.
+- **Hide single objects in the inside view.** Furniture, stairs and walls can be left out of a storey's inside view one by one, for example a terrace wall that showed indoors. Clear **Show in the floor view** in the object's Properties, or use the **Floor view** list, where they are folded under **Objects**.
+- **A short Rooms list on the dashboard.** **Rooms** lists the rooms and areas, and under **Hidden objects** only the objects the editor leaves out. Each screen can show them again for itself.
+
 ## 1.3.0
 
 - **Roofs only shape the walls under them.** A roof drawn for a shed or carport beside the house no longer cuts the house walls at its height. A wall under a roof meets the roof; a house wall that a lean-to roof leans against still reaches the floor above.
