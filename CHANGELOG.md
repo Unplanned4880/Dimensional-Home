@@ -13,6 +13,7 @@
   - Covers move while they open or close, also when Home Assistant reports no position.
   - Venetian blinds tilt their slats; shades, curtains and awnings each have their own look. The look follows the device class in Home Assistant, or choose it with **Cover look** on the door or window. A garage-door cover opens the garage door.
   - The dashboard icon shows how far a cover is closed and whether it is moving. The popup has 0 / 25 / 50 / 75 / 100 % buttons and, for blinds, slat controls. The summary counts closed, partly open and moving covers.
+- **A more detailed house.** Roofs have a seamed metal cover, a ridge cap, gutters and downpipes; flat roofs have an edge upstand. Windows and doors in outside walls have dark frames and outside sills, wide windows are divided, and solid doors have panels and handles on both sides. The lowest storey has a darker plinth, glass reflects the sky more clearly, and the faint dotted lines on facades are gone. The house still draws faster than before: about a fifth fewer draw calls. With **Animation quality** set to **Low**, gutters, sills and the plinth are left out.
 - **Light themes and phones.** The dashboard card follows light Home Assistant themes with readable colours, has larger touch targets on phones, and uses one consistent style for buttons, lists and popups. Editor fields show long German words in full or with an ellipsis.
 
 ## 1.2.0
