@@ -81,6 +81,7 @@ FRONTEND_FILES = {
     "motion-budget.js",
     "outdoor-objects.js",
     "roof-data.js",
+    "scene-details.js",
     "seasonal-details.js",
     "state-model.js",
     "static-batches.js",

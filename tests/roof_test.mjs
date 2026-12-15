@@ -20,6 +20,11 @@ import {
 } from '../custom_components/dimensional_home/frontend/roof-data.js';
 import { floorCeiling, modelBounds } from '../custom_components/dimensional_home/frontend/geometry-data.js';
 import { validateModel } from '../custom_components/dimensional_home/frontend/state-model.js';
+import {
+  downpipeSpots,
+  plinthSpans,
+  roofEdges,
+} from '../custom_components/dimensional_home/frontend/scene-details.js';
 
 const near = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, `${message}: ${a} != ${b}`);
 const wall = (id, from, to, extra = {}) => ({ id, from, to, thickness: 0.14, height: 1.2, ...extra });
@@ -223,6 +228,55 @@ function house() {
   const old = reshapeRoof({ type: 'slope', center: [4, 3], width: 8, depth: 6, north_height: 3, slope: -0.2 }, (roof) => (roof.depth = 8));
   assert.equal(old.edge_height, true);
   for (const z of [1, 3, 5]) near(roofHeight(old, z), 3 - 0.2 * z, 'an older roof keeps its plane');
+}
+
+// Gutters, downpipes and the plinth band of the 3D house.
+{
+  const gable = { type: 'gable', center: [5, 4], width: 11, depth: 9, north_height: 2.4, slope: 0.6, overhang: 0.5 };
+  const edges = roofEdges(gable);
+  assert.equal(edges.flat, false);
+  assert.equal(edges.ridge, 4);
+  assert.deepEqual(edges.eaves, [
+    { z: -0.5, out: -1 },
+    { z: 8.5, out: 1 },
+  ]);
+  // A shed roof drains at its low edge, whichever way it falls.
+  const shed = { type: 'slope', edge_height: true, center: [2, 3], width: 4, depth: 2, north_height: 2.6, slope: -0.2 };
+  assert.deepEqual(roofEdges(shed).eaves, [{ z: 4, out: 1 }]);
+  assert.deepEqual(roofEdges(shed).tops, [{ z: 2, out: -1 }]);
+  assert.deepEqual(roofEdges({ ...shed, slope: 0.2 }).eaves, [{ z: 2, out: -1 }]);
+  const flat = roofEdges({ ...shed, type: 'flat', slope: 0 });
+  assert.equal(flat.flat, true);
+  assert.deepEqual(flat.eaves, []);
+  // Pipes sit near both ends and bend back under the overhang to the wall.
+  const spots = downpipeSpots(gable, edges.eaves[0]);
+  near(spots.x[0], -0.5 + 0.8, 'left pipe');
+  near(spots.x[1], 10.5 - 0.8, 'right pipe');
+  near(spots.gutterZ, -0.575, 'gutter in front of the eave');
+  near(spots.wallZ, -0.16, 'pipe beside the north wall');
+  // Without an overhang the pipe drops straight; a narrow roof has one pipe.
+  const narrow = downpipeSpots({ ...shed, width: 1.2 }, { z: 4, out: 1 });
+  assert.equal(narrow.x.length, 1);
+  near(narrow.wallZ, narrow.gutterZ, 'straight drop');
+  // The plinth leaves doors and low windows open, never high windows.
+  assert.deepEqual(
+    plinthSpans(
+      10,
+      [
+        { a: 1, b: 2, sill: 0.85 },
+        { a: 3, b: 4, sill: 0 },
+        { a: 3.5, b: 5, sill: 0.1 },
+        { a: 9.5, b: 11, sill: 0 },
+      ],
+      0.3,
+    ),
+    [
+      [0, 3],
+      [5, 9.5],
+    ],
+  );
+  assert.deepEqual(plinthSpans(4, [], 0.3), [[0, 4]]);
+  assert.deepEqual(plinthSpans(2, [{ a: -1, b: 3, sill: 0 }], 0.3), []);
 }
 
 console.log('PASS: roofs shape only the walls under them, north edge anchors, several roofs and wall heights.');

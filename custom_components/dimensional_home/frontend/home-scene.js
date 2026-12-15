@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import {
   contactState,
   coverState,
@@ -23,7 +24,10 @@ import {
   surfaceGeometry,
   lightHaloTexture,
   createGrassTufts,
+  roofCoverTexture,
+  glassReflections,
 } from './visuals.js';
+import { downpipeSpots, plinthSpans, roofEdges } from './scene-details.js';
 import { LiveEffects } from './live-effects.js';
 import {
   buildOpeningCovers,
@@ -85,6 +89,52 @@ function box(w, h, d, material, x = 0, y = 0, z = 0) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+// Several boxes as one mesh: [w, h, d, x, y, z] each, one draw call.
+function boxes(list, material) {
+  const parts = list.map(([w, h, d, x, y, z]) =>
+    new THREE.BoxGeometry(w, h, d).translate(x, y, z),
+  );
+  const mesh = new THREE.Mesh(parts.length > 1 ? mergeGeometries(parts, false) : parts[0], material);
+  if (parts.length > 1) for (const part of parts) part.dispose();
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+// A round pipe from a to b, as geometry to merge.
+function pipe(a, b, radius) {
+  const start = new THREE.Vector3(...a),
+    end = new THREE.Vector3(...b),
+    geometry = new THREE.CylinderGeometry(radius, radius, start.distanceTo(end), 8, 1);
+  const matrix = new THREE.Matrix4().compose(
+    start.clone().add(end).multiplyScalar(0.5),
+    new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      end.clone().sub(start).normalize(),
+    ),
+    new THREE.Vector3(1, 1, 1),
+  );
+  return geometry.applyMatrix4(matrix);
+}
+// Box texture coordinates in metres on every face, so one tiling texture
+// keeps its scale on boxes of any size.
+function metreUV(geometry) {
+  const { width: w, height: h, depth: d } = geometry.parameters,
+    uv = geometry.attributes.uv,
+    sizes = [
+      [d, h],
+      [d, h],
+      [w, d],
+      [w, d],
+      [w, h],
+      [w, h],
+    ];
+  for (let face = 0; face < 6; face++)
+    for (let i = 0; i < 4; i++) {
+      const k = face * 4 + i;
+      uv.setXY(k, uv.getX(k) * sizes[face][0], uv.getY(k) * sizes[face][1]);
+    }
+  return geometry;
 }
 function basic(color, options = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
@@ -302,7 +352,8 @@ export class HomeScene {
     this.controls.target.set(0, 0, 0);
     this.controls.addEventListener('start', () => (this.orbiting = true));
     this.controls.addEventListener('end', () => (this.orbiting = false));
-    this.ambient = new THREE.HemisphereLight('#d6e6f3', '#67645e', 2.1);
+    // A warm bounce from the ground keeps shaded facades from turning grey.
+    this.ambient = new THREE.HemisphereLight('#d6e6f3', '#7d7566', 2.1);
     this.scene.add(this.ambient);
     this.sunlight = new THREE.DirectionalLight('#fff0db', 3.3);
     this.sunCenter = new THREE.Vector3();
@@ -471,7 +522,19 @@ export class HomeScene {
       door: basic('#a68b69'),
       metal: basic(this.appearance.metal, { metalness: 0.65, roughness: 0.34 }),
       stairs: basic('#b4b6aa'),
+      // Frames of windows and doors in the outside walls: dark, so the
+      // openings stand out from a light facade.
+      windowFrame: basic('#434c50', { roughness: 0.42, metalness: 0.28 }),
+      // Small details, hidden on low quality (see applyDetailQuality).
+      sill: basic('#c9c7c0', { roughness: 0.5, metalness: 0.15 }),
+      plinth: basic(
+        new THREE.Color(this.appearance.facade).multiplyScalar(0.6),
+        { map: surfaceTexture('plaster'), roughness: 0.96 },
+      ),
+      gutter: basic('#6f797c', { metalness: 0.55, roughness: 0.38 }),
     };
+    this.detailMaterials = ['sill', 'plinth', 'gutter'].map((key) => this.materials[key]);
+    this.roofMap = roofCoverTexture();
     this.floorMaterials = {};
     for (const kind of [...Object.keys(floorColors), 'timber'])
       this.floorMaterials[kind] = basic('#ffffff', {
@@ -490,6 +553,7 @@ export class HomeScene {
       this.liveEffects.setModel(model);
     }
     this.setEffects(this.effectOptions || {});
+    this.applyDetailQuality();
     this.sunlight.shadow.needsUpdate = true;
     this.setFloor(
       model.default_view === 'house' ? 'house' : model.default_floor || model.floors[0].id,
@@ -532,6 +596,9 @@ export class HomeScene {
     this.coverKit?.dispose();
     this.coverKit = null;
     if (this.lightHaloMap) textures.add(this.lightHaloMap);
+    if (this.roofMap) textures.add(this.roofMap);
+    this.roofMap = null;
+    this.detailMaterials = [];
     for (const g of geometries) g.dispose();
     for (const m of materials) {
       if (m.map) textures.add(m.map);
@@ -1637,7 +1704,12 @@ export class HomeScene {
     parent.add(root);
     this.pickables.push(root);
     const timber = this.floorMaterials.timber,
-      metal = basic(r.color || this.appearance.roof, { metalness: 0.58, roughness: 0.4 });
+      metal = basic(r.color || this.appearance.roof, { metalness: 0.58, roughness: 0.4 }),
+      // The covering: standing seams from a small texture laid in metres.
+      cover = metal.clone();
+    cover.map = this.roofMap;
+    cover.roughness = 0.46;
+    const edges = roofEdges(r);
     for (const [index, [start, end]] of roofPlanes(r).entries()) {
       const z = (start + end) / 2,
         height = roofHeight(r, z),
@@ -1650,22 +1722,83 @@ export class HomeScene {
         mesh.name = name || '';
         mesh.userData.snowSurface = name === 'overview_roof' || name === 'overview_roof_back';
         root.add(mesh);
+        return mesh;
       };
-      section(r.width, 0.075, metal, cx, 0, index ? 'overview_roof_back' : 'overview_roof');
+      metreUV(section(r.width, 0.075, cover, cx, 0, index ? 'overview_roof_back' : 'overview_roof').geometry);
       section(r.width, 0.1, timber, cx, -0.09, 'timber_roof_underside');
       for (let i = 0; i <= 14; i++)
         section(0.08, 0.17, timber, cx - r.width / 2 + (i * r.width) / 14, -0.2);
       for (const side of [-1, 1])
         section(0.055, 0.1, metal, cx + (side * r.width) / 2, 0.025, 'roof_edge_trim');
-      for (let i = 1; i < 9; i++)
-        section(0.018, 0.018, metal, cx - r.width / 2 + (i * r.width) / 9, 0.049);
+      if (edges.ridge !== null) {
+        // Half of the ridge cap, lying on this plane just below the ridge.
+        const zz = edges.ridge + (index ? 0.085 : -0.085),
+          cap = box(
+            r.width + 0.05,
+            0.03,
+            0.19,
+            metal,
+            cx,
+            roofHeight(r, zz) + 0.0375 / Math.cos(angle) + 0.016,
+            zz,
+          );
+        cap.rotation.x = angle;
+        cap.castShadow = false;
+        root.add(cap);
+      }
+    }
+    // A flat roof gets an upstand around its edge instead of gutters.
+    if (edges.flat) {
+      const [x0, z0] = [cx - r.width / 2, cz - r.depth / 2],
+        top = (zz) => roofHeight(r, zz) + 0.09,
+        rim = boxes(
+          [
+            [r.width, 0.16, 0.07, cx, top(z0), z0 + 0.035],
+            [r.width, 0.16, 0.07, cx, top(z0 + r.depth), z0 + r.depth - 0.035],
+            [0.07, 0.16, r.depth, x0 + 0.035, top(cz), cz],
+            [0.07, 0.16, r.depth, x0 + r.width - 0.035, top(cz), cz],
+          ],
+          metal,
+        );
+      rim.name = 'roof_parapet';
+      root.add(rim);
+    }
+    // Gutters along the eaves and downpipes to the ground. The part of a
+    // pipe below this storey only shows with the whole house.
+    const lowest = Math.min(...this.model.floors.map((f) => f.elevation)) - floor.elevation,
+      gutters = [],
+      below = [];
+    for (const eave of edges.eaves) {
+      const y = roofHeight(r, eave.z) - 0.12,
+        spots = downpipeSpots(r, eave);
+      gutters.push(pipe([cx - r.width / 2, y, spots.gutterZ], [cx + r.width / 2, y, spots.gutterZ], 0.055));
+      for (const x of spots.x) {
+        const bend = y - 0.32;
+        gutters.push(pipe([x, y - 0.03, spots.gutterZ], [x, bend, spots.wallZ], 0.035));
+        gutters.push(pipe([x, bend + 0.02, spots.wallZ], [x, Math.max(0, lowest + 0.06), spots.wallZ], 0.035));
+        if (lowest < -0.05) below.push(pipe([x, 0.02, spots.wallZ], [x, lowest + 0.06, spots.wallZ], 0.035));
+      }
+    }
+    for (const [list, name] of [
+      [gutters, 'roof_gutters'],
+      [below, 'roof_downpipes_below'],
+    ]) {
+      if (!list.length) continue;
+      const mesh = new THREE.Mesh(mergeGeometries(list, false), this.materials.gutter);
+      for (const g of list) g.dispose();
+      mesh.name = name;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (name === 'roof_downpipes_below') mesh.userData.wholeHouseOnly = true;
+      root.add(mesh);
     }
     for (const [index, extension] of roofExtensions(r).entries()) {
       const [bx, bz, bw, bd] = extension.rect,
         bcz = bz + bd / 2,
         by = roofHeight(r, bcz),
         angle = -Math.atan2(roofHeight(r, bz + bd) - roofHeight(r, bz), bd);
-      const extensionRoof = box(bw, 0.075, bd, metal, bx + bw / 2, by + 0.03, bcz);
+      const extensionRoof = box(bw, 0.075, bd, cover, bx + bw / 2, by + 0.03, bcz);
+      metreUV(extensionRoof.geometry);
       extensionRoof.rotation.x = angle;
       extensionRoof.name = 'roof_extension_' + index;
       extensionRoof.userData.snowSurface = true;
@@ -1784,8 +1917,11 @@ export class HomeScene {
     const wallMaterial = wall.color ? baseWall.clone() : baseWall;
     if (wall.color) wallMaterial.color.set(wall.color);
     const openings = floor.openings
-      .filter((o) => o.wall === wall.id)
-      .sort((a, b) => a.offset - b.offset);
+        .filter((o) => o.wall === wall.id)
+        .sort((a, b) => a.offset - b.offset),
+      // A wall of the outside of the house, in the shell or in the cutaway.
+      outer = exterior || (!wall.glass_partition && exteriorWallIds(floor).has(wall.id)),
+      sills = [];
     // The top of a full-height wall follows the roof over each part of it and
     // steps where a roof or the floor above ends.
     const profile = fullHeight
@@ -1850,13 +1986,29 @@ export class HomeScene {
       root.add(actorRoot);
       const w = opening.width,
         h = top - sill;
-      const frame = this.materials.frame;
+      const frame = outer ? this.materials.windowFrame : this.materials.frame;
+      // The fixed frame as one mesh.
       actorRoot.add(
-        box(0.045, h, 0.075, frame, 0.022, h / 2, 0),
-        box(0.045, h, 0.075, frame, w - 0.022, h / 2, 0),
-        box(w, 0.045, 0.075, frame, w / 2, 0.022, 0),
-        box(w, 0.045, 0.075, frame, w / 2, h - 0.022, 0),
+        boxes(
+          [
+            [0.05, h, 0.085, 0.025, h / 2, 0],
+            [0.05, h, 0.085, w - 0.025, h / 2, 0],
+            [w, 0.05, 0.085, w / 2, 0.025, 0],
+            [w, 0.05, 0.085, w / 2, h - 0.025, 0],
+          ],
+          frame,
+        ),
       );
+      // A sill outside each window of the house shell.
+      if (exterior && opening.kind === 'window' && sill > 0.12)
+        sills.push([
+          w + 0.1,
+          0.035,
+          0.11,
+          (a + b) / 2,
+          sill - 0.02,
+          wallOutsideSign(floor, wall, opening.offset) * (t / 2 + 0.04),
+        ]);
       const hinge = new THREE.Group();
       hinge.name = `hinge_${floor.id}_${opening.id}`;
       actorRoot.add(hinge);
@@ -1867,11 +2019,12 @@ export class HomeScene {
           transparent: glazed,
           opacity: glazed ? (exterior ? 0.24 : 0.48) : 1,
           depthWrite: !glazed,
-          metalness: glazed ? 0.2 : 0,
-          roughness: glazed ? 0.15 : 0.72,
+          metalness: glazed ? 0.3 : 0,
+          roughness: glazed ? 0.07 : 0.72,
           side: THREE.DoubleSide,
         },
       );
+      if (glazed) glassReflections(glassMaterial);
       const actor = {
         floor: floor.id,
         opening,
@@ -1893,12 +2046,28 @@ export class HomeScene {
         hinge.add(panel);
         actor.panel = panel;
         actor.slideDistance = -w * 0.47;
-        for (const xx of [w * 0.5 + 0.025, w - 0.025])
-          hinge.add(box(0.045, h - 0.08, 0.065, frame, xx, h / 2, 0.04));
         hinge.add(
-          box(w / 2, 0.045, 0.065, frame, w * 0.75, 0.05, 0.04),
-          box(w / 2, 0.045, 0.065, frame, w * 0.75, h - 0.05, 0.04),
+          boxes(
+            [
+              [0.045, h - 0.08, 0.065, w * 0.5 + 0.025, h / 2, 0.04],
+              [0.045, h - 0.08, 0.065, w - 0.025, h / 2, 0.04],
+              [w / 2, 0.045, 0.065, w * 0.75, 0.05, 0.04],
+              [w / 2, 0.045, 0.065, w * 0.75, h - 0.05, 0.04],
+            ],
+            frame,
+          ),
           box(0.025, 0.2, 0.06, this.materials.metal, w * 0.52, h * 0.45, 0.1),
+        );
+        // The fixed pane's frame, behind the sliding one.
+        actorRoot.add(
+          boxes(
+            [
+              [0.04, h - 0.1, 0.05, w * 0.5 - 0.02, h / 2, -0.045],
+              [w / 2 - 0.05, 0.04, 0.05, w * 0.25, 0.07, -0.045],
+              [w / 2 - 0.05, 0.04, 0.05, w * 0.25, h - 0.07, -0.045],
+            ],
+            frame,
+          ),
         );
       } else if (opening.kind === 'garage') {
         const doorMaterial = basic('#c8cccb', {
@@ -1916,30 +2085,41 @@ export class HomeScene {
         const right = opening.hinge === 'right';
         hinge.position.x = right ? w - 0.05 : 0.05;
         actor.sign = right ? -1 : 1;
-        const material = glassMaterial;
-        hinge.add(
-          box(w - 0.1, h - 0.1, 0.045, material, ((right ? -1 : 1) * (w - 0.1)) / 2, h / 2, 0),
-        );
-        const center = ((right ? -1 : 1) * (w - 0.1)) / 2;
-        for (const [xx, yy, ww, hh] of [
-          [center, 0.05, w - 0.1, 0.04],
-          [center, h - 0.05, w - 0.1, 0.04],
-          [right ? -0.02 : 0.02, h / 2, 0.04, h - 0.08],
-          [right ? -(w - 0.1) : w - 0.1, h / 2, 0.04, h - 0.08],
-        ])
-          hinge.add(box(ww, hh, 0.065, frame, xx, yy, 0));
-        if (opening.kind === 'door')
+        const material = glassMaterial,
+          center = ((right ? -1 : 1) * (w - 0.1)) / 2,
+          leaf = [[w - 0.1, h - 0.1, 0.045, center, h / 2, 0]];
+        // A solid door leaf gets two raised panels on both faces.
+        if (opening.kind === 'door' && !glazed && w > 0.5 && h > 1.4) {
+          const pw = w - 0.36;
+          leaf.push(
+            [pw, h * 0.5 - 0.3, 0.071, center, h * 0.75 - 0.03, 0],
+            [pw, h * 0.42 - 0.22, 0.071, center, h * 0.21 + 0.11, 0],
+          );
+        }
+        hinge.add(boxes(leaf, material));
+        const sash = [
+          [w - 0.1, 0.04, 0.065, center, 0.05, 0],
+          [w - 0.1, 0.04, 0.065, center, h - 0.05, 0],
+          [0.04, h - 0.08, 0.065, right ? -0.02 : 0.02, h / 2, 0],
+          [0.04, h - 0.08, 0.065, right ? -(w - 0.1) : w - 0.1, h / 2, 0],
+        ];
+        // A wide window shows two panes.
+        if (opening.kind === 'window' && w >= 1.5) sash.push([0.045, h - 0.1, 0.065, center, h / 2, 0]);
+        if (opening.kind !== 'door' || glazed) hinge.add(boxes(sash, frame));
+        if (opening.kind === 'door') {
+          // A lever handle with its rose on both sides of the door.
+          const hx = right ? -(w - 0.19) : w - 0.19,
+            dir = right ? 1 : -1;
           hinge.add(
-            box(
-              0.08,
-              0.02,
-              0.025,
+            boxes(
+              [-1, 1].flatMap((side) => [
+                [0.05, 0.11, 0.012, hx, h * 0.47, side * 0.03],
+                [0.13, 0.022, 0.022, hx + dir * 0.05, h * 0.48, side * 0.05],
+              ]),
               this.materials.metal,
-              right ? -(w - 0.18) : w - 0.18,
-              h * 0.48,
-              0.065,
             ),
           );
+        }
       }
       const outsideSign = wallOutsideSign(floor, wall, opening.offset);
       for (const cover of buildOpeningCovers(this.coverKit, {
@@ -1967,6 +2147,12 @@ export class HomeScene {
       cursor = b;
     }
     piece(cursor, length);
+    if (sills.length) {
+      const ledge = boxes(sills, this.materials.sill);
+      ledge.name = 'window_sills';
+      ledge.castShadow = false;
+      root.add(ledge);
+    }
     // A continuous plaster finish hides raster seams at slab and wall joins.
     // It belongs to this storey's shell, so cutaways and transitions keep working.
     if (exterior && !wall.glass_partition && wall.continuous_finish !== false) {
@@ -1995,12 +2181,50 @@ export class HomeScene {
       }
       const finishMaterial = this.materials.facade.clone();
       finishMaterial.side = THREE.DoubleSide;
+      // The skin lies 3 mm in front of the wall pieces; without an offset their
+      // edges flicker through it as dotted lines.
+      finishMaterial.polygonOffset = true;
+      finishMaterial.polygonOffsetFactor = -1;
+      finishMaterial.polygonOffsetUnits = -4;
       const skin = new THREE.Mesh(new THREE.ShapeGeometry(finish), finishMaterial);
       skin.name = 'continuous_facade_finish';
       skin.position.z =
         wallOutsideSign(floor, wall, length / 2) * ((wall.thickness || 0.14) / 2 + 0.003);
       skin.castShadow = skin.receiveShadow = true;
       root.add(skin);
+    }
+    // A darker plinth band at the foot of the lowest storey's outside walls,
+    // left open under doors and low windows.
+    if (
+      exterior &&
+      !wall.glass_partition &&
+      floor.elevation <= Math.min(...this.model.floors.map((f) => f.elevation))
+    ) {
+      const top = 0.3,
+        bottom = -0.18,
+        spans = plinthSpans(
+          length,
+          openings.map((o) => ({
+            a: o.offset - o.width / 2,
+            b: o.offset + o.width / 2,
+            sill: o.kind === 'window' ? (o.sill ?? 0.85) : 0,
+          })),
+          top,
+        );
+      if (spans.length) {
+        const z = wallOutsideSign(floor, wall, length / 2) * ((wall.thickness || 0.14) / 2 + 0.011),
+          band = boxes(
+            spans.map(([s0, s1]) => [s1 - s0, top - bottom, 0.016, (s0 + s1) / 2, (top + bottom) / 2, z]),
+            this.materials.plinth,
+          );
+        // Plaster grain in metres, like the facade skin.
+        const uv = band.geometry.attributes.uv,
+          position = band.geometry.attributes.position;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i), position.getY(i));
+        band.name = 'facade_plinth';
+        band.castShadow = false;
+        root.add(band);
+      }
     }
   }
   buildStairs(stair, group, floorId) {
@@ -3085,6 +3309,8 @@ export class HomeScene {
       key = quality + ':' + mobile;
     if (key === this.qualityKey) return;
     this.qualityKey = key;
+    this.quality = quality;
+    this.applyDetailQuality();
     const ratio = Math.min(
       devicePixelRatio || 1,
       quality === 'low' ? 1 : quality === 'high' ? 1.8 : mobile ? 1.25 : 1.6,
@@ -3109,6 +3335,14 @@ export class HomeScene {
     }
     this.invalidateLightShadows(true);
     this.resize();
+  }
+  // Gutters, sills and the plinth: shown unless the quality is low. Through
+  // their materials, so merged batches and the shadow pass follow too.
+  applyDetailQuality() {
+    for (const material of this.detailMaterials || [])
+      material.visible = this.quality !== 'low';
+    this.sunlight.shadow.needsUpdate = true;
+    this.needsRender = true;
   }
   setLighting(settings = { mode: 'auto' }) {
     const modes = ['auto', 'day', 'twilight', 'night', 'time'];
