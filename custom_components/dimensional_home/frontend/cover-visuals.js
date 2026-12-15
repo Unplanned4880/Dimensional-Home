@@ -486,7 +486,11 @@ export function restyleCover(kit, cover, style) {
   const mask = cover.root.layers.mask;
   cover.visual.group.traverse((object) => (object.layers.mask = mask));
   cover.root.add(cover.visual.group);
-  const value = cover.poseValue ?? 1,
+  // A garage door opens only for a known state; until then it stays shut, as before.
+  const value =
+      style === 'garage' && (cover.poseValue == null || cover.known === false)
+        ? 0
+        : (cover.poseValue ?? 1),
     tilt = cover.poseTilt ?? 0.6;
   cover.poseValue = cover.poseTilt = null;
   poseCover(cover, value, tilt);

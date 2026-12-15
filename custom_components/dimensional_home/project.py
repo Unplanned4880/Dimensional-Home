@@ -194,8 +194,9 @@ def validate(model):
         roof = floor.get("roof")
         if roof is not None:
             _check_roof(roof)
+        # The card rejects "roofs": null, so the backend does too.
         roofs = floor.get("roofs")
-        if roofs is not None:
+        if "roofs" in floor:
             _require(
                 isinstance(roofs, list) and len(roofs) <= MAX_EXTRA_ROOFS,
                 "Invalid roof list.",
@@ -368,14 +369,17 @@ def validate(model):
                 "elevation" not in item or _number(item["elevation"], -1.5, 3),
                 "Invalid room floor height.",
             )
-        builtins = floor.get("builtins") or []
+        builtins = floor.get("builtins")
         _require(
-            isinstance(builtins, list)
-            and len(builtins) <= 500
-            and all(
-                isinstance(item, dict)
-                and ("elevation" not in item or _number(item["elevation"], -3, 10))
-                for item in builtins
+            builtins is None
+            or (
+                isinstance(builtins, list)
+                and len(builtins) <= 500
+                and all(
+                    isinstance(item, dict)
+                    and ("elevation" not in item or _number(item["elevation"], -3, 10))
+                    for item in builtins
+                )
             ),
             "Invalid built-in height.",
         )

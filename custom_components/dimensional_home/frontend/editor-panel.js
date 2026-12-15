@@ -92,7 +92,7 @@ import {
   LANGUAGE_EVENT,
 } from './i18n.js';
 import { loadCardCore } from './display-card.js';
-import { MAX_EXTRA_ROOFS, anchorRoofEdge } from './roof-data.js';
+import { MAX_EXTRA_ROOFS, anchorRoofEdge, reshapeRoof } from './roof-data.js';
 import { floorViewItems } from './floor-view.js';
 
 const BASE = 'dimensional_home/';
@@ -2514,9 +2514,11 @@ class DimensionalHomeEditor extends HTMLElement {
               item.depth + 2 * delta > 200
             )
               throw Error('Overhang would make the roof too small or large.');
-            item.width += 2 * delta;
-            item.depth += 2 * delta;
-            item.overhang = value;
+            reshapeRoof(item, (roof) => {
+              roof.width += 2 * delta;
+              roof.depth += 2 * delta;
+              roof.overhang = value;
+            });
           } else {
             if (
               (['width', 'depth'].includes(key) && value < 0.25) ||
@@ -2524,6 +2526,7 @@ class DimensionalHomeEditor extends HTMLElement {
             )
               throw Error('Invalid roof dimensions.');
             if (key === 'center0' || key === 'center1') item.center[Number(key.at(-1))] = value;
+            else if (key === 'depth') reshapeRoof(item, (roof) => (roof.depth = value));
             else item[key] = value;
             if (key === 'north_height') anchorRoofEdge(item);
           }
@@ -2921,11 +2924,15 @@ class DimensionalHomeEditor extends HTMLElement {
       else {
         const [x, z] = item.center,
           corners = rectangle([x - item.width / 2, z - item.depth / 2, item.width, item.depth]);
-        const opposite = corners[(Number(vertex) + 2) % 4];
-        [item.width, item.depth] = point.map((n, i) => Math.abs(n - opposite[i]));
-        if (Math.min(item.width, item.depth) < 0.25 || Math.max(item.width, item.depth) > 200)
+        const opposite = corners[(Number(vertex) + 2) % 4],
+          [width, depth] = point.map((n, i) => Math.abs(n - opposite[i]));
+        if (Math.min(width, depth) < 0.25 || Math.max(width, depth) > 200)
           throw Error('Invalid roof size.');
-        item.center = point.map((n, i) => (n + opposite[i]) / 2);
+        // Resizing keeps a shed roof's plane; only moving the roof carries it along.
+        reshapeRoof(item, (roof) => {
+          Object.assign(roof, { width, depth });
+          roof.center = point.map((n, i) => (n + opposite[i]) / 2);
+        });
       }
     } else if (kind === 'outdoor')
       moveOutdoor(item, end ? point : translated(item.position), !!end);
@@ -3133,26 +3140,25 @@ class DimensionalHomeEditor extends HTMLElement {
             throw Error('Invalid roof size.');
           const center = point.map((n, i) => (n + a[i]) / 2),
             target = this.roofTarget || 'roof';
+          // An undo can remove the extra roof that was being redrawn.
+          if (target !== 'new' && target !== 'roof' && !roofById(this.floor, target)) {
+            this.roofTarget = null;
+            this.anchor = null;
+            this.setTool('select');
+            this.refresh();
+            this.status('That roof no longer exists.', true);
+            return;
+          }
           let roofId = 'roof';
           this.edit((floor) => {
             const existing = target === 'new' ? null : roofById(floor, target);
             if (target === 'new') roofId = addExtraRoof(floor, center, width, depth).id;
             else if (existing && target !== 'roof') {
-              anchorRoofEdge(existing);
-              Object.assign(existing, { center, width, depth });
+              reshapeRoof(existing, (roof) => Object.assign(roof, { center, width, depth }));
               roofId = target;
-            } else {
-              if (floor.roof) anchorRoofEdge(floor.roof);
-              floor.roof = {
-                north_height: 3.1,
-                slope: 0,
-                ...(floor.roof ? {} : { edge_height: true }),
-                ...floor.roof,
-                center,
-                width,
-                depth,
-              };
-            }
+            } else if (floor.roof) {
+              reshapeRoof(floor.roof, (roof) => Object.assign(roof, { center, width, depth }));
+            } else floor.roof = { north_height: 3.1, slope: 0, edge_height: true, center, width, depth };
           });
           this.roofTarget = null;
           this.setTool('select');

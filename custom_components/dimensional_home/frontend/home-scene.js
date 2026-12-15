@@ -52,6 +52,7 @@ import {
 import {
   floorRoofs,
   mountRoof,
+  roofAt,
   profileMin,
   profileSlice,
   roofHeight,
@@ -665,6 +666,8 @@ export class HomeScene {
         pit.position.y = lift + 0.0325;
         pit.receiveShadow = true;
         pit.name = `room_pit_${floor.id}_${room.id}`;
+        // Not pickable, but it leaves the floor view together with its room.
+        pit.userData = { floorId: floor.id, roomId: room.id, floorViewPart: true };
         contents.add(pit);
       }
       mesh.name = `room_${floor.id}_${room.id}`;
@@ -755,8 +758,9 @@ export class HomeScene {
         .sort((a, b) => a.elevation - b.elevation)[0],
       storeyCeiling = nextFloor ? nextFloor.elevation - floor.elevation - 0.18 : 2.92,
       // Under a pitched roof a fixture hangs from the storey ceiling, or lower where
-      // the roof slopes below it; it never climbs towards the ridge.
-      ceilingRoof = mountRoof(floor, marker.position),
+      // the roof slopes below it; it never climbs towards the ridge. Outside every
+      // roof it keeps the storey ceiling, like the walls there.
+      ceilingRoof = roofAt(floor, marker.position),
       ceiling = ceilingRoof
         ? Math.min(storeyCeiling, roofHeight(ceilingRoof, marker.position[1]) - 0.16)
         : storeyCeiling,
@@ -1950,8 +1954,9 @@ export class HomeScene {
         sill,
         h,
         t,
-        // A cutaway wall ends below the opening's top: nothing above the cut.
-        cut: !fullHeight && top < wantedTop - 0.001,
+        // No room above the opening (a cutaway, a low wall or a roof lowered its
+        // top): head boxes, rods and awnings above it are left out.
+        cut: top < wantedTop - 0.001,
       })) {
         this.coverActors.push(cover);
         if (cover.entity === opening.cover)
@@ -1975,9 +1980,11 @@ export class HomeScene {
       for (const o of openings) {
         const a = o.offset - o.width / 2,
           b = o.offset + o.width / 2,
-          sill = o.kind === 'window' ? (o.sill ?? 0.85) : 0.03,
-          wanted = o.height ? sill + o.height : o.kind === 'garage' ? 2.55 : 2.25,
+          wantedSill = o.kind === 'window' ? (o.sill ?? 0.85) : 0.03,
+          wanted = o.height ? wantedSill + o.height : o.kind === 'garage' ? 2.55 : 2.25,
           top = Math.min(wanted, topBetween(a, b) - 0.1),
+          // The same shrinking as the wall pieces above, so the hole matches the window.
+          sill = top - wantedSill < 0.05 ? Math.max(0.03, top - 0.05) : wantedSill,
           hole = new THREE.Path();
         hole.moveTo(a, sill);
         hole.lineTo(a, top);
@@ -2628,7 +2635,12 @@ export class HomeScene {
     // Room floors by their room, wherever they sit below the contents.
     contents?.traverse((object) => {
       const { roomId, selectKind } = object.userData;
-      if (roomId && selectKind === 'room' && state.isHidden('room:' + roomId)) hide(object);
+      if (
+        roomId &&
+        (selectKind === 'room' || object.userData.floorViewPart) &&
+        state.isHidden('room:' + roomId)
+      )
+        hide(object);
     });
     for (const item of floor.builtins || []) {
       const [x, z, w, d] = item.rect;

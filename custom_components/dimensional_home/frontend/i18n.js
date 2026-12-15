@@ -1156,6 +1156,7 @@ Mounting height (m)|Montagehöhe (m)`.split('\n')) {
 // Several roofs per floor, shed roofs measured at their north edge, and wall heights.
 for (const row of `Additional roof|Weiteres Dach
 Add another roof|Weiteres Dach hinzufügen
+That roof no longer exists.|Dieses Dach gibt es nicht mehr.
 Draw a separate roof, for example over a shed beside the house|Ein eigenes Dach zeichnen, zum Beispiel über einem Schuppen neben dem Haus
 Click two opposite corners of the new roof on the floor plan.|Klicke im Grundriss zwei gegenüberliegende Ecken des neuen Dachs an.
 The other roofs of this floor are outlined on the plan. Click one to edit it.|Die anderen Dächer dieser Etage sind im Grundriss umrandet. Klicke eines an, um es zu bearbeiten.

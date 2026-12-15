@@ -2709,7 +2709,10 @@ export class DimensionalHomeView extends HTMLElement {
             esc(item.key) +
             '"' +
             (state.isHidden(item.key) ? '' : ' checked') +
-            '><span><strong data-user-text>' +
+            '><span><strong' +
+            // Unnamed rooms and areas show a translatable fallback name.
+            (item.named ? ' data-user-text' : '') +
+            '>' +
             esc(this._nameForDemo(item.name)) +
             '</strong><small>' +
             kind(item) +
@@ -3288,6 +3291,11 @@ export class DimensionalHomeView extends HTMLElement {
     }
     this._positionActivity();
   }
+  // The height of a raised or sunken room floor under a point of the shown storey.
+  _roomLift(position) {
+    const floor = this._floor();
+    return floor && Array.isArray(position) ? floorHeightAt(floor, position) : 0;
+  }
   _positionActivity() {
     if (!this.viewer || !this._activityItems) return;
     for (const el of this.shadowRoot.querySelectorAll('[data-activity]')) {
@@ -3301,7 +3309,7 @@ export class DimensionalHomeView extends HTMLElement {
       if (el.hidden) continue;
       const p = this.viewer.project(
         ...item.position,
-        house ? item.worldY : 0.48 + (item.itemElevation || 0),
+        house ? item.worldY : 0.48 + (item.itemElevation || 0) + this._roomLift(item.position),
       );
       el.style.left = clamp(p.x, 75, this.viewer.container.clientWidth - 75) + 'px';
       el.style.top = clamp(p.y - 22, 22, this.viewer.container.clientHeight - 50) + 'px';
@@ -3516,7 +3524,9 @@ export class DimensionalHomeView extends HTMLElement {
     locator.setAttribute('aria-label', 'Open details for ' + this._name(entity));
     this.viewer.focusPoint(
       target.position,
-      target.outdoor ? target.worldY : 0.42 + (target.itemElevation || 0),
+      target.outdoor
+        ? target.worldY
+        : 0.42 + (target.itemElevation || 0) + this._roomLift(target.position),
     );
     this._positionOverlay();
   }
@@ -3547,7 +3557,9 @@ export class DimensionalHomeView extends HTMLElement {
     if (jump.target) {
       const p = this.viewer.project(
           ...jump.target.position,
-          jump.target.outdoor ? jump.target.worldY : 0.82 + (jump.target.itemElevation || 0),
+          jump.target.outdoor
+            ? jump.target.worldY
+            : 0.82 + (jump.target.itemElevation || 0) + this._roomLift(jump.target.position),
         ),
         locator = this.$('.device-locator');
       locator.style.left = p.x + 'px';

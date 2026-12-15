@@ -402,6 +402,10 @@ class Projects(unittest.IsolatedAsyncioTestCase):
             "roof list",
         )
         broken(lambda f: f.update(roofs={"id": "x"}), "roof list")
+        # The card rejects these too, so a saved project must never hold them.
+        broken(lambda f: f.update(roofs=None), "roof list")
+        broken(lambda f: f.update(builtins={}), "built-in height")
+        broken(lambda f: f.update(builtins=False), "built-in height")
         broken(lambda f: f["roofs"][0].update(edge_height="yes"), "roof geometry")
         broken(lambda f: f["roofs"][0].update(north_height=20), "roof geometry")
         broken(lambda f: f["roofs"][0].update(type="gable", slope=-0.2), "roof geometry")

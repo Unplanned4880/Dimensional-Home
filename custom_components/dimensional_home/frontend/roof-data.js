@@ -51,7 +51,10 @@ export function roofRects(roof) {
   ];
 }
 
-const EDGE = 0.001;
+// A roof drawn by hand can end a little short of the wall line it was meant to
+// cover. Five centimetres forgive that, but stay well under half a wall's
+// thickness, so a roof drawn to the face of a neighbouring wall leaves it alone.
+const EDGE = 0.05;
 
 export function roofCovers(roof, [x, z]) {
   return roofRects(roof).some(
@@ -87,6 +90,20 @@ export function anchorRoofEdge(roof) {
     roof.north_height = Math.round(Math.min(12, Math.max(0.6, height)) * 1000) / 1000;
   }
   roof.edge_height = true;
+  return roof;
+}
+
+// Changes a roof's footprint (depth, overhang, corners or a redraw). A shed roof
+// keeps its sloped plane where it was, so the walls under it keep their tops;
+// only moving the whole roof carries the plane along.
+export function reshapeRoof(roof, change) {
+  anchorRoofEdge(roof);
+  const before = { ...roof, center: [...roof.center] };
+  change(roof);
+  if (roof.type !== 'gable' && roof.slope) {
+    const height = roofHeight(before, roof.center[1] - roof.depth / 2);
+    roof.north_height = Math.round(Math.min(12, Math.max(0.6, height)) * 1000) / 1000;
+  }
   return roof;
 }
 
@@ -190,6 +207,7 @@ export function wallTopProfile(model, floor, wall, { extra = 0 } = {}) {
     if (s > 1e-6 && s < length - 1e-6) cuts.add(Math.round(s * 1e6) / 1e6);
   };
   for (const roof of roofs) {
+    // Steps sit on the roof edge itself; the tolerance only decides coverage.
     for (const rect of roofRects(roof)) rectCrossings(a, b, rect).forEach(add);
     if (roof.type === 'gable' && Math.abs(b[1] - a[1]) > 1e-9)
       add((roof.center[1] - a[1]) / (b[1] - a[1]));

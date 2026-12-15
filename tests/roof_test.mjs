@@ -13,6 +13,7 @@ import {
   mountRoof,
   profileMin,
   profileSlice,
+  reshapeRoof,
   roofAt,
   roofHeight,
   wallTopProfile,
@@ -188,6 +189,40 @@ function house() {
   broken((f) => (f.walls[0].full_height = 0.1), /wall height/);
   broken((f) => (f.walls[0].full_height = 13), /wall height/);
   assert.throws(() => addExtraRoof({ roofs: Array.from({ length: 12 }, () => ({})) }, [0, 0], 2, 2), /12 more roofs/);
+}
+
+// Review fixes: a roof drawn a little short of a wall line still covers it, a roof
+// drawn to the face of a neighbouring wall does not, and resizing keeps a shed plane.
+{
+  const model = blankModel(),
+    floor = model.floors[0];
+  floor.walls = [];
+  addRoom(floor, [0, 0], [8, 6]);
+  // An older shed roof whose footprint ends 1 cm inside the south wall line.
+  floor.roof = { type: 'slope', center: [4, 2.99], width: 8, depth: 5.98, north_height: 2.6, slope: -0.1 };
+  const south = floor.walls.find((w) => Math.abs((w.from_ || w.from)[1] - 6) < 1e-9 && Math.abs(w.to[1] - 6) < 1e-9);
+  assert.ok(south, 'south wall');
+  const tops = wallTopProfile(model, floor, south).map(([, y]) => y);
+  near(Math.max(...tops), roofHeight(floor.roof, 6) - 0.14, 'a roof 1 cm short still covers the wall');
+  // A shed roof drawn to the outer face of the house wall (half a 0.14 m wall away).
+  floor.roof = null;
+  floor.roofs = [{ id: 'shed', type: 'flat', center: [4, 7.57], width: 8, depth: 3, north_height: 2, slope: 0, edge_height: true }];
+  for (const [, y] of wallTopProfile(model, floor, south)) near(y, 3.1, 'the house wall beside a shed keeps the storey height');
+
+  const shed = { type: 'slope', center: [4, 3], width: 8, depth: 6, north_height: 3, slope: -0.2, edge_height: true };
+  const plane = (z) => roofHeight({ ...shed, center: [...shed.center] }, z);
+  for (const change of [
+    (roof) => (roof.depth = 7),
+    (roof) => Object.assign(roof, { width: 9, depth: 7, overhang: 0.5 }),
+    (roof) => Object.assign(roof, { center: [4.5, 3.5], depth: 5 }),
+  ]) {
+    const roof = reshapeRoof({ ...shed, center: [...shed.center] }, change);
+    for (const z of [1, 3, 5]) near(roofHeight(roof, z), plane(z), 'resizing keeps the shed plane');
+  }
+  // An older roof (no edge anchor) keeps its plane through a resize as well.
+  const old = reshapeRoof({ type: 'slope', center: [4, 3], width: 8, depth: 6, north_height: 3, slope: -0.2 }, (roof) => (roof.depth = 8));
+  assert.equal(old.edge_height, true);
+  for (const z of [1, 3, 5]) near(roofHeight(old, z), 3 - 0.2 * z, 'an older roof keeps its plane');
 }
 
 console.log('PASS: roofs shape only the walls under them, north edge anchors, several roofs and wall heights.');
